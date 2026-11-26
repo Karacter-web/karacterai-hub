@@ -4,6 +4,6 @@
 - [ ] Build the public home and `/auth` pages with Supabase Google/GitHub sign-in, then gate `/chat` and conversation URLs.
 - [ ] Add per-user profiles, conversations, and messages in external Supabase with owner-scoped access rules.
 - [ ] Build thread URLs, persisted chat, task modes, OCR, and language controls for English, Nigerian Pidgin, Igbo, Yoruba, and Hausa.
-- [ ] Use Lovable AI for chat/OCR and select a supported non-LiveKit voice provider before wiring voice.
+- [ ] Use Lovable AI for Gemini chat/OCR and turn-based voice (record, transcribe, reply, speak) with supported audio models.
 - [ ] Add Vercel deployment, security headers, robots/noindex, environment template, and external Supabase setup instructions.
 - [ ] Verify routes and flows, add focused tests, review the security audit, and prepare the complete source structure.
