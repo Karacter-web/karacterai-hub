@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+Keep the app on the TanStack Start/Vercel path and use the connected external Supabase project for auth and user data; keep AI inference server-side through Lovable AI Gateway so credentials never enter browser code.
