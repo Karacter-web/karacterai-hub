@@ -41,3 +41,6 @@ This is a source-level implementation. A local install, lint, build, browser che
 
 ## Preview build
 Vercel created a preview deployment for branch commit `e1fa125e492031188ae26ef9c904c8f9a2b53f15`. The deployment reached `READY`; its build log reported `Build Completed in /vercel/output [13s]` and `Deployment completed`. This verifies the Vercel build for that commit. ESLint, Vitest, the RLS integration test and a browser-level visual/functional check were not run in this audit.
+
+- The chat route currently uses `@lovable.dev/ai-gateway` and checks for server-side `LOVABLE_API_KEY`. This branch intentionally leaves the AI provider unchanged. If the product later moves to direct Gemini, treat that as a separate provider/runtime migration with updated environment variables, failure handling and tests.
+- The Vercel build emitted a non-blocking Vite warning: `vite-tsconfig-paths` is detected while Vite 8 supports native `resolve.tsconfigPaths`. Review `vite.config.ts` and remove the plugin only after confirming path resolution and tests.
