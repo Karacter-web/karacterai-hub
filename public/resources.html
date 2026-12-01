@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0b0c">
+<title>Karacter Hub | Public Information</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="512x512">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a0b0c;--line:#2a2d2e;--text:#f7f8f6;--muted:#b2b6b2;--lime:#c7f91f;font-family:Manrope,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);line-height:1.7}a{color:var(--lime);text-underline-offset:4px}
+header{border-bottom:1px solid var(--line);padding:18px 24px}.header-inner,main,footer{width:min(100% - 40px,1000px);margin-inline:auto}
+.brand{display:inline-flex;align-items:center;gap:12px;color:var(--text);font-weight:800;text-decoration:none}.brand img{width:40px;height:40px;object-fit:contain}
+main{padding:56px 0 72px;min-height:65vh}.eyebrow{font:500 11px ui-monospace,monospace;letter-spacing:.12em;color:var(--lime)}
+h1{font-size:clamp(32px,6vw,56px);line-height:1.12;letter-spacing:-.04em;margin:12px 0 16px}.summary{max-width:760px;color:var(--muted);font-size:17px;margin:0 0 34px}
+.content section{border-top:1px solid var(--line);padding:24px 0}.content h2{font-size:19px;margin:0 0 10px}.content p,.content li{color:var(--muted);font-size:14px}
+.notice{border:1px solid #48532a;background:#151a0b;border-radius:12px;padding:16px 18px;color:#e2edc3;font-size:13px;margin:26px 0}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}.links a{border:1px solid var(--line);border-radius:999px;padding:8px 14px;text-decoration:none;font-size:12px}
+footer{border-top:1px solid var(--line);padding:24px 0 34px;color:var(--muted);font-size:12px}
+@media(max-width:600px){header{padding:14px 20px}main{padding-top:38px}.summary{font-size:15px}}
+</style>
+</head>
+<body>
+<header><div class="header-inner"><a class="brand" href="/" aria-label="Karacter Hub home"><img src="/logo.png" alt="">Karacter Hub</a></div></header>
+<main>
+<p class="eyebrow">KARACTER HUB / PUBLIC INFORMATION</p><h1 id="page-title">Public information</h1>
+<p class="summary" id="page-summary">Information about Karacter Hub.</p><div class="notice" id="page-notice" hidden></div>
+<div class="content" id="page-content"></div>
+<nav class="links" aria-label="Related resources">
+<a href="/resources.html?topic=faq">FAQ</a><a href="/resources.html?topic=guides">Guides</a>
+<a href="/resources.html?topic=privacy-policy">Privacy</a><a href="/resources.html?topic=status">Status</a><a href="/">Back to Karacter Hub</a>
+</nav>
+</main>
+<footer>© <span id="year"></span> Karacter Hub · Public information pages · Drafts and placeholders are identified below.</footer>
+<script>
+const pages={
+"terms-of-service":{title:"Terms of Service",summary:"A preliminary outline of the terms for using Karacter Hub.",notice:"DRAFT — This text is a starting point only. It has not been reviewed by a qualified lawyer and must not be treated as final terms.",sections:[
+["Using the service","Karacter Hub is a personal AI assistant and conversational workspace intended to help people think, learn, research, create and get things done. Use is subject to final terms published by the operator."],
+["Accounts and security","Keep sign-in credentials secure and provide accurate account information. You are responsible for activity carried out through your account, subject to applicable law and final account terms."],
+["Acceptable use","Do not use the service to violate laws, infringe rights, interfere with service operation, attempt unauthorized access, or misuse other users’ data."],
+["AI-generated content","AI responses may be incomplete, inaccurate, outdated or unsuitable for a particular purpose. Review important outputs independently and do not treat them as professional advice."],
+["Availability and changes","Features may change, be unavailable or be discontinued. Warranties, liability limits, termination rules and dispute provisions require legal review before publication."],
+["Contact and effective date","Operator/contact details: [to be confirmed]. Effective date: [to be set after legal review]."]]},
+"privacy-policy":{title:"Privacy Policy",summary:"A preliminary overview of information Karacter Hub may process.",notice:"DRAFT — Validate data flows, processors, retention periods, lawful bases, user rights and contact details before publishing.",sections:[
+["Information you provide","Depending on features used, this may include account email, profile or display name, preferred language, prompts, conversation messages and feedback."],
+["Service and technical information","The service may process authentication/session information, device and request metadata, and security or diagnostic logs. Exact fields and retention periods must be confirmed."],
+["Service providers","The current source identifies Supabase for authentication and database storage and an AI gateway for chat inference. Confirm the active provider, subprocessors, processing locations and agreements before publication."],
+["Purpose and sharing","Information may be used to provide and secure the service, maintain conversation history, respond to requests, troubleshoot and comply with legal obligations. Verify all disclosures before finalizing."],
+["Retention, choices and rights","Retention periods, deletion behavior, export options, applicable privacy rights and request procedures: [to be confirmed and legally reviewed]."],
+["Privacy contact","[Privacy contact email and operator details to be confirmed]."]]},
+"cookies-policy":{title:"Cookies Policy",summary:"Information about cookies and similar storage used by the application.",notice:"DRAFT — Requires a browser-level cookie/storage inventory and consent review for the deployed site.",sections:[
+["Authentication and session storage","The app uses Supabase authentication. Session-related cookies or browser storage may be used by the authentication client and hosting environment; verify keys, attributes and lifetimes in production."],
+["Preferences","The app may store settings needed to preserve the user experience. Confirm which preferences are stored locally and which are stored in the account database."],
+["Analytics and marketing","No claim is made here about analytics, advertising or marketing cookies. Inspect the deployed site and third-party scripts before completing this section."],
+["Managing storage","Users can manage browser cookies and site data through browser settings. Any consent banner, opt-out or cookie categories must be implemented and tested before this policy is finalized."]]},
+"disclaimers":{title:"Disclaimers",summary:"Important limitations for AI-generated responses and service availability.",notice:"General product disclaimer draft; not legal advice or a substitute for reviewed terms.",sections:[
+["AI output","Karacter AI generates responses using automated systems. Responses can contain errors, fabricated details, bias or missing context. Verify facts and sources before relying on them."],
+["No professional relationship","Unless expressly agreed in a separate written arrangement, responses are not medical, legal, financial, tax or other licensed professional advice."],
+["User responsibility","You are responsible for how you use, evaluate, share and act on AI-generated content. Do not submit sensitive information unless you have reviewed the final privacy terms."],
+["Service availability","This page is not connected to live monitoring. No uptime, availability or incident status is guaranteed here."]]},
+"certificate":{title:"Certificate and compliance information",summary:"A placeholder for verified certificates, attestations or compliance documents.",notice:"PLACEHOLDER — No certificate, accreditation, audit report or independent compliance attestation is represented here.",sections:[
+["Published certificates","[Add only after a valid certificate has been issued and its scope, issuer, validity period and verification link have been checked.]"],
+["Compliance reports","[Placeholder for verified reports. Do not imply certification or compliance until independently validated.]"],
+["Contact","[Responsible compliance contact to be confirmed.]"]]},
+"about-us":{title:"About Karacter Hub",summary:"Karacter Hub is a personal AI assistant designed to help users think, learn, research, create and get things done.",sections:[
+["Our direction","Karacter Hub aims to provide a useful conversational workspace that respects the language and way of expressing yourself. The product is developed iteratively, with functionality and public commitments updated as they are verified."],
+["Contact","General contact: [to be confirmed]. Business/operator details: [to be confirmed]."]]},
+"faq":{title:"Frequently asked questions",summary:"Quick answers about the current Karacter Hub application.",sections:[
+["What is Karacter Hub?","A personal AI assistant and conversational workspace."],
+["Which languages are listed in the app?","English, Nigerian Pidgin, Igbo, Yoruba and Hausa are currently listed as language choices. Output quality can vary."],
+["How can I sign in?","The current app provides email/password sign-in and Google and GitHub sign-in options through Supabase Auth."],
+["Does Karacter Hub have paid subscriptions?","A subscription or billing purchase flow is not currently documented as implemented. This page will be updated if billing is introduced."],
+["Can I rely on every AI response?","No. Review important responses and verify claims using reliable sources."],
+["Where can I find the privacy policy?","Use the Privacy Policy link in the public footer. The current text is marked as a draft pending validation."]]},
+"guides":{title:"Guides",summary:"A basic getting-started guide based on the current application interface.",sections:[
+["1. Create or access your account","Open Karacter Hub and choose Sign in or Create account. Use email/password or a configured Google or GitHub option."],
+["2. Start a conversation","Open the authenticated workspace and select New conversation. Enter a prompt in the chat interface."],
+["3. Choose a language","Use the Assistant language control in the workspace to select a supported language. The preference is saved when the update succeeds."],
+["4. Review your history","Use the conversation list to return to saved threads. Do not assume a conversation is retained after deletion."],
+["Feature-specific guides","[Add guides only after the relevant feature has been implemented and tested.]"]]},
+"community":{title:"Community",summary:"A future place to share feedback, learn and connect with other Karacter Hub users.",notice:"PLACEHOLDER — No official community forum or invite link has been configured.",sections:[
+["Community channels","[Official community platform/link to be confirmed.]"],
+["Code of conduct","[Publish community rules and moderation/contact details before opening a community.]"]]},
+"subscriptions-billing":{title:"Subscriptions & Billing",summary:"Information about paid plans and billing.",notice:"PLACEHOLDER — The current project does not have an active subscription checkout or billing flow documented as implemented. No plans, prices or payment terms are offered here.",sections:[
+["Current status","Subscriptions and billing are not currently available through this page."],
+["Future information","If paid plans are introduced, publish verified plan features, pricing, renewal, cancellation, refund, tax and payment-provider terms before enabling purchases."]]},
+"newsletters":{title:"Newsletters",summary:"Updates about product changes, releases and useful resources.",notice:"PLACEHOLDER — Newsletter signup and email delivery are not connected. This page does not collect email addresses.",sections:[
+["Updates","[Newsletter description, cadence, sender identity, consent wording and unsubscribe mechanism to be confirmed before launch.]"]]},
+"referrals":{title:"Referrals",summary:"Information about a possible future referral programme.",notice:"PLACEHOLDER — No referral programme, referral codes or rewards are currently active.",sections:[
+["Programme details","[If introduced, publish eligibility, reward rules, abuse prevention, expiration and privacy terms before activation.]"]]},
+"status":{title:"Karacter Hub Status",summary:"A public status page for service availability and incidents.",notice:"NO LIVE STATUS FEED — This page is not connected to uptime monitoring, deployment health checks or incident management.",sections:[
+["Current report","Status: Not currently monitored from this page. This is not an assertion that all services are operational."],
+["Incident history","[Incident reporting and historical availability data to be connected and verified.]"],
+["Report a problem","[Support contact or incident-reporting link to be confirmed.]"]]}}
+const key=new URLSearchParams(location.search).get("topic")||"about-us";
+const page=pages[key],title=document.getElementById("page-title"),summary=document.getElementById("page-summary"),notice=document.getElementById("page-notice"),content=document.getElementById("page-content");
+document.getElementById("year").textContent=String(new Date().getFullYear());
+if(!page){title.textContent="Page not found";summary.textContent="This public information page does not exist.";document.title="Not found | Karacter Hub";content.innerHTML='<p><a href="/">Return to Karacter Hub</a></p>';}
+else{title.textContent=page.title;summary.textContent=page.summary;document.title=page.title+" | Karacter Hub";if(page.notice){notice.hidden=false;notice.textContent=page.notice;}content.innerHTML=page.sections.map(([heading,body])=>'<section><h2>'+heading+'</h2><p>'+body+'</p></section>').join("");}
+</script>
+</body></html>
