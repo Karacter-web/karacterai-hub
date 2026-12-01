@@ -1,4 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+
+import { threadQueryOptions } from "@/lib/karacter-queries";
 
 export const Route = createFileRoute("/_authenticated/chat/$threadId")({
   head: () => ({
@@ -12,21 +15,50 @@ export const Route = createFileRoute("/_authenticated/chat/$threadId")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
+  loader: async ({ context, params }) => {
+    const thread = await context.queryClient.ensureQueryData(
+      threadQueryOptions(context.userId, params.threadId),
+    );
+
+    if (!thread.conversation) {
+      throw notFound();
+    }
+  },
   component: ConversationRoute,
+  errorComponent: ({ error }) => (
+    <main className="workspace-error" role="alert">
+      <h1>This conversation could not be opened</h1>
+      <p>{error instanceof Error ? error.message : "Please try again."}</p>
+      <Link to="/chat">Back to conversations</Link>
+    </main>
+  ),
+  notFoundComponent: () => (
+    <main className="workspace-error" role="status">
+      <h1>This conversation is not available</h1>
+      <p>It may have been removed or belong to another account.</p>
+      <Link to="/chat">Back to conversations</Link>
+    </main>
+  ),
 });
 
 function ConversationRoute() {
   const { threadId } = Route.useParams();
+  const { userId } = Route.useRouteContext();
+  const { data } = useSuspenseQuery(threadQueryOptions(userId, threadId));
+
   return (
-    <main className="workspace-empty">
-      <header className="workspace-topbar page-width">
-        <span className="wordmark"><span className="wordmark__symbol" aria-hidden="true">K</span><span className="wordmark__name">Karacter Hub</span></span>
-        <Link className="home-nav__signin" to="/chat">All conversations</Link>
+    <main className="conversation-view">
+      <header className="conversation-header">
+        <div>
+          <p className="workspace-eyebrow">SAVED CONVERSATION</p>
+          <h1>{data.conversation?.title ?? "Conversation"}</h1>
+        </div>
+        <span className="conversation-private-label">PRIVATE</span>
       </header>
-      <section className="workspace-empty__content">
-        <p className="home-kicker"><span aria-hidden="true" /> CONVERSATION</p>
-        <h1>Opening your conversation</h1>
-        <p className="workspace-thread-id">{threadId}</p>
+      <section className="conversation-empty" aria-live="polite">
+        <span className="conversation-empty__mark" aria-hidden="true">K</span>
+        <h2>Your conversation is ready</h2>
+        <p>Messages will appear here.</p>
       </section>
     </main>
   );

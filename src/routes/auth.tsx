@@ -46,14 +46,28 @@ function AuthPage() {
 
   useEffect(() => {
     let active = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (active && data.user) {
-        void navigate({ to: "/chat", replace: true });
-      }
+    let redirecting = false;
+    const enterWorkspace = () => {
+      if (!active || redirecting) return;
+      redirecting = true;
+      void navigate({ to: "/chat", replace: true }).catch(() => {
+        redirecting = false;
+      });
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session?.user) enterWorkspace();
     });
+
+    void supabase.auth.getUser().then(({ data, error: userError }) => {
+      if (!userError && data.user) enterWorkspace();
+    }).catch(() => undefined);
 
     return () => {
       active = false;
+      subscription.unsubscribe();
     };
   }, [navigate]);
 

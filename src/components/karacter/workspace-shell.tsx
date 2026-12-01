@@ -1,0 +1,229 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Languages, LogOut, Menu, MessageSquare, Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { karacterSupabase } from "@/integrations/supabase/karacter-client";
+import {
+  conversationsQueryOptions,
+  profileQueryOptions,
+} from "@/lib/karacter-queries";
+import { isLanguageCode, SUPPORTED_LANGUAGES } from "@/lib/languages";
+
+type WorkspaceShellProps = {
+  children: ReactNode;
+  userId: string;
+  displayName: string;
+  email: string;
+};
+
+type WorkspaceNavigationProps = WorkspaceShellProps & {
+  onNavigate?: () => void;
+};
+
+export function WorkspaceShell(props: WorkspaceShellProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <div className="workspace-frame">
+      <aside className="workspace-sidebar" aria-label="Karacter Hub workspace">
+        <WorkspaceNavigation {...props} />
+      </aside>
+
+      <div className="workspace-main">
+        <header className="workspace-mobilebar">
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="Open conversation menu">
+                <Menu aria-hidden="true" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="workspace-mobile-sheet">
+              <SheetHeader className="sr-only">
+                <SheetTitle>Karacter Hub menu</SheetTitle>
+                <SheetDescription>Conversations, language, and account controls.</SheetDescription>
+              </SheetHeader>
+              <WorkspaceNavigation {...props} onNavigate={() => setMobileOpen(false)} />
+            </SheetContent>
+          </Sheet>
+          <Link className="workspace-mobile-brand" to="/chat" aria-label="Karacter Hub conversations">
+            <span className="wordmark__symbol" aria-hidden="true">K</span>
+            <span>Karacter Hub</span>
+          </Link>
+          <span className="workspace-mobile-status" aria-hidden="true">PRIVATE</span>
+        </header>
+
+        <div className="workspace-content">{props.children}</div>
+      </div>
+    </div>
+  );
+}
+
+function WorkspaceNavigation({
+  userId,
+  displayName,
+  email,
+  onNavigate,
+}: WorkspaceNavigationProps) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { data: conversations } = useSuspenseQuery(conversationsQueryOptions(userId));
+  const { data: profile } = useSuspenseQuery(profileQueryOptions(userId));
+  const [languageError, setLanguageError] = useState("");
+
+  const createConversation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await karacterSupabase
+        .from("conversations")
+        .insert({ title: "New conversation" })
+        .select("id")
+        .single();
+
+      if (error || !data) {
+        throw new Error("A new conversation could not be opened.");
+      }
+
+      return data.id;
+    },
+    onSuccess: async (threadId) => {
+      await queryClient.invalidateQueries({ queryKey: conversationsQueryOptions(userId).queryKey });
+      onNavigate?.();
+      await navigate({ to: "/chat/$threadId", params: { threadId } });
+    },
+  });
+
+  const updateLanguage = useMutation({
+    mutationFn: async (language: string) => {
+      const { error } = await karacterSupabase
+        .from("profiles")
+        .upsert({ user_id: userId, preferred_language: language }, { onConflict: "user_id" });
+
+      if (error) {
+        throw new Error("Your language preference could not be saved.");
+      }
+    },
+    onSuccess: async () => {
+      setLanguageError("");
+      await queryClient.invalidateQueries({ queryKey: profileQueryOptions(userId).queryKey });
+    },
+    onError: (error) => {
+      setLanguageError(error instanceof Error ? error.message : "Your language preference could not be saved.");
+    },
+  });
+
+  async function handleSignOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    onNavigate?.();
+    await navigate({ to: "/auth", replace: true });
+  }
+
+  const name = profile?.display_name.trim() || displayName;
+  const language = isLanguageCode(profile?.preferred_language ?? "")
+    ? profile?.preferred_language
+    : "en";
+
+  return (
+    <div className="workspace-navigation">
+      <div className="workspace-brand-row">
+        <Link className="workspace-brand" to="/chat" aria-label="Karacter Hub workspace" onClick={onNavigate}>
+          <span className="wordmark__symbol" aria-hidden="true">K</span>
+          <span className="wordmark__name">Karacter Hub</span>
+        </Link>
+        <span className="workspace-brand-caption">KARACTER AI</span>
+      </div>
+
+      <Button
+        className="workspace-new-chat"
+        onClick={() => createConversation.mutate()}
+        disabled={createConversation.isPending}
+      >
+        <Plus aria-hidden="true" />
+        {createConversation.isPending ? "Opening…" : "New conversation"}
+      </Button>
+      {createConversation.error && (
+        <p className="workspace-action-error" role="alert">{createConversation.error.message}</p>
+      )}
+
+      <div className="workspace-section-label">RECENT</div>
+      <nav className="workspace-conversation-list" aria-label="Recent conversations">
+        {conversations.length === 0 ? (
+          <p className="workspace-list-empty">Your conversations will appear here.</p>
+        ) : (
+          conversations.map((conversation) => (
+            <Link
+              key={conversation.id}
+              to="/chat/$threadId"
+              params={{ threadId: conversation.id }}
+              className="workspace-conversation-link"
+              activeProps={{ className: "workspace-conversation-link is-active" }}
+              onClick={onNavigate}
+            >
+              <MessageSquare aria-hidden="true" />
+              <span className="workspace-conversation-title">{conversation.title}</span>
+              <time dateTime={conversation.updated_at}>
+                {new Date(conversation.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+              </time>
+            </Link>
+          ))
+        )}
+      </nav>
+
+      <div className="workspace-sidebar-bottom">
+        <div className="workspace-language-label">
+          <Languages aria-hidden="true" />
+          <span>Assistant language</span>
+        </div>
+        <Select
+          value={language}
+          onValueChange={(value) => {
+            if (isLanguageCode(value)) updateLanguage.mutate(value);
+          }}
+          disabled={updateLanguage.isPending}
+        >
+          <SelectTrigger className="workspace-language-select" aria-label="Assistant language">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SUPPORTED_LANGUAGES.map((item) => (
+              <SelectItem key={item.code} value={item.code}>{item.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {languageError && <p className="workspace-action-error" role="alert">{languageError}</p>}
+
+        <div className="workspace-profile">
+          <span className="workspace-avatar" aria-hidden="true">
+            {(name.trim().charAt(0) || email.trim().charAt(0) || "K").toUpperCase()}
+          </span>
+          <span className="workspace-profile-copy">
+            <strong>{name}</strong>
+            <span>{email || "Karacter Hub account"}</span>
+          </span>
+        </div>
+        <Button className="workspace-signout" variant="ghost" onClick={() => void handleSignOut()}>
+          <LogOut aria-hidden="true" />
+          Sign out
+        </Button>
+      </div>
+    </div>
+  );
+}

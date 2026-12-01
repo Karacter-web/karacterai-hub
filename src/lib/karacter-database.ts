@@ -48,7 +48,7 @@ export type KaracterDatabase = {
         };
         Insert: {
           id?: string;
-          user_id: string;
+          user_id?: string;
           title?: string;
           created_at?: string;
           updated_at?: string;
@@ -76,7 +76,7 @@ export type KaracterDatabase = {
         Insert: {
           id?: string;
           conversation_id: string;
-          user_id: string;
+          user_id?: string;
           ui_message_id: string;
           role: "user" | "assistant";
           payload: Json;

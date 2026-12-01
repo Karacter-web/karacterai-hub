@@ -1,6 +1,8 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
+import { WorkspaceShell } from "@/components/karacter/workspace-shell";
 import { supabase } from "@/integrations/supabase/client";
+import { conversationsQueryOptions, profileQueryOptions } from "@/lib/karacter-queries";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -10,7 +12,43 @@ export const Route = createFileRoute("/_authenticated")({
       throw redirect({ to: "/auth" });
     }
 
-    return { userId: data.user.id };
+    const metadata = data.user.user_metadata;
+    const metadataName = [metadata["display_name"], metadata["full_name"], metadata["name"]]
+      .find((value): value is string => typeof value === "string" && value.trim().length > 0)
+      ?.trim();
+
+    return {
+      userId: data.user.id,
+      email: data.user.email ?? "",
+      displayName: metadataName ?? data.user.email?.split("@")[0] ?? "Karacter user",
+    };
   },
-  component: () => <Outlet />,
+  loader: async ({ context }) => {
+    await Promise.all([
+      context.queryClient.ensureQueryData(conversationsQueryOptions(context.userId)),
+      context.queryClient.ensureQueryData(profileQueryOptions(context.userId)),
+    ]);
+  },
+  component: AuthenticatedWorkspace,
+  errorComponent: ({ error }) => (
+    <main className="workspace-error" role="alert">
+      <h1>Your workspace could not be opened</h1>
+      <p>{error instanceof Error ? error.message : "Please try again."}</p>
+    </main>
+  ),
+  notFoundComponent: () => (
+    <main className="workspace-error" role="status">
+      <h1>This page is not available</h1>
+    </main>
+  ),
 });
+
+function AuthenticatedWorkspace() {
+  const { userId, email, displayName } = Route.useRouteContext();
+
+  return (
+    <WorkspaceShell userId={userId} email={email} displayName={displayName}>
+      <Outlet />
+    </WorkspaceShell>
+  );
+}

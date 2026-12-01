@@ -59,14 +59,15 @@ export function conversationsQueryOptions(userId: string) {
   });
 }
 
-export function threadQueryOptions(threadId: string) {
+export function threadQueryOptions(userId: string, threadId: string) {
   return queryOptions({
-    queryKey: ["karacter-thread", threadId],
+    queryKey: ["karacter-thread", userId, threadId],
     queryFn: async () => {
       const { data: conversation, error: conversationError } = await karacterSupabase
         .from("conversations")
         .select("id, user_id, title, created_at, updated_at")
         .eq("id", threadId)
+        .eq("user_id", userId)
         .maybeSingle();
 
       if (conversationError) {
@@ -81,6 +82,7 @@ export function threadQueryOptions(threadId: string) {
         .from("messages")
         .select("payload")
         .eq("conversation_id", threadId)
+        .eq("user_id", userId)
         .order("created_at", { ascending: true });
 
       if (error) {

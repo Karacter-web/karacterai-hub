@@ -1,9 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
-import { useState } from "react";
-
-import { Button } from "@/components/ui/button";
-import { karacterSupabase } from "@/integrations/supabase/karacter-client";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/chat/")({
   head: () => ({
@@ -21,46 +16,21 @@ export const Route = createFileRoute("/_authenticated/chat/")({
 });
 
 function ChatIndex() {
-  const { userId } = Route.useRouteContext();
-  const navigate = useNavigate();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function createConversation() {
-    setBusy(true);
-    setError("");
-    const { data, error: createError } = await karacterSupabase
-      .from("conversations")
-      .insert({ user_id: userId, title: "New conversation" })
-      .select("id")
-      .single();
-
-    if (createError) {
-      setError("Your Supabase conversation tables are not ready yet. Complete the setup steps before starting a chat.");
-      setBusy(false);
-      return;
-    }
-
-    await navigate({ to: "/chat/$threadId", params: { threadId: data.id } });
-    setBusy(false);
-  }
+  const { displayName } = Route.useRouteContext();
+  const firstName = displayName.trim().split(/\s+/)[0] || "there";
 
   return (
-    <main className="workspace-empty">
-      <header className="workspace-topbar page-width">
-        <Link className="home-nav__brand" to="/" aria-label="Karacter Hub home">
-          <span className="wordmark"><span className="wordmark__symbol" aria-hidden="true">K</span><span className="wordmark__name">Karacter Hub</span></span>
-        </Link>
-        <span className="workspace-topbar__status">YOUR PRIVATE SPACE</span>
-      </header>
-      <section className="workspace-empty__content">
-        <p className="home-kicker"><span aria-hidden="true" /> KARACTER AI</p>
-        <h1>What’s on your mind?</h1>
-        <p>Bring a question, a thought, or something you want to understand.</p>
-        {error && <p className="form-message form-message--error" role="alert">{error}</p>}
-        <Button size="lg" onClick={() => void createConversation()} disabled={busy}>
-          {busy ? "Opening a conversation…" : "Start a conversation"}<ArrowUpRight aria-hidden="true" />
-        </Button>
+    <main className="workspace-welcome">
+      <section className="workspace-welcome__content" aria-labelledby="workspace-welcome-title">
+        <span className="workspace-welcome__mark" aria-hidden="true">K</span>
+        <p className="workspace-eyebrow">YOUR PRIVATE SPACE</p>
+        <h1 id="workspace-welcome-title">What’s on your mind, {firstName}?</h1>
+        <p className="workspace-welcome__description">
+          Bring a question, a thought, or something you want to understand.
+        </p>
+        <div className="workspace-language-strip" aria-label="Available languages">
+          <span>English</span><span>Nigerian Pidgin</span><span>Igbo</span><span>Yoruba</span><span>Hausa</span>
+        </div>
       </section>
     </main>
   );

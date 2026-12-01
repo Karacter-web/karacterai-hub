@@ -30,3 +30,5 @@ use the editor.
 <!-- LOVABLE:END -->
 
 Keep the app on the TanStack Start/Vercel path and use the connected external Supabase project for auth and user data; keep AI inference server-side through Lovable AI Gateway so credentials never enter browser code.
+
+The authenticated workspace shell lives in `src/components/karacter/workspace-shell.tsx` so conversation navigation and account controls stay consistent across protected pages.

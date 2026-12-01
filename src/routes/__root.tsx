@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
@@ -125,20 +125,37 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const activeUserId = useRef<string | null>(null);
 
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") {
+        activeUserId.current = session?.user.id ?? null;
+        return;
+      }
+
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") {
         return;
+      }
+
+      const previousUserId = activeUserId.current;
+      const nextUserId = event === "SIGNED_OUT" ? null : session?.user.id ?? null;
+      activeUserId.current = nextUserId;
+
+      if (event === "SIGNED_OUT" || (event === "SIGNED_IN" && previousUserId !== nextUserId)) {
+        void (async () => {
+          await queryClient.cancelQueries();
+          queryClient.clear();
+        })();
       }
 
       router.invalidate();
     });
 
     return () => subscription.unsubscribe();
-  }, [router]);
+  }, [queryClient, router]);
 
   return (
     <QueryClientProvider client={queryClient}>

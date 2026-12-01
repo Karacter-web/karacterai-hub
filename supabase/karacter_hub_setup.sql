@@ -38,7 +38,7 @@ CREATE TRIGGER set_karacter_profiles_updated_at
 
 CREATE TABLE public.conversations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
   title text NOT NULL DEFAULT 'New conversation',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -59,7 +59,7 @@ CREATE INDEX conversations_user_updated_at_idx
 CREATE TABLE public.messages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id uuid NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
   ui_message_id text NOT NULL CHECK (length(ui_message_id) BETWEEN 1 AND 200),
   role text NOT NULL CHECK (role IN ('user', 'assistant')),
   payload jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
