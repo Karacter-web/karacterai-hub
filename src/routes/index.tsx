@@ -9,16 +9,17 @@ export const Route = createFileRoute("/")({
       { title: "Karacter Hub | Karacter AI" },
       {
         name: "description",
-        content: "Meet Karacter AI, a conversational assistant shaped around the language you choose.",
+        content:
+          "Meet Karacter AI, a conversational assistant shaped around the language you choose.",
       },
       { property: "og:title", content: "Karacter Hub | Karacter AI" },
       {
         property: "og:description",
-        content: "Meet Karacter AI, a conversational assistant shaped around the language you choose.",
+        content:
+          "Meet Karacter AI, a conversational assistant shaped around the language you choose.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "robots", content: "noindex, nofollow" },
     ],
   }),
   component: Index,
@@ -27,7 +28,9 @@ export const Route = createFileRoute("/")({
 function Wordmark() {
   return (
     <span className="wordmark">
-      <span className="wordmark__symbol" aria-hidden="true">K</span>
+      <span className="wordmark__symbol" aria-hidden="true">
+        K
+      </span>
       <span className="wordmark__name">Karacter Hub</span>
     </span>
   );
@@ -59,10 +62,15 @@ function Index() {
         </header>
 
         <div className="home-hero__copy page-width">
-          <p className="home-kicker"><span aria-hidden="true" /> YOUR VOICE, YOUR WAY</p>
-          <h1 id="home-title">Karacter <span>AI</span></h1>
+          <p className="home-kicker">
+            <span aria-hidden="true" /> YOUR VOICE, YOUR WAY
+          </p>
+          <h1 id="home-title">
+            Karacter <span>AI</span>
+          </h1>
           <p className="home-hero__lead">
-            A thoughtful place for your questions, ideas, and everyday work — in the language that feels like yours.
+            A thoughtful place for your questions, ideas, and everyday work — in the language that
+            feels like yours.
           </p>
           <div className="home-hero__buttons">
             <Button asChild size="lg" variant="default">
@@ -80,9 +88,15 @@ function Index() {
 
       <section className="home-note page-width" aria-label="Karacter Hub">
         <p className="home-note__eyebrow">A PLACE TO THINK OUT LOUD</p>
-        <p className="home-note__copy">Start with a thought.<br />Stay in your own words.</p>
+        <p className="home-note__copy">
+          Start with a thought.
+          <br />
+          Stay in your own words.
+        </p>
         <Button asChild variant="outline" size="icon" aria-label="Open Karacter Hub">
-          <Link to="/auth"><ArrowUpRight aria-hidden="true" /></Link>
+          <Link to="/auth">
+            <ArrowUpRight aria-hidden="true" />
+          </Link>
         </Button>
       </section>
     </main>

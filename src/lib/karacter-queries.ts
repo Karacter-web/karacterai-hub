@@ -1,25 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
-import { z } from "zod";
 
 import { karacterSupabase } from "@/integrations/supabase/karacter-client";
-import type { Json } from "@/lib/karacter-database";
-
-const storedMessageSchema = z.object({
-  id: z.string().min(1),
-  role: z.enum(["user", "assistant"]),
-  parts: z.array(
-    z.object({
-      type: z.literal("text"),
-      text: z.string(),
-    }),
-  ),
-});
-
-function parseStoredMessage(payload: Json): UIMessage | null {
-  const parsed = storedMessageSchema.safeParse(payload);
-  return parsed.success ? parsed.data : null;
-}
+import { parseStoredMessage } from "@/lib/stored-message";
 
 export function profileQueryOptions(userId: string) {
   return queryOptions({

@@ -80,11 +80,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Karacter Hub | Karacter AI" },
-      { name: "description", content: "A conversational assistant built around your voice and language." },
+      {
+        name: "description",
+        content: "A conversational assistant built around your voice and language.",
+      },
       { name: "author", content: "Karacter Hub" },
-      { name: "robots", content: "noindex, nofollow" },
       { property: "og:title", content: "Karacter Hub | Karacter AI" },
-      { property: "og:description", content: "A conversational assistant built around your voice and language." },
+      {
+        property: "og:description",
+        content: "A conversational assistant built around your voice and language.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -141,7 +146,7 @@ function RootComponent() {
       }
 
       const previousUserId = activeUserId.current;
-      const nextUserId = event === "SIGNED_OUT" ? null : session?.user.id ?? null;
+      const nextUserId = event === "SIGNED_OUT" ? null : (session?.user.id ?? null);
       activeUserId.current = nextUserId;
 
       if (event === "SIGNED_OUT" || (event === "SIGNED_IN" && previousUserId !== nextUserId)) {

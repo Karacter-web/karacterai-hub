@@ -1,7 +1,26 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import type { UIMessage } from "ai";
+import { AlertTriangle, LoaderCircle, Send, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { karacterSupabase } from "@/integrations/supabase/karacter-client";
+import { supabase } from "@/integrations/supabase/client";
 import { threadQueryOptions } from "@/lib/karacter-queries";
+import { parseStoredMessage } from "@/lib/stored-message";
 
 export const Route = createFileRoute("/_authenticated/chat/$threadId")({
   head: () => ({
@@ -45,6 +64,165 @@ function ConversationRoute() {
   const { threadId } = Route.useParams();
   const { userId } = Route.useRouteContext();
   const { data } = useSuspenseQuery(threadQueryOptions(userId, threadId));
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [messages, setMessages] = useState<UIMessage[]>(data.messages);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState<{ text: string; id: string } | null>(null);
+  const transcriptRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setMessages(data.messages);
+  }, [data.messages, threadId]);
+
+  useEffect(() => {
+    const transcript = transcriptRef.current;
+    if (transcript) transcript.scrollTop = transcript.scrollHeight;
+  }, [messages, sending]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text || sending) return;
+
+    setSending(true);
+    setSendError("");
+    const messageId = pendingMessage?.text === text ? pendingMessage.id : crypto.randomUUID();
+    setPendingMessage({ text, id: messageId });
+    const userMessage: UIMessage = {
+      id: messageId,
+      role: "user",
+      parts: [{ type: "text", text }],
+    };
+    const assistantId = crypto.randomUUID();
+    setMessages((current) => [
+      ...current.filter((message) => message.id !== messageId),
+      userMessage,
+      { id: assistantId, role: "assistant", parts: [{ type: "text", text: "" }] },
+    ]);
+
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError)
+        throw new Error("Your session could not be verified. Please sign in again.");
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Your session has expired. Please sign in again.");
+
+      const response = await fetch(`/api/chat/${encodeURIComponent(threadId)}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text, messageId }),
+      });
+
+      if (!response.ok) {
+        const failure = (await response.json().catch(() => null)) as { error?: unknown } | null;
+        throw new Error(
+          typeof failure?.error === "string" ? failure.error : "Your message could not be sent.",
+        );
+      }
+
+      if (!response.body) throw new Error("The assistant stream was unavailable.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let assistantText = "";
+      let completed = false;
+
+      const handleLine = (line: string) => {
+        if (!line.trim()) return;
+        const event: unknown = JSON.parse(line);
+        if (!event || typeof event !== "object" || !("type" in event)) {
+          throw new Error("Karacter AI returned an invalid response.");
+        }
+
+        if (event.type === "delta" && "text" in event && typeof event.text === "string") {
+          assistantText += event.text;
+          setMessages((current) =>
+            current.map((message) =>
+              message.id === assistantId
+                ? { ...message, parts: [{ type: "text", text: assistantText }] }
+                : message,
+            ),
+          );
+          return;
+        }
+
+        if (event.type === "error" && "message" in event && typeof event.message === "string") {
+          throw new Error(event.message);
+        }
+
+        if (event.type === "done" && "message" in event) {
+          const assistantMessage = parseStoredMessage(event.message);
+          if (!assistantMessage || assistantMessage.role !== "assistant") {
+            throw new Error("Karacter AI returned an invalid reply.");
+          }
+          setMessages((current) =>
+            current.map((message) => (message.id === assistantId ? assistantMessage : message)),
+          );
+          completed = true;
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) handleLine(line);
+        if (done) break;
+      }
+      if (buffer.trim()) handleLine(buffer);
+      if (!completed) throw new Error("Karacter AI ended the reply unexpectedly.");
+
+      setDraft("");
+      setPendingMessage(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey }),
+        queryClient.invalidateQueries({ queryKey: ["karacter-conversations", userId] }),
+      ]);
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : "Your message could not be sent.");
+      setMessages((current) =>
+        current.filter(
+          (message) =>
+            message.id !== assistantId ||
+            message.parts.some((part) => part.type === "text" && part.text.length > 0),
+        ),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey }),
+        queryClient.invalidateQueries({ queryKey: ["karacter-conversations", userId] }),
+      ]);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleteError("");
+    const { error } = await karacterSupabase
+      .from("conversations")
+      .delete()
+      .eq("id", threadId)
+      .eq("user_id", userId);
+
+    if (error) {
+      setDeleteError("This conversation could not be deleted. Please try again.");
+      return;
+    }
+
+    setDeleteOpen(false);
+    queryClient.removeQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey });
+    await queryClient.invalidateQueries({ queryKey: ["karacter-conversations", userId] });
+    await navigate({ to: "/chat" });
+  }
 
   return (
     <main className="conversation-view">
@@ -53,13 +231,112 @@ function ConversationRoute() {
           <p className="workspace-eyebrow">SAVED CONVERSATION</p>
           <h1>{data.conversation?.title ?? "Conversation"}</h1>
         </div>
-        <span className="conversation-private-label">PRIVATE</span>
+        <div className="conversation-header__actions">
+          <span className="conversation-private-label">PRIVATE</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Delete conversation"
+            onClick={() => setDeleteOpen(true)}
+            disabled={sending}
+          >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        </div>
       </header>
-      <section className="conversation-empty" aria-live="polite">
-        <span className="conversation-empty__mark" aria-hidden="true">K</span>
-        <h2>Your conversation is ready</h2>
-        <p>Messages will appear here.</p>
+      <section
+        ref={transcriptRef}
+        className="conversation-transcript"
+        aria-label="Conversation messages"
+        aria-live="polite"
+      >
+        {messages.length === 0 ? (
+          <div className="conversation-empty">
+            <span className="conversation-empty__mark" aria-hidden="true">
+              K
+            </span>
+            <h2>Your conversation is ready</h2>
+            <p>Send a message to get started.</p>
+          </div>
+        ) : (
+          messages.map((message) => (
+            <Message key={message.id} from={message.role}>
+              <MessageContent>
+                <MessageResponse isAnimating={sending && message.role === "assistant"}>
+                  {message.parts
+                    .filter((part) => part.type === "text")
+                    .map((part) => part.text)
+                    .join("") || (sending && message.role === "assistant" ? "Thinking…" : "")}
+                </MessageResponse>
+              </MessageContent>
+            </Message>
+          ))
+        )}
       </section>
+      {sendError && (
+        <p className="conversation-error" role="alert">
+          <AlertTriangle aria-hidden="true" />
+          {sendError}
+        </p>
+      )}
+      {deleteError && (
+        <p className="conversation-error" role="alert">
+          <AlertTriangle aria-hidden="true" />
+          {deleteError}
+        </p>
+      )}
+      <form className="conversation-composer" onSubmit={(event) => void handleSubmit(event)}>
+        <label className="sr-only" htmlFor="conversation-message">
+          Your message
+        </label>
+        <textarea
+          id="conversation-message"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder="Ask Karacter anything..."
+          maxLength={8000}
+          rows={2}
+          disabled={sending}
+        />
+        <Button type="submit" disabled={sending || !draft.trim()} aria-label="Send message">
+          {sending ? (
+            <LoaderCircle className="animate-spin" aria-hidden="true" />
+          ) : (
+            <Send aria-hidden="true" />
+          )}
+          <span>{sending ? "Thinking..." : "Send"}</span>
+        </Button>
+      </form>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes the conversation and its messages.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep conversation</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDelete();
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }
