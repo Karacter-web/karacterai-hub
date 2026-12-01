@@ -64,7 +64,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             </SheetContent>
           </Sheet>
           <Link className="workspace-mobile-brand" to="/chat" aria-label="Karacter Hub conversations">
-            <span className="wordmark__symbol" aria-hidden="true">K</span>
+            <img className="wordmark__symbol" src="/logo.png" alt="" />
             <span>Karacter Hub</span>
           </Link>
           <span className="workspace-mobile-status" aria-hidden="true">PRIVATE</span>
@@ -154,7 +154,7 @@ function WorkspaceNavigation({
     <div className="workspace-navigation">
       <div className="workspace-brand-row">
         <Link className="workspace-brand" to="/chat" aria-label="Karacter Hub workspace" onClick={onNavigate}>
-          <span className="wordmark__symbol" aria-hidden="true">K</span>
+          <img className="wordmark__symbol" src="/logo.png" alt="" />
           <span className="wordmark__name">Karacter Hub</span>
         </Link>
         <span className="workspace-brand-caption">KARACTER AI</span>

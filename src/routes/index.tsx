@@ -28,9 +28,7 @@ export const Route = createFileRoute("/")({
 function Wordmark() {
   return (
     <span className="wordmark">
-      <span className="wordmark__symbol" aria-hidden="true">
-        K
-      </span>
+      <img className="wordmark__symbol" src="/logo.png" alt="" />
       <span className="wordmark__name">Karacter Hub</span>
     </span>
   );
@@ -99,6 +97,41 @@ function Index() {
           </Link>
         </Button>
       </section>
+
+      <footer className="home-footer">
+        <div className="home-footer__inner page-width">
+          <div className="home-footer__brand">
+            <Link to="/" aria-label="Karacter Hub home">
+              <img src="/logo.png" alt="" width="44" height="44" />
+              <span>Karacter Hub</span>
+            </Link>
+            <p>A personal AI assistant to help you think, learn, research, create and get things done.</p>
+            <p className="home-footer__copyright">© {new Date().getFullYear()} Karacter Hub. All rights reserved.</p>
+          </div>
+          <nav className="home-footer__group" aria-label="Legal">
+            <h2>Legal</h2>
+            <a href="/resources.html?topic=terms-of-service">Terms of Service</a>
+            <a href="/resources.html?topic=privacy-policy">Privacy Policy</a>
+            <a href="/resources.html?topic=cookies-policy">Cookies Policy</a>
+            <a href="/resources.html?topic=disclaimers">Disclaimers</a>
+            <a href="/resources.html?topic=certificate">Certificate</a>
+          </nav>
+          <nav className="home-footer__group" aria-label="About Karacter Hub">
+            <h2>About Us</h2>
+            <a href="/resources.html?topic=about-us">About Karacter Hub</a>
+            <a href="/resources.html?topic=community">Community</a>
+            <a href="/resources.html?topic=status">Status</a>
+          </nav>
+          <nav className="home-footer__group" aria-label="References">
+            <h2>References</h2>
+            <a href="/resources.html?topic=faq">FAQ</a>
+            <a href="/resources.html?topic=guides">Guides</a>
+            <a href="/resources.html?topic=subscriptions-billing">Subscriptions &amp; Billing</a>
+            <a href="/resources.html?topic=newsletters">Newsletters</a>
+            <a href="/resources.html?topic=referrals">Referrals</a>
+          </nav>
+        </div>
+      </footer>
     </main>
   );
 }

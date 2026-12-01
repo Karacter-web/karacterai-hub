@@ -128,7 +128,7 @@ function AuthPage() {
       <section className="auth-visual" aria-label="Karacter Hub">
         <img src="/images/karacter-hero.webp" alt="A woman in a Lagos workspace using her laptop and phone." />
         <div className="auth-visual__content">
-          <Link to="/" className="auth-visual__brand"><span className="wordmark__symbol" aria-hidden="true">K</span> Karacter Hub</Link>
+          <Link to="/" className="auth-visual__brand"><img className="wordmark__symbol" src="/logo.png" alt="" /> Karacter Hub</Link>
           <p className="auth-visual__line">Come as you are.<br />Speak as you think.</p>
           <p className="auth-visual__languages">EN · PCM · IG · YO · HA</p>
         </div>
