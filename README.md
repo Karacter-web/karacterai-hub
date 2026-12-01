@@ -5,7 +5,7 @@ Karacter Hub is a multilingual conversational workspace built with TanStack Star
 ## Requirements
 
 - Node.js 22 or newer
-- npm
+- Bun
 - A Supabase project connected to this app
 - A Lovable AI Gateway key for chat inference
 
@@ -24,7 +24,10 @@ Set the environment values in `.env` before opening the app. `VITE_` variables a
 1. Use the connected external Supabase project for authentication and user data.
 2. Enable email/password authentication and configure Google and GitHub OAuth providers and callback URLs in the Supabase dashboard.
 3. Apply the Karacter Hub schema through the Lovable-managed database workflow. The schema creates profiles, conversations, messages, owner-scoped RLS policies, and a profile-creation trigger.
-4. Configure the Supabase Auth site URL and redirect allowlist for local development and the production Vercel domain, including `/auth`.
+4. Configure the Supabase Auth site URL as `https://karacterhub.xyz`. Add the following redirect URLs and any needed preview URL explicitly; avoid broad production wildcards:
+   - `https://karacterhub.xyz/auth`
+   - `https://karacter-hub.vercel.app/auth`
+   - `http://localhost:5173/auth` for local development
 5. Add the project URL and publishable key as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the project ID in the corresponding `*_SUPABASE_PROJECT_ID` variables.
 
 Do not edit or apply files under `supabase/migrations/` manually; database schema changes are managed through Lovable.
@@ -35,7 +38,7 @@ Set `LOVABLE_API_KEY` as a server-side environment secret in local development a
 
 ## Vercel deployment
 
-1. Import the repository into Vercel and select the connected Git branch.
+1. Import the repository into Vercel and select the connected Git branch. Both `https://karacterhub.xyz` and `https://karacter-hub.vercel.app` are configured as production domains in the Vercel dashboard.
 2. Use Bun to install from the committed `bun.lock` and run `bun run build`. Nitro is configured with the Vercel preset.
 3. Add the Supabase public/runtime variables and `LOVABLE_API_KEY` in Vercel Project Settings for Preview and Production as appropriate.
 4. Add each Vercel deployment domain to Supabase Auth's site URL and redirect allowlist, then redeploy.
@@ -48,6 +51,18 @@ Set `LOVABLE_API_KEY` as a server-side environment secret in local development a
 ```sh
 bun run dev
 bun run test
+bun run test:rls
 bun run lint
 bun run build
 ```
+
+`bun run test:rls` runs the two-account Supabase row-level-security integration tests. Use two dedicated test accounts in the connected Supabase project and set these local environment variables before running it:
+
+```sh
+SUPABASE_TEST_USER_A_EMAIL=
+SUPABASE_TEST_USER_A_PASSWORD=
+SUPABASE_TEST_USER_B_EMAIL=
+SUPABASE_TEST_USER_B_PASSWORD=
+```
+
+The test creates a temporary conversation and message as account A, verifies account B cannot read or add messages to them, and deletes the test conversation afterward. It is intentionally not part of the default test run, so ordinary tests do not require live Supabase accounts. Never use real user accounts or production data for this test.

@@ -53,6 +53,10 @@ export const Route = createFileRoute("/api/chat/$threadId")({
         const authentication = await authenticateRequest(request);
         if (!authentication.ok) return authentication.response;
 
+        if (!z.string().uuid().safeParse(params.threadId).success) {
+          return jsonError(404, "This conversation is not available.");
+        }
+
         if (!process.env["LOVABLE_API_KEY"]) {
           return jsonError(503, "Karacter AI is not configured on this deployment.");
         }

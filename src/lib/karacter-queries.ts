@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
+import { z } from "zod";
 
 import { karacterSupabase } from "@/integrations/supabase/karacter-client";
 import { parseStoredMessage } from "@/lib/stored-message";
@@ -46,6 +47,10 @@ export function threadQueryOptions(userId: string, threadId: string) {
   return queryOptions({
     queryKey: ["karacter-thread", userId, threadId],
     queryFn: async () => {
+      if (!z.string().uuid().safeParse(threadId).success) {
+        return { conversation: null, messages: [] as UIMessage[] };
+      }
+
       const { data: conversation, error: conversationError } = await karacterSupabase
         .from("conversations")
         .select("id, user_id, title, created_at, updated_at")

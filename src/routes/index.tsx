@@ -42,7 +42,7 @@ function Index() {
       <section className="home-hero" aria-labelledby="home-title">
         <img
           className="home-hero__image"
-          src="/images/karacter-hero.png"
+          src="/images/karacter-hero.webp"
           alt="A woman in a Lagos workspace using her laptop and phone."
         />
         <header className="home-nav page-width">
