@@ -1289,3 +1289,97 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Karacter Hub supplied brand mark and public footer */
+.wordmark__symbol {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  border-radius: 6px;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+}
+.workspace-mobile-brand .wordmark__symbol {
+  width: 29px;
+  height: 29px;
+}
+.home-footer {
+  background: var(--brand-ink);
+  color: var(--brand-on);
+  padding: 48px 0 28px;
+}
+.home-footer__inner {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) repeat(3, minmax(130px, 1fr));
+  gap: 36px;
+}
+.home-footer__brand > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.home-footer__brand > p {
+  max-width: 290px;
+  margin: 18px 0 0;
+  color: color-mix(in oklch, var(--brand-on) 72%, transparent);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.home-footer__brand .home-footer__copyright {
+  margin-top: 30px;
+  font-size: 11px;
+}
+.home-footer__group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 11px;
+}
+.home-footer__group h2 {
+  margin: 0 0 5px;
+  color: #c7f91f;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.home-footer__group a {
+  color: color-mix(in oklch, var(--brand-on) 78%, transparent);
+  font-size: 12px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.home-footer__group a:hover {
+  color: #c7f91f;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 900px) {
+  .home-footer__inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 24px;
+  }
+  .home-footer__brand {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 520px) {
+  .home-footer__inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 16px;
+  }
+  .home-footer__brand {
+    grid-column: 1 / -1;
+  }
+  .home-footer__group a {
+    font-size: 12px;
+  }
+}
