@@ -87,6 +87,8 @@ function WorkspaceNavigation({
   const { data: conversations } = useSuspenseQuery(conversationsQueryOptions(userId));
   const { data: profile } = useSuspenseQuery(profileQueryOptions(userId));
   const [languageError, setLanguageError] = useState("");
+  const [accountError, setAccountError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
 
   const createConversation = useMutation({
     mutationFn: async () => {
@@ -129,17 +131,24 @@ function WorkspaceNavigation({
   });
 
   async function handleSignOut() {
+    setSigningOut(true);
+    setAccountError("");
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
-    onNavigate?.();
-    await navigate({ to: "/auth", replace: true });
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      onNavigate?.();
+      await navigate({ to: "/auth", replace: true });
+    } catch {
+      setAccountError("We couldn't sign you out. Please try again.");
+      setSigningOut(false);
+    }
   }
 
   const name = profile?.display_name.trim() || displayName;
-  const language = isLanguageCode(profile?.preferred_language ?? "")
-    ? profile?.preferred_language
-    : "en";
+  const preferredLanguage = profile?.preferred_language;
+  const language = preferredLanguage && isLanguageCode(preferredLanguage) ? preferredLanguage : "en";
 
   return (
     <div className="workspace-navigation">
@@ -219,9 +228,10 @@ function WorkspaceNavigation({
             <span>{email || "Karacter Hub account"}</span>
           </span>
         </div>
-        <Button className="workspace-signout" variant="ghost" onClick={() => void handleSignOut()}>
+        {accountError && <p className="workspace-action-error" role="alert">{accountError}</p>}
+        <Button className="workspace-signout" variant="ghost" onClick={() => void handleSignOut()} disabled={signingOut}>
           <LogOut aria-hidden="true" />
-          Sign out
+          {signingOut ? "Signing out…" : "Sign out"}
         </Button>
       </div>
     </div>

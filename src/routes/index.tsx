@@ -76,7 +76,6 @@ function Index() {
           </div>
           <p className="home-languages">English · Nigerian Pidgin · Igbo · Yoruba · Hausa</p>
         </div>
-        <span className="home-index" aria-hidden="true">01 / 05</span>
       </section>
 
       <section className="home-note page-width" aria-label="Karacter Hub">
