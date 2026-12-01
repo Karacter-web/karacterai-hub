@@ -11,7 +11,7 @@
 - Added `/resources.html?topic=<slug>` public information pages for Terms of Service, Privacy Policy, Cookies Policy, Disclaimers, Certificate, About, FAQ, Guides, Community, Subscriptions & Billing, Newsletters, Referrals and Status.
 
 ## Favicon findings
-The existing `public/favicon.ico` was inspected as an ICO container. It has one directory entry for a 256×256 embedded PNG. Its directory byte-size and image offset are internally consistent. The primary compatibility limitation is the single-resolution icon. The replacement includes 16, 24, 32, 48, 64, 128 and 256 pixel images, plus a 512×512 PNG.
+The existing `public/favicon.ico` was inspected as an ICO container. It has one directory entry for a 256×256 embedded PNG. Its directory byte-size and image offset are internally consistent. The primary compatibility limitation is the single-resolution icon. The replacement includes 16, 32, 48 and 256 pixel images, plus a 256×256 PNG.
 
 ## Content status and required validation
 - Terms, Privacy, Cookies and Disclaimers are preliminary drafts and require qualified legal review.
