@@ -101,7 +101,6 @@ export interface FileRoutesByFullPath {
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
   '/api/admin/connect': typeof ApiAdminConnectRoute
-  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
 }
@@ -114,6 +113,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
+  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/chat': typeof AuthenticatedChatIndexRoute
 }
@@ -129,6 +129,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
+  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
 }
@@ -145,7 +146,6 @@ export interface FileRouteTypes {
     | '/chat/$threadId'
     | '/api/chat/$threadId'
     | '/api/admin/connect'
-    | '/api/admin/connect'
     | '/admin/'
     | '/chat/'
   fileRoutesByTo: FileRoutesByTo
@@ -153,10 +153,12 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/admin/audit'
+    | '/admin/connect'
     | '/admin/languages'
     | '/admin/users'
     | '/chat/$threadId'
     | '/api/chat/$threadId'
+    | '/api/admin/connect'
     | '/admin'
     | '/chat'
   id:
@@ -171,6 +173,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/users'
     | '/_authenticated/chat/$threadId'
     | '/api/chat/$threadId'
+    | '/api/admin/connect'
     | '/_authenticated/admin/'
     | '/_authenticated/chat/'
   fileRoutesById: FileRoutesById
