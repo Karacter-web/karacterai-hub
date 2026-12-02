@@ -42,6 +42,7 @@ export function buildConnectInventory(env: RuntimeEnvironment): ConnectInventory
   const supabaseReady = isPresent(env, "SUPABASE_URL") && isPresent(env, "SUPABASE_PUBLISHABLE_KEY");
   const captchaSiteKeyPresent = isPresent(env, "VITE_HCAPTCHA_SITE_KEY");
   const lovableGatewayPresent = isPresent(env, "LOVABLE_API_KEY");
+  const n8nConfigured = isPresent(env, "N8N_BASE_URL") && isPresent(env, "N8N_API_KEY");
   const vercelEnvironment = env["VERCEL_ENV"];
   const environment: ConnectInventory["environment"] =
     vercelEnvironment === "production"
@@ -169,10 +170,12 @@ export function buildConnectInventory(env: RuntimeEnvironment): ConnectInventory
         name: "n8n Automation",
         category: "automation",
         connectionType: "OAuth, webhook, or service credential depending on workflow",
-        status: "not_detected",
-        summary: "No n8n integration or workflow registry was found in the repository.",
-        configurationSource: "Repository source audit",
-        detail: "The appropriate connection method depends on the n8n deployment and workflow. No webhook URL or credential is configured by this inventory.",
+        status: n8nConfigured ? "configured" : "not_detected",
+        summary: n8nConfigured
+          ? "n8n server settings are present; use live verification to confirm connectivity."
+          : "No n8n server configuration was detected in this runtime.",
+        configurationSource: "Server runtime environment",
+        detail: "Only N8N_BASE_URL and N8N_API_KEY presence is checked here. The live verification action sends a bounded authenticated request to the n8n workflow API; the key and response body are never returned.",
       },
       {
         id: "1password",
