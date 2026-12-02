@@ -14,15 +14,15 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
-import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
 import { Route as AuthenticatedAdminAssistantRouteImport } from './routes/_authenticated/admin/assistant'
+import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
 import { Route as AuthenticatedAdminConnectRouteImport } from './routes/_authenticated/admin/connect'
 import { Route as AuthenticatedAdminLanguagesRouteImport } from './routes/_authenticated/admin/languages'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedChatIndexRouteImport } from './routes/_authenticated/chat.index'
 import { Route as AuthenticatedChatThreadIdRouteImport } from './routes/_authenticated/chat.$threadId'
-import { Route as ApiAdminConnectRouteImport } from './routes/api/admin/connect'
 import { Route as ApiAdminAssistantRouteImport } from './routes/api/admin/assistant'
+import { Route as ApiAdminConnectRouteImport } from './routes/api/admin/connect'
 import { Route as ApiChatThreadIdRouteImport } from './routes/api/chat.$threadId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -49,14 +49,15 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
+const AuthenticatedAdminAssistantRoute =
+  AuthenticatedAdminAssistantRouteImport.update({
+    id: '/assistant',
+    path: '/assistant',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
-  getParentRoute: () => AuthenticatedAdminRouteRoute,
-} as any)
-const AuthenticatedAdminAssistantRoute = AuthenticatedAdminAssistantRouteImport.update({
-  id: '/assistant',
-  path: '/assistant',
   getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
 const AuthenticatedAdminConnectRoute =
@@ -107,14 +108,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
-  '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/assistant': typeof AuthenticatedAdminAssistantRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/connect': typeof AuthenticatedAdminConnectRoute
   '/admin/languages': typeof AuthenticatedAdminLanguagesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
-  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/admin/assistant': typeof ApiAdminAssistantRoute
+  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
@@ -122,14 +123,14 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/assistant': typeof AuthenticatedAdminAssistantRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/connect': typeof AuthenticatedAdminConnectRoute
   '/admin/languages': typeof AuthenticatedAdminLanguagesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
-  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/admin/assistant': typeof ApiAdminAssistantRoute
+  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/chat': typeof AuthenticatedChatIndexRoute
@@ -140,14 +141,14 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
-  '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/assistant': typeof AuthenticatedAdminAssistantRoute
+  '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/connect': typeof AuthenticatedAdminConnectRoute
   '/_authenticated/admin/languages': typeof AuthenticatedAdminLanguagesRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
-  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/admin/assistant': typeof ApiAdminAssistantRoute
+  '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
@@ -158,16 +159,14 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/admin'
+    | '/admin/assistant'
     | '/admin/audit'
-    | '/admin/assistant'
-    | '/admin/assistant'
     | '/admin/connect'
     | '/admin/languages'
     | '/admin/users'
     | '/chat/$threadId'
+    | '/api/admin/assistant'
     | '/api/admin/connect'
-    | '/api/admin/assistant'
-    | '/api/admin/assistant'
     | '/api/chat/$threadId'
     | '/admin/'
     | '/chat/'
@@ -175,11 +174,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/admin/assistant'
     | '/admin/audit'
     | '/admin/connect'
     | '/admin/languages'
     | '/admin/users'
     | '/chat/$threadId'
+    | '/api/admin/assistant'
     | '/api/admin/connect'
     | '/api/chat/$threadId'
     | '/admin'
@@ -190,12 +191,13 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/admin'
-    | '/_authenticated/admin/audit'
     | '/_authenticated/admin/assistant'
+    | '/_authenticated/admin/audit'
     | '/_authenticated/admin/connect'
     | '/_authenticated/admin/languages'
     | '/_authenticated/admin/users'
     | '/_authenticated/chat/$threadId'
+    | '/api/admin/assistant'
     | '/api/admin/connect'
     | '/api/chat/$threadId'
     | '/_authenticated/admin/'
@@ -206,8 +208,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
-  ApiAdminConnectRoute: typeof ApiAdminConnectRoute
   ApiAdminAssistantRoute: typeof ApiAdminAssistantRoute
+  ApiAdminConnectRoute: typeof ApiAdminConnectRoute
   ApiChatThreadIdRoute: typeof ApiChatThreadIdRoute
 }
 
@@ -248,18 +250,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/admin/audit': {
-      id: '/_authenticated/admin/audit'
-      path: '/audit'
-      fullPath: '/admin/audit'
-      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
-      parentRoute: typeof AuthenticatedAdminRouteRoute
-    }
     '/_authenticated/admin/assistant': {
       id: '/_authenticated/admin/assistant'
       path: '/assistant'
       fullPath: '/admin/assistant'
       preLoaderRoute: typeof AuthenticatedAdminAssistantRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/audit': {
+      id: '/_authenticated/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/connect': {
@@ -322,8 +324,8 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteRouteChildren {
-  AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminAssistantRoute: typeof AuthenticatedAdminAssistantRoute
+  AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminConnectRoute: typeof AuthenticatedAdminConnectRoute
   AuthenticatedAdminLanguagesRoute: typeof AuthenticatedAdminLanguagesRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
@@ -332,8 +334,8 @@ interface AuthenticatedAdminRouteRouteChildren {
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
   {
-    AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
     AuthenticatedAdminAssistantRoute: AuthenticatedAdminAssistantRoute,
+    AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
     AuthenticatedAdminConnectRoute: AuthenticatedAdminConnectRoute,
     AuthenticatedAdminLanguagesRoute: AuthenticatedAdminLanguagesRoute,
     AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
@@ -364,8 +366,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
-  ApiAdminConnectRoute: ApiAdminConnectRoute,
   ApiAdminAssistantRoute: ApiAdminAssistantRoute,
+  ApiAdminConnectRoute: ApiAdminConnectRoute,
   ApiChatThreadIdRoute: ApiChatThreadIdRoute,
 }
 export const routeTree = rootRouteImport
