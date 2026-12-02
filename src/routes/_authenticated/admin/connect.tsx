@@ -188,6 +188,7 @@ function AdminConnectPage() {
             {inventoryQuery.data && (
               <p className="text-xs text-muted-foreground">
                 Runtime environment: {inventoryQuery.data.environment} · Source: server runtime
+                {inventoryQuery.data.supabaseTarget && <> · Supabase target: {inventoryQuery.data.supabaseTarget}</>}
               </p>
             )}
           </div>
