@@ -1426,3 +1426,151 @@
     font-size: 12px;
   }
 }
+
+
+/* Authentication form accessibility and password feedback */
+.auth-password-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password-input__field {
+  padding-right: 3rem;
+}
+
+.auth-password-toggle {
+  position: absolute;
+  right: 0.35rem;
+  color: var(--muted-foreground);
+}
+
+.auth-password-toggle:hover {
+  color: var(--foreground);
+}
+
+.auth-password-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.password-strength {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.password-strength__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.password-strength__label {
+  font-weight: 650;
+}
+
+.password-strength__label.is-weak {
+  color: var(--destructive);
+}
+
+.password-strength__label.is-fair {
+  color: oklch(0.62 0.13 75);
+}
+
+.password-strength__label.is-good,
+.password-strength__label.is-strong {
+  color: var(--brand-leaf);
+}
+
+.password-strength__track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--secondary);
+}
+
+.password-strength__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted-foreground);
+  transition: width 160ms ease, background-color 160ms ease;
+}
+
+.password-strength__track.is-weak > span {
+  background: var(--destructive);
+}
+
+.password-strength__track.is-fair > span {
+  background: oklch(0.62 0.13 75);
+}
+
+.password-strength__track.is-good > span,
+.password-strength__track.is-strong > span {
+  background: var(--brand-leaf);
+}
+
+.password-strength__checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.password-strength__checks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.password-strength__checks li.is-passed {
+  color: var(--brand-leaf);
+}
+
+.password-strength__checks li > span {
+  flex: 0 0 auto;
+}
+
+.auth-legal-links {
+  margin: 18px 0 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.auth-legal-links a {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--foreground) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.auth-legal-links a:hover {
+  text-decoration-color: currentColor;
+}
+
+.provider-google-mark,
+.provider-github-mark {
+  flex: 0 0 auto;
+}
+
+.provider-github-mark {
+  color: var(--foreground);
+}
+
+@media (max-width: 420px) {
+  .password-strength__checks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

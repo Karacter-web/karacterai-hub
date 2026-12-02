@@ -122,6 +122,28 @@ describe("authentication CAPTCHA flows", () => {
     expect(submit).toBeDisabled();
   });
 
+  it("toggles password visibility and shows password strength on sign-up", async () => {
+    render(<AuthPage />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Create account" })[0]);
+    const password = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(password.type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password.type).toBe("text");
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(password.type).toBe("password");
+    fireEvent.change(password, { target: { value: "StrongPass123!" } });
+    expect(screen.getByText("Strong")).toBeInTheDocument();
+    expect(screen.getByRole("meter", { name: "Password strength" })).toHaveAttribute("aria-valuenow", "5");
+    expect(screen.getByText("Symbol")).toBeInTheDocument();
+  });
+
+  it("renders policy links and branded OAuth marks", () => {
+    render(<AuthPage />);
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/resources.html?topic=terms-of-service");
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/resources.html?topic=privacy-policy");
+    expect(document.querySelector(".provider-google-mark")).toBeInTheDocument();
+    expect(document.querySelector(".provider-github-mark")).toBeInTheDocument();
+  });
   it("sends a CAPTCHA token with password reset requests", async () => {
     render(<AuthPage />);
     fireEvent.change(screen.getByLabelText("Email"), {
