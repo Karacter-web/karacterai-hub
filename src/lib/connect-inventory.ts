@@ -152,7 +152,7 @@ export function buildConnectInventory(env: RuntimeEnvironment): ConnectInventory
         status: "available",
         summary: "Vault extension is installed in the connected Supabase project.",
         configurationSource: "Supabase database extension",
-        detail: "Vault is available at the database level, but Karacter Hub does not yet have an application-level credential-management adapter. This page does not read decrypted Vault secrets.",
+        detail: "Vault is available at the database level and a server-only credential-provider adapter has been added. It depends on service-role-only RPC wrappers that must still be deployed through Lovable. This page does not read decrypted Vault secrets.",
         manageUrl: "https://supabase.com/dashboard/project/rhcxjcklfbiyqtvkxmjt/integrations/vault",
       },
       {
