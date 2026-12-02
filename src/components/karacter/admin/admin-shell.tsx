@@ -1,0 +1,150 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, ClipboardList, LayoutDashboard, Languages, LogOut, Menu, ShieldCheck, Users } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { supabase } from "@/integrations/supabase/client";
+
+type AdminShellProps = {
+  children: React.ReactNode;
+  displayName: string;
+  email: string;
+};
+
+type AdminNavigationProps = AdminShellProps & {
+  onNavigate: () => void;
+};
+
+const navigationItems = [
+  { label: "Overview", to: "/admin", icon: LayoutDashboard },
+  { label: "Users", to: "/admin/users", icon: Users },
+  { label: "Languages", to: "/admin/languages", icon: Languages },
+  { label: "Audit log", to: "/admin/audit", icon: ClipboardList },
+] as const;
+
+export function AdminShell({ children, displayName, email }: AdminShellProps) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const closeDrawer = () => setDrawerOpen(false);
+
+  return (
+    <div className="admin-frame">
+      <aside className="admin-sidebar" aria-label="Karacter Hub administration">
+        <AdminNavigation displayName={displayName} email={email} onNavigate={closeDrawer} />
+      </aside>
+
+      <div className="admin-main">
+        <header className="admin-mobilebar">
+          <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+            <SheetTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="Open admin menu">
+                <Menu aria-hidden="true" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="admin-mobile-sheet">
+              <SheetHeader className="sr-only">
+                <SheetTitle>Karacter Hub administration</SheetTitle>
+                <SheetDescription>Administration pages and account controls.</SheetDescription>
+              </SheetHeader>
+              <AdminNavigation displayName={displayName} email={email} onNavigate={closeDrawer} />
+            </SheetContent>
+          </Sheet>
+          <Link className="admin-mobile-brand" to="/admin" onClick={closeDrawer}>
+            <img className="wordmark__symbol" src="/logo.png" alt="" />
+            <span>Karacter Admin</span>
+          </Link>
+          <span className="admin-mobile-mark" aria-hidden="true">ADMIN</span>
+        </header>
+
+        <main className="admin-content">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+function AdminNavigation({ displayName, email, onNavigate }: AdminNavigationProps) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [signOutError, setSignOutError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    setSignOutError("");
+    await queryClient.cancelQueries();
+    queryClient.clear();
+
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      onNavigate();
+      await navigate({ to: "/auth", replace: true });
+    } catch {
+      setSignOutError("We couldn't sign you out. Please try again.");
+      setSigningOut(false);
+    }
+  }
+
+  return (
+    <div className="admin-navigation">
+      <div className="admin-brand-block">
+        <Link className="admin-brand" to="/admin" onClick={onNavigate}>
+          <img className="wordmark__symbol" src="/logo.png" alt="" />
+          <span>Karacter Hub</span>
+        </Link>
+        <span className="admin-brand-caption">PLATFORM CONTROL</span>
+      </div>
+
+      <div className="admin-nav-label">ADMINISTRATION</div>
+      <nav className="admin-nav-list" aria-label="Admin pages">
+        {navigationItems.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            className="admin-nav-link"
+            activeProps={{ className: "admin-nav-link is-active" }}
+            onClick={onNavigate}
+          >
+            <item.icon aria-hidden="true" />
+            <span>{item.label}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <div className="admin-sidebar-bottom">
+        <Link className="admin-workspace-link" to="/chat" onClick={onNavigate}>
+          <ArrowLeft aria-hidden="true" />
+          <span>Return to workspace</span>
+        </Link>
+        <div className="admin-profile">
+          <span className="admin-avatar" aria-hidden="true">
+            {(displayName.trim().charAt(0) || email.trim().charAt(0) || "K").toUpperCase()}
+          </span>
+          <span className="admin-profile-copy">
+            <strong>{displayName}</strong>
+            <span>{email || "Karacter Hub account"}</span>
+          </span>
+        </div>
+        {signOutError && <p className="admin-action-error" role="alert">{signOutError}</p>}
+        <Button
+          className="admin-signout"
+          variant="ghost"
+          onClick={() => void handleSignOut()}
+          disabled={signingOut}
+        >
+          <LogOut aria-hidden="true" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </Button>
+        <span className="admin-security-note"><ShieldCheck aria-hidden="true" /> Restricted access</span>
+      </div>
+    </div>
+  );
+}
