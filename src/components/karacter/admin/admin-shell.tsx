@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ClipboardList, LayoutDashboard, Languages, LogOut, Menu, ShieldCheck, Users } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,12 +15,14 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 
 type AdminShellProps = {
-  children: React.ReactNode;
+  children: ReactNode;
   displayName: string;
   email: string;
 };
 
-type AdminNavigationProps = AdminShellProps & {
+type AdminNavigationProps = {
+  displayName: string;
+  email: string;
   onNavigate: () => void;
 };
 

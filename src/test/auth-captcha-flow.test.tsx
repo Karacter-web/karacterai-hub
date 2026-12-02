@@ -124,7 +124,9 @@ describe("authentication CAPTCHA flows", () => {
 
   it("toggles password visibility and shows password strength on sign-up", async () => {
     render(<AuthPage />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Create account" })[0]);
+    const createAccountButton = screen.getAllByRole("button", { name: "Create account" }).at(0);
+    if (!createAccountButton) throw new Error("The create-account mode button was not found.");
+    fireEvent.click(createAccountButton);
     const password = screen.getByLabelText("Password") as HTMLInputElement;
     expect(password.type).toBe("password");
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));

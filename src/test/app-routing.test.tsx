@@ -14,4 +14,18 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("matches each admin page inside the authenticated route tree", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const destinations = [
+      ["/admin", "/_authenticated/admin/"],
+      ["/admin/users", "/_authenticated/admin/users"],
+      ["/admin/languages", "/_authenticated/admin/languages"],
+      ["/admin/audit", "/_authenticated/admin/audit"],
+    ] as const;
+
+    for (const [path, expectedRouteId] of destinations) {
+      expect(router.matchRoutes(path).at(-1)?.routeId).toBe(expectedRouteId);
+    }
+  });
 });

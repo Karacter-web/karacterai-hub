@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 
 export function AdminPageHeading({
   eyebrow,
@@ -32,7 +33,7 @@ export function AdminMetricCard({
   label: string;
   value: number;
   note: string;
-  icon: React.ComponentType<{ "aria-hidden"?: boolean }>;
+  icon: LucideIcon;
 }) {
   return (
     <article className="admin-metric">

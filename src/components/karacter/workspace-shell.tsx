@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Languages, LogOut, Menu, MessageSquare, Plus } from "lucide-react";
+import { Languages, LogOut, Menu, MessageSquare, Plus, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { karacterSupabase } from "@/integrations/supabase/karacter-client";
+import { adminAccessQueryOptions } from "@/lib/admin-data";
 import {
   conversationsQueryOptions,
   profileQueryOptions,
@@ -86,6 +87,7 @@ function WorkspaceNavigation({
   const navigate = useNavigate();
   const { data: conversations } = useSuspenseQuery(conversationsQueryOptions(userId));
   const { data: profile } = useSuspenseQuery(profileQueryOptions(userId));
+  const { data: hasAdminAccess } = useQuery(adminAccessQueryOptions(userId));
   const [languageError, setLanguageError] = useState("");
   const [accountError, setAccountError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -170,6 +172,14 @@ function WorkspaceNavigation({
       </Button>
       {createConversation.error && (
         <p className="workspace-action-error" role="alert">{createConversation.error.message}</p>
+      )}
+      {hasAdminAccess === true && (
+        <Button asChild className="workspace-admin-action" variant="outline">
+          <Link to="/admin">
+            <ShieldCheck aria-hidden="true" />
+            Admin panel
+          </Link>
+        </Button>
       )}
 
       <div className="workspace-section-label">RECENT</div>

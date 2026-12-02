@@ -1,4 +1,4 @@
-import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { Outlet, createFileRoute, redirect, useRouterState } from "@tanstack/react-router";
 
 import { WorkspaceShell } from "@/components/karacter/workspace-shell";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,6 +45,11 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedWorkspace() {
   const { userId, email, displayName } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (router) => router.location.pathname });
+
+  if (pathname.startsWith("/admin")) {
+    return <Outlet />;
+  }
 
   return (
     <WorkspaceShell userId={userId} email={email} displayName={displayName}>
