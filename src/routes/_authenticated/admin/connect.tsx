@@ -290,10 +290,9 @@ function AdminConnectPage() {
           <div className="space-y-1">
             <p className="text-sm font-medium">Read-only discovery</p>
             <p className="text-sm leading-6 text-muted-foreground">
-              This first release reports integration metadata and whether selected server environment
-              variables are present. It never returns secret values, reads decrypted Vault secrets,
-              or changes provider settings. OAuth providers are identified separately from API-key
-              connections.
+              The inventory reports integration metadata and selected environment-variable presence.
+              Live checks are available for Supabase and n8n. No secret values are returned, no
+              decrypted Vault secrets are displayed, and provider settings are not changed by this page.
             </p>
             {inventoryQuery.data && (
               <p className="text-xs text-muted-foreground">
