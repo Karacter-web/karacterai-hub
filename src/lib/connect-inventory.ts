@@ -82,7 +82,7 @@ export function buildConnectInventory(env: RuntimeEnvironment): ConnectInventory
         name: "Supabase Auth",
         category: "authentication",
         connectionType: "Supabase-managed authentication",
-        status: supabaseReady ? "configured" : "missing",
+        status: supabaseReady ? "managed_externally" : "missing",
         summary: "Email/password authentication and OAuth redirect flows.",
         configurationSource: "External Supabase Auth settings",
         detail: "The app uses Supabase Auth. Provider enablement and provider credentials are managed in the connected Supabase project's Auth settings and are not readable through this runtime inventory.",
