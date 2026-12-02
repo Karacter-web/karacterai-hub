@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ClipboardList, LayoutDashboard, Languages, LogOut, Menu, Plug, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, Bot, ClipboardList, LayoutDashboard, Languages, LogOut, Menu, Plug, ShieldCheck, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ type AdminNavigationProps = {
 
 const navigationItems = [
   { label: "Overview", to: "/admin", icon: LayoutDashboard },
+  { label: "AI Assistant", to: "/admin/assistant", icon: Bot },
   { label: "Users", to: "/admin/users", icon: Users },
   { label: "Languages", to: "/admin/languages", icon: Languages },
   { label: "Audit log", to: "/admin/audit", icon: ClipboardList },
