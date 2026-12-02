@@ -17,7 +17,7 @@ cp .env.example .env
 bun run dev
 ```
 
-Set the environment values in `.env` before opening the app. `VITE_` variables are public and must contain only the Supabase project URL, publishable key, and project ID. Never put a Supabase secret/service-role key or `LOVABLE_API_KEY` in a `VITE_` variable.
+Set the environment values in `.env` before opening the app. `VITE_` variables are public and must contain only public values such as the Supabase project URL, publishable key, project ID, and hCaptcha sitekey. Never put a Supabase secret/service-role key, hCaptcha secret, or `LOVABLE_API_KEY` in a `VITE_` variable.
 
 ## Supabase setup
 
@@ -29,6 +29,9 @@ Set the environment values in `.env` before opening the app. `VITE_` variables a
    - `https://karacter-hub.vercel.app/auth`
    - `http://localhost:5173/auth` for local development
 5. Add the project URL and publishable key as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the project ID in the corresponding `*_SUPABASE_PROJECT_ID` variables.
+6. Enable CAPTCHA protection in Supabase Auth and select hCaptcha. Store the hCaptcha secret in the Supabase dashboard, then set the matching public sitekey as `VITE_HCAPTCHA_SITE_KEY` in local development and Vercel. Allowlist each app hostname in the hCaptcha site settings. Email sign-in, sign-up, and password-reset requests require a completed challenge; the app fails closed if the sitekey is missing.
+
+Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `signInWithOAuth`, so the Google and GitHub OAuth start flow is not covered by Supabase's built-in CAPTCHA integration. Do not treat the visible hCaptcha widget as protection for OAuth; evaluate a supported server-side mitigation with Supabase before promising OAuth CAPTCHA enforcement.
 
 Do not edit or apply files under `supabase/migrations/` manually; database schema changes are managed through Lovable.
 

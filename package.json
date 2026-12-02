@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.186",
+    "@hcaptcha/react-hcaptcha": "^2.2.0",
     "@hookform/resolvers": "^5.2.2",
     "@lovable.dev/ai-gateway": "^0.1.14",
     "@radix-ui/react-accordion": "^1.2.12",

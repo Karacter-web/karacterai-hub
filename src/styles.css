@@ -564,6 +564,49 @@
   font-weight: 600;
 }
 
+.auth-link {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-leaf);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.auth-captcha {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  justify-items: start;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.auth-captcha__label,
+.auth-captcha__status {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.auth-captcha__error {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
 .auth-submit {
   width: 100%;
   margin-top: 4px;
@@ -1348,7 +1391,7 @@
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: .08em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .home-footer__group a {
