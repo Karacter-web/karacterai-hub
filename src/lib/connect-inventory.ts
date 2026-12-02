@@ -21,6 +21,7 @@ export type ConnectIntegration = {
 };
 
 export type ConnectInventory = {
+  supabaseTarget: string | null;
   environment: "production" | "preview" | "development" | "unknown";
   source: "server_runtime";
   integrations: ConnectIntegration[];
@@ -51,7 +52,15 @@ export function buildConnectInventory(env: RuntimeEnvironment): ConnectInventory
           ? "development"
           : "unknown";
 
+  let supabaseTarget: string | null = null;
+  try {
+    supabaseTarget = env["SUPABASE_URL"] ? new URL(env["SUPABASE_URL"]!).hostname : null;
+  } catch {
+    supabaseTarget = null;
+  }
+
   return {
+    supabaseTarget,
     environment,
     source: "server_runtime",
     integrations: [
