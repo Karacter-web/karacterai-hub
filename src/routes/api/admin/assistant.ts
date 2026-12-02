@@ -103,14 +103,51 @@ export const Route = createFileRoute("/api/admin/assistant")({
           );
 
           if (!response.ok) {
-            console.error("Gemini admin assistant request failed with status:", response.status);
+            const providerPayload: unknown = await response.json().catch(() => null);
+            let providerMessage: string | undefined;
+            let providerStatus: string | undefined;
+            let providerCode: number | undefined;
+
+            if (
+              typeof providerPayload === "object" &&
+              providerPayload !== null &&
+              "error" in providerPayload &&
+              typeof providerPayload.error === "object" &&
+              providerPayload.error !== null
+            ) {
+              const providerError = providerPayload.error;
+              if ("message" in providerError && typeof providerError.message === "string") {
+                providerMessage = providerError.message.slice(0, 500);
+              }
+              if ("status" in providerError && typeof providerError.status === "string") {
+                providerStatus = providerError.status;
+              }
+              if ("code" in providerError && typeof providerError.code === "number") {
+                providerCode = providerError.code;
+              }
+            }
+
+            console.error("Gemini admin assistant provider error", {
+              model,
+              httpStatus: response.status,
+              providerCode,
+              providerStatus,
+              providerMessage,
+            });
+
             if (response.status === 429) {
-              return jsonError(429, "Gemini rate limit reached. Wait a moment and try again.");
+              return jsonError(429, "Gemini rate limit or quota reached. Check the Gemini API quota for this project.");
             }
             if (response.status === 401 || response.status === 403) {
-              return jsonError(502, "Gemini rejected the server API key. Check GEMINI_API_KEY in Vercel.");
+              return jsonError(
+                502,
+                `Gemini rejected this API request (HTTP ${response.status}${providerStatus ? `, ${providerStatus}` : ""}). Check the API key's project and model access.`,
+              );
             }
-            return jsonError(502, "Google Gemini could not complete the request. Please try again.");
+            return jsonError(
+              502,
+              `Gemini returned HTTP ${response.status}${providerStatus ? ` (${providerStatus})` : ""}${providerCode ? `, code ${providerCode}` : ""}. ${providerMessage ?? "See Vercel runtime logs for the provider error details."}`,
+            );
           }
 
           const result: unknown = await response.json();
