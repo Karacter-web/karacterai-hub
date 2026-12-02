@@ -25,7 +25,12 @@ Enable RLS on both tables. Only administrators should be able to view/manage con
 
 ## Vault operations required
 
-Expose narrowly scoped database functions for trusted server use:
+Expose these narrowly scoped database functions for trusted server use:
+
+- karacter_vault_create_secret(p_provider, p_connection_id, p_secret) returns a Vault secret UUID.
+- karacter_vault_update_secret(p_secret_id, p_secret) returns no secret material.
+- karacter_vault_read_secret(p_secret_id) returns the decrypted value only to the trusted server caller.
+- karacter_vault_delete_secret(p_secret_id) revokes/removes the Vault entry.
 
 1. Create a Vault secret and return only its secret ID.
 2. Replace/update a secret for rotation and return only its secret ID.
