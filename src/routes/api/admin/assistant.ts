@@ -13,6 +13,7 @@ const requestSchema = z.object({
 });
 
 const model = "gemini-3.8-flash";
+const fallbackModel = "gemini-3.5-flash-lite";
 const maxRequestBytes = 48_000;
 
 function jsonError(status: number, message: string): Response {
@@ -71,8 +72,8 @@ export const Route = createFileRoute("/api/admin/assistant")({
         }));
 
         try {
-          const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          const requestGemini = (modelName: string) => fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
             {
               method: "POST",
               headers: {
@@ -102,6 +103,20 @@ export const Route = createFileRoute("/api/admin/assistant")({
             },
           );
 
+          let activeModel = model;
+          let response = await requestGemini(activeModel);
+
+          // A 503 indicates Gemini capacity pressure. Try one lighter Gemini model.
+          if (response.status === 503 && fallbackModel !== activeModel) {
+            console.warn("Gemini primary model unavailable; attempting fallback.", {
+              primaryModel: activeModel,
+              fallbackModel,
+              httpStatus: response.status,
+            });
+            activeModel = fallbackModel;
+            response = await requestGemini(activeModel);
+          }
+
           if (!response.ok) {
             const providerPayload: unknown = await response.json().catch(() => null);
             let providerMessage: string | undefined;
@@ -128,7 +143,7 @@ export const Route = createFileRoute("/api/admin/assistant")({
             }
 
             console.error("Gemini admin assistant provider error", {
-              model,
+              model: activeModel,
               httpStatus: response.status,
               providerCode,
               providerStatus,
@@ -184,7 +199,7 @@ export const Route = createFileRoute("/api/admin/assistant")({
           }
 
           return Response.json(
-            { text, model },
+            { text, model: activeModel },
             { headers: { "Cache-Control": "no-store, max-age=0", "Pragma": "no-cache" } },
           );
         } catch (error) {
