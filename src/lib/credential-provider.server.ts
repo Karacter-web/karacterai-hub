@@ -161,3 +161,10 @@ export class SupabaseVaultCredentialProvider implements CredentialProvider {
     if (error) unwrapVaultError(error);
   }
 }
+
+
+/** Lazily loads the generated server-only service-role client. */
+export async function getSupabaseVaultCredentialProvider(): Promise<SupabaseVaultCredentialProvider> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return new SupabaseVaultCredentialProvider(supabaseAdmin);
+}
