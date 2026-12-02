@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CheckCircle2,
@@ -20,6 +21,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import type { ConnectInventory, ConnectIntegration, ConnectStatus } from "@/lib/connect-inventory";
+
+type ConnectVerificationView = {
+  integrationId: string;
+  status: "verified" | "failed" | "not_configured" | "error";
+  message: string;
+  checkedAt?: string;
+};
 
 export const Route = createFileRoute("/_authenticated/admin/connect")({
   head: () => ({
@@ -154,6 +162,46 @@ function AdminConnectPage() {
   const integrations = inventoryQuery.data?.integrations ?? [];
   const detected = integrations.filter((item) => item.status !== "not_detected");
   const notDetected = integrations.filter((item) => item.status === "not_detected");
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [verificationResults, setVerificationResults] = useState<Record<string, ConnectVerificationView>>({});
+
+  async function verifyIntegration(integrationId: "supabase-database" | "n8n") {
+    setVerifyingId(integrationId);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        throw new Error("Your admin session has expired. Sign in again.");
+      }
+
+      const response = await fetch("/api/admin/connect", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify({ integrationId }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof payload?.error === "string" ? payload.error : "Live verification failed.");
+      }
+      setVerificationResults((previous) => ({ ...previous, [integrationId]: payload as ConnectVerificationView }));
+    } catch (error) {
+      setVerificationResults((previous) => ({
+        ...previous,
+        [integrationId]: {
+          integrationId,
+          status: "error",
+          message: error instanceof Error ? error.message : "Live verification failed.",
+        },
+      }));
+    } finally {
+      setVerifyingId(null);
+    }
+  }
 
   return (
     <div className="admin-page">
@@ -173,6 +221,68 @@ function AdminConnectPage() {
           </Button>
         )}
       />
+
+
+
+      <section className="space-y-3" aria-labelledby="connect-live-checks">
+        <div>
+          <h2 id="connect-live-checks" className="text-lg font-semibold">Live connection checks</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            These checks make an authenticated request to the service. A configured environment
+            variable alone is not treated as a verified connection.
+          </p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {([
+            { id: "supabase-database", label: "Verify Supabase" },
+            { id: "n8n", label: "Verify n8n" },
+          ] as const).map(({ id, label }) => {
+            const verification = verificationResults[id];
+            return (
+              <Card key={id}>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">{label}</CardTitle>
+                  <CardDescription>
+                    {id === "supabase-database"
+                      ? "Runs a user-scoped query against the connected project."
+                      : "Authenticates against the n8n workflow API using server-side credentials."}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={verifyingId !== null}
+                    onClick={() => void verifyIntegration(id)}
+                  >
+                    <RefreshCw className={verifyingId === id ? "mr-2 size-4 animate-spin" : "mr-2 size-4"} aria-hidden="true" />
+                    {verifyingId === id ? "Checking…" : "Verify connection"}
+                  </Button>
+                  {verification && (
+                    <div className="text-sm" role="status">
+                      <Badge variant={verification.status === "verified" ? "default" : verification.status === "failed" || verification.status === "error" ? "destructive" : "secondary"}>
+                        {verification.status === "verified"
+                          ? "Verified"
+                          : verification.status === "not_configured"
+                            ? "Not configured"
+                            : verification.status === "error"
+                              ? "Check error"
+                              : "Failed"}
+                      </Badge>
+                      <p className="mt-2 text-muted-foreground">{verification.message}</p>
+                      {verification.checkedAt && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Checked {new Date(verification.checkedAt).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="rounded-lg border bg-muted/30 p-4">
         <div className="flex items-start gap-3">
