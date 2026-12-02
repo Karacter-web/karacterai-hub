@@ -13,11 +13,11 @@
 - Use the Supabase CLI for database schema management, migrations, local development, type generation, and approved deployment workflows.
 - The CLI is a development tool. Keep it in `devDependencies`, pin it through `package.json` and `package-lock.json`, and use `npx supabase` (or an npm script) so contributors and agents use the repository's version.
 - Use the external Supabase project ID configured for this repository. Verify the project reference before any remote operation; never rely on a project selected implicitly by another platform.
-- Database changes must be represented as reviewed, version-controlled migrations under `supabase/migrations/` (unless the user explicitly approves a different Supabase-supported workflow). Do not make undocumented schema changes directly in the hosted dashboard.
+- Before proposing database changes, inspect the current schema and migration history when authorized; never assume the external database is empty. Represent changes as reviewed, version-controlled migrations under `supabase/migrations/` rather than silently editing the live database.
 - Safe local commands include `npx supabase init` (only if not already initialized), `npx supabase start`, `npx supabase migration new <name>`, `npx supabase db diff`, and `npx supabase gen types`.
-- Treat remote database operations as production-impacting. Before `db push`, `db reset`, destructive SQL, or changes to auth/RLS/roles/extensions, inspect the linked project, review the migration and diff, confirm backups/rollback strategy, and obtain the user's explicit approval. Never run a destructive or production migration merely because an agent believes it is necessary.
-- Never delete or rewrite existing migrations to hide schema history. Add forward migrations; use a corrective migration when needed.
-- Generate and commit database types from the authoritative external project only after the schema change is approved and applied to the intended environment.
+- Treat remote database operations as production-impacting. Verify the configured project reference and obtain explicit user approval before applying remote migrations or running destructive SQL. Review the migration and preview, and confirm backup/rollback strategy. Never assume a dry run detects all live-schema drift.
+- Never delete or rewrite existing migrations to hide a conflict; investigate first and add a forward corrective migration when needed. Never switch this project to Lovable Cloud.
+- Generate and commit database types from the validated local schema after its migrations represent the complete intended schema. Generate types from the external project only after the schema change is approved and applied to the intended environment.
 
 ## Security and credentials
 
