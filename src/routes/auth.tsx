@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Github } from "lucide-react";
+import { Eye, EyeOff, Github } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,20 @@ export const Route = createFileRoute("/auth")({
 type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 type OAuthProvider = "google" | "github";
 
+function getPasswordStrength(password: string) {
+  const checks = [
+    { label: "At least 8 characters", passed: password.length >= 8 },
+    { label: "Lowercase letter", passed: /[a-z]/.test(password) },
+    { label: "Uppercase letter", passed: /[A-Z]/.test(password) },
+    { label: "Number", passed: /\d/.test(password) },
+    { label: "Symbol", passed: /[^A-Za-z0-9]/.test(password) },
+  ];
+  const score = checks.filter((check) => check.passed).length;
+  const label = password.length === 0 ? "Not entered" : score <= 2 ? "Weak" : score === 3 ? "Fair" : score === 4 ? "Good" : "Strong";
+  const level = score <= 2 ? "weak" : score === 3 ? "fair" : score === 4 ? "good" : "strong";
+  return { checks, score, label, level };
+}
+
 export function AuthPage() {
   const navigate = useNavigate();
   const passwordRecovery = useRef(false);
@@ -47,6 +61,8 @@ export function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
   const [language, setLanguage] = useState<LanguageCode>(DEFAULT_LANGUAGE);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -56,6 +72,8 @@ export function AuthPage() {
   const siteKey = import.meta.env["VITE_HCAPTCHA_SITE_KEY"]?.trim() ?? "";
   const isRecovery = mode === "reset-password";
   const needsCaptcha = !isRecovery;
+  const showPasswordStrength = mode === "sign-up" || isRecovery;
+  const passwordStrength = getPasswordStrength(password);
 
   function resetCaptcha() {
     setCaptchaToken(null);
@@ -297,9 +315,12 @@ export function AuthPage() {
                   disabled={busy}
                   onClick={() => void handleOAuth("google")}
                 >
-                  <span className="provider-g" aria-hidden="true">
-                    G
-                  </span>{" "}
+                  <svg className="provider-google-mark" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+                    <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-2 4.6-4.2 6v5h6.8c4-3.7 6-9 6-14.7z" />
+                    <path fill="#34A853" d="M24 44c5.4 0 10-1.8 13.4-4.8l-6.8-5c-1.9 1.3-4.2 2-6.6 2-5.1 0-9.4-3.4-11-8H4v5.2C7.4 39.8 15.1 44 24 44z" />
+                    <path fill="#FBBC05" d="M13 28.2a12.3 12.3 0 0 1 0-8.4v-5.2H4a20 20 0 0 0 0 18.8z" />
+                    <path fill="#EA4335" d="M24 11.8c2.9 0 5.5 1 7.5 3.1l5.6-5.6C33.7 5.9 29.1 4 24 4 15.1 4 7.4 8.2 4 14.6l9 5.2c1.6-4.6 5.9-8 11-8z" />
+                  </svg>
                   Google
                 </Button>
                 <Button
@@ -308,7 +329,7 @@ export function AuthPage() {
                   disabled={busy}
                   onClick={() => void handleOAuth("github")}
                 >
-                  <Github aria-hidden="true" /> GitHub
+                  <Github className="provider-github-mark" aria-hidden="true" /> GitHub
                 </Button>
               </div>
 
@@ -373,29 +394,86 @@ export function AuthPage() {
             {mode !== "forgot-password" && (
               <div className="form-field">
                 <Label htmlFor="password">{isRecovery ? "New password" : "Password"}</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  minLength={8}
-                  required
-                />
+                <div className="auth-password-input">
+                  <Input
+                    id="password"
+                    className="auth-password-input__field"
+                    type={passwordVisible ? "text" : "password"}
+                    autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    minLength={8}
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="auth-password-toggle"
+                    aria-label={passwordVisible ? "Hide password" : "Show password"}
+                    aria-pressed={passwordVisible}
+                    onClick={() => setPasswordVisible((visible) => !visible)}
+                  >
+                    {passwordVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                  </Button>
+                </div>
+                {showPasswordStrength && (
+                  <div className="password-strength" aria-live="polite">
+                    <div className="password-strength__header">
+                      <span>Password strength</span>
+                      <strong className={"password-strength__label is-" + passwordStrength.level}>
+                        {passwordStrength.label}
+                      </strong>
+                    </div>
+                    <div
+                      className={"password-strength__track is-" + passwordStrength.level}
+                      role="meter"
+                      aria-label="Password strength"
+                      aria-valuemin={0}
+                      aria-valuemax={5}
+                      aria-valuenow={passwordStrength.score}
+                      aria-valuetext={passwordStrength.label}
+                    >
+                      <span style={{ width: (passwordStrength.score / 5) * 100 + "%" }} />
+                    </div>
+                    <ul className="password-strength__checks">
+                      {passwordStrength.checks.map((check) => (
+                        <li key={check.label} className={check.passed ? "is-passed" : ""}>
+                          <span aria-hidden="true">{check.passed ? "✓" : "○"}</span>
+                          {check.label}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
             {isRecovery && (
               <div className="form-field">
                 <Label htmlFor="confirm-password">Confirm new password</Label>
-                <Input
-                  id="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  minLength={8}
-                  required
-                />
+                <div className="auth-password-input">
+                  <Input
+                    id="confirm-password"
+                    className="auth-password-input__field"
+                    type={confirmPasswordVisible ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    minLength={8}
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="auth-password-toggle"
+                    aria-label={confirmPasswordVisible ? "Hide confirmation password" : "Show confirmation password"}
+                    aria-pressed={confirmPasswordVisible}
+                    onClick={() => setConfirmPasswordVisible((visible) => !visible)}
+                  >
+                    {confirmPasswordVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                  </Button>
+                </div>
               </div>
             )}
             {mode === "sign-in" && (
@@ -446,6 +524,11 @@ export function AuthPage() {
             </Button>
           </form>
 
+          <p className="auth-legal-links">
+            By continuing, you agree to our{" "}
+            <a href="/resources.html?topic=terms-of-service">Terms of Service</a> and acknowledge
+            our <a href="/resources.html?topic=privacy-policy">Privacy Policy</a>.
+          </p>
           <p className="auth-footnote">
             Google and GitHub sign-in are managed by the connected Supabase project. Supabase
             CAPTCHA protection applies to email sign-in, sign-up, and password reset requests.
