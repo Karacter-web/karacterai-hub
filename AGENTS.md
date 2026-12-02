@@ -1,36 +1,47 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+# Karacter Hub — Agent Development Rules
 
-## What Lovable manages
+## Project authority and infrastructure
 
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
+- This repository is the source of truth for application code and database change history.
+- Use the user's independently managed external Supabase project as the authoritative backend. Do not substitute, provision, migrate to, or depend on Lovable Cloud Supabase or a Lovable-managed database unless the user explicitly directs it.
+- Lovable is an optional development/editor integration, not the owner or authority for this repository's database, schema, credentials, or deployment architecture.
+- Do not call Lovable connectors, Lovable Secrets, or Lovable AI Gateway as a required infrastructure dependency unless the current implementation and the user's explicit architecture decision require it.
+- When a project instruction conflicts with the user's explicit architecture or a more recent decision, follow the user's decision and update this file to remove the stale instruction.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+## Supabase CLI and database workflow
 
-Keep the app on the TanStack Start/Vercel path and use the connected external Supabase project for auth and user data; keep AI inference server-side through Lovable AI Gateway so credentials never enter browser code.
+- Use the Supabase CLI for database schema management, migrations, local development, type generation, and approved deployment workflows.
+- The CLI is a development tool. Keep it in `devDependencies`, pin it through `package.json` and `package-lock.json`, and use `npx supabase` (or an npm script) so contributors and agents use the repository's version.
+- Use the external Supabase project ID configured for this repository. Verify the project reference before any remote operation; never rely on a project selected implicitly by another platform.
+- Database changes must be represented as reviewed, version-controlled migrations under `supabase/migrations/` (unless the user explicitly approves a different Supabase-supported workflow). Do not make undocumented schema changes directly in the hosted dashboard.
+- Safe local commands include `npx supabase init` (only if not already initialized), `npx supabase start`, `npx supabase migration new <name>`, `npx supabase db diff`, and `npx supabase gen types`.
+- Treat remote database operations as production-impacting. Before `db push`, `db reset`, destructive SQL, or changes to auth/RLS/roles/extensions, inspect the linked project, review the migration and diff, confirm backups/rollback strategy, and obtain the user's explicit approval. Never run a destructive or production migration merely because an agent believes it is necessary.
+- Never delete or rewrite existing migrations to hide schema history. Add forward migrations; use a corrective migration when needed.
+- Generate and commit database types from the authoritative external project only after the schema change is approved and applied to the intended environment.
 
-The authenticated workspace shell lives in `src/components/karacter/workspace-shell.tsx` so conversation navigation and account controls stay consistent across protected pages.
+## Security and credentials
 
-Admin pages stay inside the authenticated route tree, verify access with Supabase `is_admin()`, and read data through policies already enforced by the external database.
+- Never commit API keys, service-role/secret keys, OAuth tokens, webhook secrets, database passwords, or production environment files.
+- Keep privileged credentials server-side only. Never expose Supabase service-role/secret keys in browser bundles or client-visible API responses.
+- Prefer authenticated user JWTs and RLS for normal application operations. Use service-role access only in narrowly scoped trusted server code when required.
+- Do not store decrypted credentials in application tables, browser storage, logs, telemetry, or audit metadata. Store only secret references and non-sensitive metadata in the database.
+- Verify provider credentials before replacing an active credential. Do not return secret values from connection-verification APIs.
+- Apply least privilege to OAuth scopes, MCP tools, n8n workflow permissions, database grants, and service accounts. Default new tool permissions to denied.
+
+## Application architecture
+
+- Keep the app on the TanStack Start / React / Vite / Vercel path unless the user explicitly approves a stack change.
+- Use the external Supabase project for authentication and user data.
+- Keep privileged server operations in server-only modules and routes. Validate the user's session and admin role before administrative operations.
+- Admin pages stay inside the authenticated route tree, verify access with Supabase `is_admin()`, and rely on database RLS for data access.
+- The authenticated workspace shell lives in `src/components/karacter/workspace-shell.tsx` so conversation navigation and account controls remain consistent across protected pages.
+- Keep the AI provider and gateway choice aligned with the user's latest explicit decision. Do not silently switch providers, route inference through Lovable, or add another gateway.
+
+## Git and delivery
+
+- Work directly on `main` when the user explicitly asks for direct-main development. Otherwise use a focused branch.
+- Do not create a new branch when the user has explicitly requested work on `main`.
+- Do not force-push, rebase, amend, or squash commits already published to the shared repository.
+- Make small, reviewable commits with clear messages. Read back changed files and verify the resulting commit before reporting completion.
+- Run the relevant lint, type-check, and test commands when the environment supports them. Clearly distinguish checks that passed from checks that were not run.
+- Do not claim a feature is complete based only on a successful build. Verify its runtime behavior or clearly report what remains untested.
