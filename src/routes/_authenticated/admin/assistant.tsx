@@ -61,6 +61,16 @@ function AdminAssistantPage() {
         throw new Error("Your admin session has expired. Sign in again.");
       }
 
+      const apiMessages = nextMessages.slice(-20);
+      while (apiMessages.length > 0 && apiMessages[0]?.role !== "user") apiMessages.shift();
+      while (
+        apiMessages.reduce((total, message) => total + message.text.length, 0) > 32_000 &&
+        apiMessages.length > 1
+      ) {
+        apiMessages.shift();
+        while (apiMessages.length > 0 && apiMessages[0]?.role !== "user") apiMessages.shift();
+      }
+
       const response = await fetch("/api/admin/assistant", {
         method: "POST",
         headers: {
@@ -69,7 +79,7 @@ function AdminAssistantPage() {
           Accept: "application/json",
         },
         cache: "no-store",
-        body: JSON.stringify({ messages: nextMessages }),
+        body: JSON.stringify({ messages: apiMessages }),
       });
 
       const payload: unknown = await response.json().catch(() => null);

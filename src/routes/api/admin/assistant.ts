@@ -57,6 +57,10 @@ export const Route = createFileRoute("/api/admin/assistant")({
         }
 
         const messages = parsed.data.messages;
+        const totalMessageCharacters = messages.reduce((total, message) => total + message.text.length, 0);
+        if (totalMessageCharacters > 32_000) {
+          return jsonError(413, "Keep the recent conversation context under 32,000 characters.");
+        }
         if (messages[messages.length - 1]?.role !== "user") {
           return jsonError(400, "The final conversation message must be from the user.");
         }
