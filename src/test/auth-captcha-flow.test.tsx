@@ -124,7 +124,7 @@ describe("authentication CAPTCHA flows", () => {
 
   it("toggles password visibility and shows password strength on sign-up", async () => {
     render(<AuthPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Create account" })[0]);
     const password = screen.getByLabelText("Password") as HTMLInputElement;
     expect(password.type).toBe("password");
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));
