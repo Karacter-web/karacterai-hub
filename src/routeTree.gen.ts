@@ -90,7 +90,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/connect': typeof AuthenticatedAdminConnectRoute
-  '/admin/connect': typeof AuthenticatedAdminConnectRoute
   '/admin/languages': typeof AuthenticatedAdminLanguagesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
@@ -102,6 +101,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/connect': typeof AuthenticatedAdminConnectRoute
   '/admin/languages': typeof AuthenticatedAdminLanguagesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
@@ -131,7 +131,6 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/admin/audit'
-    | '/admin/connect'
     | '/admin/connect'
     | '/admin/languages'
     | '/admin/users'
