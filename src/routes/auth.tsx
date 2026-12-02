@@ -49,7 +49,16 @@ function getPasswordStrength(password: string) {
   ];
   const score = checks.filter((check) => check.passed).length;
   const label = password.length === 0 ? "Not entered" : score <= 2 ? "Weak" : score === 3 ? "Fair" : score === 4 ? "Good" : "Strong";
-  const level = score <= 2 ? "weak" : score === 3 ? "fair" : score === 4 ? "good" : "strong";
+  const level =
+    password.length === 0
+      ? "empty"
+      : score <= 2
+        ? "weak"
+        : score === 3
+          ? "fair"
+          : score === 4
+            ? "good"
+            : "strong";
   return { checks, score, label, level };
 }
 
