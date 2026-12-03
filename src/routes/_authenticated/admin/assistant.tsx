@@ -59,9 +59,9 @@ function AdminAssistantPage(){
         adminFetch("/api/admin/platform?resource=approvals")
       ]);
       const [agentData,taskData,approvalData]=await Promise.all([readPayload(agentResponse),readPayload(taskResponse),readPayload(approvalResponse)]);
-      setAgents(Array.isArray(agentData?.agents)?agentData.agents as Agent[]:[]);
-      setTasks(Array.isArray(taskData?.tasks)?taskData.tasks as Task[]:[]);
-      setApprovals(Array.isArray(approvalData?.approvals)?approvalData.approvals as Approval[]:[]);
+      setAgents(Array.isArray(agentData?.["agents"])?agentData.agents as Agent[]:[]);
+      setTasks(Array.isArray(taskData?.["tasks"])?taskData.tasks as Task[]:[]);
+      setApprovals(Array.isArray(approvalData?.["approvals"])?approvalData.approvals as Approval[]:[]);
       setPlatformError("");
     }catch(error){setPlatformError(error instanceof Error?error.message:"Platform status could not be loaded.");}
   }
@@ -79,7 +79,7 @@ function AdminAssistantPage(){
       const context=nextMessages.slice(-12).map(message=>(message.role==="user"?"Administrator":"Guardian")+": "+message.text).join("\n\n");
       const submitted=await adminFetch("/api/admin/platform",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ask",prompt:context})});
       const created=await readPayload(submitted);
-      const taskId=typeof created?.taskId==="string"?created.taskId:typeof created?.task==="object"&&created.task!==null&&"id" in created.task&&typeof created.task.id==="string"?created.task.id:null;
+      const taskId=typeof created?.["taskId"]==="string"?created.taskId:typeof created?.["task"]==="object"&&created.task!==null&&"id" in created.task&&typeof created.task.id==="string"?created.task.id:null;
       if(!taskId)throw new Error("Guardian did not return a task identifier.");
       let finalTask:Task|null=null;
       for(let attempt=0;attempt<75;attempt++){
