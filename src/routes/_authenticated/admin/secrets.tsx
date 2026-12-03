@@ -322,7 +322,8 @@ function AdminSecretsPage() {
               </Button>
             </div>
           )}
-          {itemError && <p className="text-sm text-destructive" role="alert">{itemError}</p>}\n          {grantError && <p className="text-sm text-destructive" role="alert">{grantError}</p>}
+          {itemError && <p className="text-sm text-destructive" role="alert">{itemError}</p>}
+          {grantError && <p className="text-sm text-destructive" role="alert">{grantError}</p>}
           {secretsQuery.data?.length === 0 && (
             <div className="rounded-lg border p-5 text-sm text-muted-foreground">
               No secrets have been added to Vault through this interface.
