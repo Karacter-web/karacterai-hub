@@ -1,0 +1,263 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { KeyRound, LockKeyhole } from "lucide-react";
+import { useState, type FormEvent } from "react";
+
+import { AdminPageHeading } from "@/components/karacter/admin/admin-shared";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
+
+type VaultSecretMetadata = {
+  id: string;
+  name: string | null;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+const secretsQueryKey = ["karacter-admin-vault-secrets"];
+
+export const Route = createFileRoute("/_authenticated/admin/secrets")({
+  head: () => ({
+    meta: [
+      { title: "Secrets | Karacter Hub Admin" },
+      {
+        name: "description",
+        content: "Store and manage encrypted Supabase Vault secrets.",
+      },
+    ],
+  }),
+  component: AdminSecretsPage,
+});
+
+async function adminRequest(path: string, init?: RequestInit): Promise<Response> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) {
+    throw new Error("Your admin session has expired. Sign in again.");
+  }
+
+  return fetch(path, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+      Accept: "application/json",
+      ...init?.headers,
+    },
+    cache: "no-store",
+  });
+}
+
+async function loadVaultSecrets(): Promise<VaultSecretMetadata[]> {
+  const response = await adminRequest("/api/admin/secrets");
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      typeof payload?.error === "string" ? payload.error : "Vault secrets could not be loaded.",
+    );
+  }
+
+  return payload.secrets as VaultSecretMetadata[];
+}
+
+function AdminSecretsPage() {
+  const queryClient = useQueryClient();
+  const secretsQuery = useQuery({
+    queryKey: secretsQueryKey,
+    queryFn: loadVaultSecrets,
+    staleTime: 30_000,
+  });
+  const [name, setName] = useState("");
+  const [secret, setSecret] = useState("");
+  const [description, setDescription] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  async function saveSecret(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsSaving(true);
+    setSaveError("");
+    setSaveSuccess(false);
+
+    try {
+      const response = await adminRequest("/api/admin/secrets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, secret, description }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(
+          typeof payload?.error === "string" ? payload.error : "Vault could not save this secret.",
+        );
+      }
+
+      setName("");
+      setSecret("");
+      setDescription("");
+      setSaveSuccess(true);
+      await queryClient.invalidateQueries({ queryKey: secretsQueryKey });
+    } catch (error) {
+      setSecret("");
+      setSaveError(error instanceof Error ? error.message : "Vault could not save this secret.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <div className="admin-page">
+      <AdminPageHeading
+        eyebrow="SERVER RUNTIME"
+        title="Secrets"
+        description="Save server-side credentials to the encrypted Vault in your connected Supabase project."
+      />
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <KeyRound className="size-5 text-muted-foreground" aria-hidden="true" />
+              <CardTitle className="text-base">Add a secret</CardTitle>
+            </div>
+            <CardDescription>
+              The secret is sent over HTTPS directly to the server and stored through Supabase
+              Vault. It will not be shown again in this interface. Names and descriptions are
+              visible metadata, so do not put credentials in those fields.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={(event) => void saveSecret(event)}>
+              <div className="space-y-2">
+                <Label htmlFor="vault-secret-name">Name</Label>
+                <Input
+                  id="vault-secret-name"
+                  value={name}
+                  onChange={(event) => setName(event.currentTarget.value)}
+                  maxLength={100}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="vault-secret-value">Secret value</Label>
+                <Input
+                  id="vault-secret-value"
+                  type="password"
+                  value={secret}
+                  onChange={(event) => setSecret(event.currentTarget.value)}
+                  maxLength={8192}
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="vault-secret-description">Description (optional)</Label>
+                <Textarea
+                  id="vault-secret-description"
+                  value={description}
+                  onChange={(event) => setDescription(event.currentTarget.value)}
+                  maxLength={500}
+                  rows={3}
+                />
+              </div>
+              {saveError && (
+                <p className="text-sm text-destructive" role="alert">
+                  {saveError}
+                </p>
+              )}
+              {saveSuccess && (
+                <p className="text-sm text-foreground" role="status">
+                  Secret saved to Supabase Vault. Its value has been cleared from this form.
+                </p>
+              )}
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? "Saving…" : "Save encrypted secret"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <section className="space-y-3" aria-labelledby="vault-secret-list-title">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 id="vault-secret-list-title" className="text-lg font-semibold">
+                Stored secrets
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Only labels and timestamps are listed; secret values are never fetched.
+              </p>
+            </div>
+            {secretsQuery.data && (
+              <Badge variant="outline">{secretsQuery.data.length} stored</Badge>
+            )}
+          </div>
+
+          {secretsQuery.isPending && (
+            <div className="rounded-lg border p-5 text-sm text-muted-foreground" role="status">
+              Loading Vault metadata…
+            </div>
+          )}
+          {secretsQuery.isError && (
+            <div
+              className="rounded-lg border border-destructive/40 bg-destructive/5 p-4"
+              role="alert"
+            >
+              <p className="text-sm text-destructive">{secretsQuery.error.message}</p>
+              <Button
+                className="mt-3"
+                variant="outline"
+                size="sm"
+                onClick={() => void secretsQuery.refetch()}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
+          {secretsQuery.data?.length === 0 && (
+            <div className="rounded-lg border p-5 text-sm text-muted-foreground">
+              No secrets have been added to Vault through this interface.
+            </div>
+          )}
+          {secretsQuery.data && secretsQuery.data.length > 0 && (
+            <div className="space-y-3">
+              {secretsQuery.data.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="flex items-start gap-3 p-4">
+                    <LockKeyhole
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="break-all font-medium">{item.name || "Unnamed secret"}</p>
+                      {item.description && (
+                        <p className="mt-1 break-words text-sm text-muted-foreground">
+                          {item.description}
+                        </p>
+                      )}
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Added {new Date(item.created_at).toLocaleString()}
+                      </p>
+                    </div>
+                    <Badge variant="secondary">Encrypted</Badge>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="rounded-lg border bg-muted/30 p-4 text-sm leading-6 text-muted-foreground">
+        Vault encrypts secret values at rest in the remote project, but names and descriptions are
+        not encrypted. This page deliberately cannot retrieve or reveal saved values; runtime code
+        should fetch a secret only on the server for a narrowly scoped operation.
+      </div>
+    </div>
+  );
+}

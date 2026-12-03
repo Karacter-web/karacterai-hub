@@ -22,6 +22,7 @@ describe("App routing", () => {
       ["/admin/users", "/_authenticated/admin/users"],
       ["/admin/languages", "/_authenticated/admin/languages"],
       ["/admin/audit", "/_authenticated/admin/audit"],
+      ["/admin/secrets", "/_authenticated/admin/secrets"],
     ] as const;
 
     for (const [path, expectedRouteId] of destinations) {

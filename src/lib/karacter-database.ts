@@ -97,7 +97,30 @@ export type KaracterDatabase = {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      is_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      admin_create_vault_secret: {
+        Args: {
+          p_name: string;
+          p_secret: string;
+          p_description: string | null;
+        };
+        Returns: string;
+      };
+      admin_list_vault_secrets: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          name: string | null;
+          description: string | null;
+          created_at: string;
+          updated_at: string;
+        }[];
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

@@ -1,6 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Bot, ClipboardList, LayoutDashboard, Languages, LogOut, Menu, Plug, ShieldCheck, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Bot,
+  ClipboardList,
+  KeyRound,
+  LayoutDashboard,
+  Languages,
+  LogOut,
+  Menu,
+  Plug,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +45,7 @@ const navigationItems = [
   { label: "Languages", to: "/admin/languages", icon: Languages },
   { label: "Audit log", to: "/admin/audit", icon: ClipboardList },
   { label: "Connect", to: "/admin/connect", icon: Plug },
+  { label: "Secrets", to: "/admin/secrets", icon: KeyRound },
 ] as const;
 
 export function AdminShell({ children, displayName, email }: AdminShellProps) {
