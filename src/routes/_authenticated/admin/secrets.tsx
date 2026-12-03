@@ -118,6 +118,7 @@ function AdminSecretsPage() {
         );
       }
 
+      setSavedSecretId(typeof payload?.id === "string" ? payload.id : "");
       setName("");
       setSecret("");
       setDescription("");
@@ -268,9 +269,10 @@ function AdminSecretsPage() {
                 </p>
               )}
               {saveSuccess && (
-                <p className="text-sm text-foreground" role="status">
-                  Secret saved to Supabase Vault. Its value has been cleared from this form.
-                </p>
+                <div className="space-y-1 text-sm" role="status">
+                  <p className="text-foreground">Secret saved to Supabase Vault. Its value has been cleared from this form.</p>
+                  {savedSecretId && <p className="break-all text-xs text-muted-foreground">Vault secret ID: {savedSecretId}</p>}
+                </div>
               )}
               <Button type="submit" disabled={isSaving}>
                 {isSaving ? "Saving…" : "Save encrypted secret"}
