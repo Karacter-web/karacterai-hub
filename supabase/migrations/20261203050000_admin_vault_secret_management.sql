@@ -1,8 +1,14 @@
+-- Server-only Vault management for the Karacter Hub Admin Panel.
+-- The application API authenticates the administrator first, then uses its
+-- server-only Supabase service-role client to call these functions.
+-- Never grant these RPCs to anon/authenticated or expose vault.decrypted_secrets.
+
 DO $$
 BEGIN
-  IF to_regprocedure('vault.create_secret(text,text,text)') IS NULL
+  IF to_regprocedure('vault.create_secret(text,text,text,uuid)') IS NULL
+     OR to_regprocedure('vault.update_secret(uuid,text,text,text,uuid)') IS NULL
      OR to_regclass('vault.secrets') IS NULL THEN
-    RAISE EXCEPTION 'Supabase Vault must be enabled before applying this migration';
+    RAISE EXCEPTION 'Required Supabase Vault objects are not available';
   END IF;
 END;
 $$;
@@ -15,25 +21,14 @@ RETURNS TABLE (
   created_at timestamptz,
   updated_at timestamptz
 )
-LANGUAGE plpgsql
+LANGUAGE sql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-BEGIN
-  IF auth.uid() IS NULL OR NOT COALESCE(public.is_admin(), false) THEN
-    RAISE EXCEPTION 'Administrator access is required';
-  END IF;
-
-  RETURN QUERY
-  SELECT vault_secret.id, vault_secret.name, vault_secret.description,
-         vault_secret.created_at, vault_secret.updated_at
-  FROM vault.secrets AS vault_secret
-  ORDER BY vault_secret.created_at DESC;
-END;
+  SELECT s.id, s.name, s.description, s.created_at, s.updated_at
+  FROM vault.secrets AS s
+  ORDER BY s.created_at DESC;
 $$;
-
-REVOKE ALL ON FUNCTION public.admin_list_vault_secrets() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.admin_list_vault_secrets() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.admin_create_vault_secret(
   p_name text,
@@ -46,19 +41,66 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  IF auth.uid() IS NULL OR NOT COALESCE(public.is_admin(), false) THEN
-    RAISE EXCEPTION 'Administrator access is required';
-  END IF;
-
   IF p_name IS NULL OR length(btrim(p_name)) NOT BETWEEN 1 AND 100
      OR p_secret IS NULL OR length(p_secret) NOT BETWEEN 1 AND 8192
      OR (p_description IS NOT NULL AND length(p_description) > 500) THEN
     RAISE EXCEPTION 'Invalid Vault secret input';
   END IF;
 
-  RETURN vault.create_secret(p_secret, btrim(p_name), COALESCE(p_description, ''));
+  RETURN vault.create_secret(p_secret, btrim(p_name), COALESCE(p_description, ''), NULL);
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.admin_create_vault_secret(text, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.admin_create_vault_secret(text, text, text) TO authenticated;
+CREATE OR REPLACE FUNCTION public.admin_update_vault_secret(
+  p_id uuid,
+  p_name text,
+  p_secret text,
+  p_description text DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF p_id IS NULL OR p_name IS NULL OR length(btrim(p_name)) NOT BETWEEN 1 AND 100
+     OR p_secret IS NULL OR length(p_secret) NOT BETWEEN 1 AND 8192
+     OR (p_description IS NOT NULL AND length(p_description) > 500) THEN
+    RAISE EXCEPTION 'Invalid Vault secret input';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM vault.secrets WHERE id = p_id) THEN
+    RAISE EXCEPTION 'Vault secret not found';
+  END IF;
+
+  PERFORM vault.update_secret(p_id, p_secret, btrim(p_name), COALESCE(p_description, ''), NULL);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_delete_vault_secret(p_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF p_id IS NULL THEN
+    RAISE EXCEPTION 'A Vault secret ID is required';
+  END IF;
+
+  DELETE FROM vault.secrets WHERE id = p_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Vault secret not found';
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_list_vault_secrets() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.admin_create_vault_secret(text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.admin_update_vault_secret(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.admin_delete_vault_secret(uuid) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.admin_list_vault_secrets() TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_create_vault_secret(text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_update_vault_secret(uuid, text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_delete_vault_secret(uuid) TO service_role;

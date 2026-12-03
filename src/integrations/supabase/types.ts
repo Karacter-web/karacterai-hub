@@ -182,6 +182,22 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      admin_list_vault_secrets: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; name: string | null; description: string | null; created_at: string; updated_at: string }[]
+      }
+      admin_create_vault_secret: {
+        Args: { p_name: string; p_secret: string; p_description?: string | null }
+        Returns: string
+      }
+      admin_update_vault_secret: {
+        Args: { p_id: string; p_name: string; p_secret: string; p_description?: string | null }
+        Returns: undefined
+      }
+      admin_delete_vault_secret: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

@@ -120,6 +120,19 @@ export type KaracterDatabase = {
           updated_at: string;
         }[];
       };
+      admin_update_vault_secret: {
+        Args: {
+          p_id: string;
+          p_name: string;
+          p_secret: string;
+          p_description: string | null;
+        };
+        Returns: undefined;
+      };
+      admin_delete_vault_secret: {
+        Args: { p_id: string };
+        Returns: undefined;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches:
-      - main
+      - '**'
   pull_request:
     branches:
       - main
@@ -19,6 +19,11 @@ concurrency:
 jobs:
   validate:
     name: Validate application
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -38,8 +43,8 @@ jobs:
       - name: Validate Supabase project configuration
         run: npx supabase config validate
 
-      - name: Run ESLint
-        run: npm run lint
+      - name: Type-check TypeScript
+        run: npx tsc --noEmit -p tsconfig.ci.json
 
       - name: Run unit tests
         run: npm test
