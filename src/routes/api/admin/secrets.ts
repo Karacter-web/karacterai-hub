@@ -37,11 +37,10 @@ function createVaultServiceClient() {
 }
 
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > 12_000) return null;
-
   try {
-    const body: unknown = await request.json();
+    const raw = await request.text();
+    if (raw.length > 12_000) return null;
+    const body: unknown = JSON.parse(raw);
     if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
     return body as Record<string, unknown>;
   } catch {
