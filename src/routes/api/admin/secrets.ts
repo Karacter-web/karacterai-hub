@@ -43,8 +43,8 @@ export const Route = createFileRoute("/api/admin/secrets")({
       const body = await readBody(request);
       if (!body || !validNameAndSecret(body)) return jsonError(400, "Provide a valid name and secret within the allowed length.");
       const { data, error } = await access.authentication.supabase.rpc("admin_create_vault_secret", {
-        p_name: (body.name as string).trim(), p_secret: body.secret as string,
-        p_description: typeof body.description === "string" ? body.description.trim() || null : null
+        p_name: (body["name"] as string).trim(), p_secret: body["secret"] as string,
+        p_description: typeof body["description"] === "string" ? body["description"].trim() || null : null
       });
       if (error) return jsonError(503, "Vault could not save this secret.");
       return jsonResponse({ id: data });
@@ -53,12 +53,12 @@ export const Route = createFileRoute("/api/admin/secrets")({
       const access = await authenticateAdmin(request);
       if ("response" in access) return access.response;
       const body = await readBody(request);
-      if (!body || typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id) || !validNameAndSecret(body)) {
+      if (!body || typeof body["id"] !== "string" || !/^[0-9a-f-]{36}$/i.test(body["id"]) || !validNameAndSecret(body)) {
         return jsonError(400, "Provide a valid secret ID, name and replacement value.");
       }
       const { error } = await access.authentication.supabase.rpc("admin_update_vault_secret", {
-        p_id: body.id, p_name: (body.name as string).trim(), p_secret: body.secret as string,
-        p_description: typeof body.description === "string" ? body.description.trim() || null : null
+        p_id: body["id"], p_name: (body["name"] as string).trim(), p_secret: body["secret"] as string,
+        p_description: typeof body["description"] === "string" ? body["description"].trim() || null : null
       });
       if (error) return jsonError(503, "Vault could not rotate this secret.");
       return jsonResponse({ updated: true });
@@ -67,10 +67,10 @@ export const Route = createFileRoute("/api/admin/secrets")({
       const access = await authenticateAdmin(request);
       if ("response" in access) return access.response;
       const body = await readBody(request);
-      if (!body || typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) {
+      if (!body || typeof body["id"] !== "string" || !/^[0-9a-f-]{36}$/i.test(body["id"])) {
         return jsonError(400, "Provide a valid secret ID.");
       }
-      const { error } = await access.authentication.supabase.rpc("admin_delete_vault_secret", { p_id: body.id });
+      const { error } = await access.authentication.supabase.rpc("admin_delete_vault_secret", { p_id: body["id"] });
       if (error) return jsonError(503, "Vault could not delete this secret.");
       return jsonResponse({ deleted: true });
     }
