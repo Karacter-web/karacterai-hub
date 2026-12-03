@@ -116,6 +116,51 @@ function AdminSecretsPage() {
     }
   }
 
+  async function rotateSecret(event: FormEvent<HTMLFormElement>, id: string) {
+    event.preventDefault();
+    setItemBusy(true);
+    setItemError("");
+    try {
+      const response = await adminRequest("/api/admin/secrets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, name: editName, secret: editSecret, description: editDescription }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(typeof payload?.error === "string" ? payload.error : "Secret rotation failed.");
+      setEditingId(null);
+      setEditSecret("");
+      setEditName("");
+      setEditDescription("");
+      await queryClient.invalidateQueries({ queryKey: secretsQueryKey });
+    } catch (error) {
+      setEditSecret("");
+      setItemError(error instanceof Error ? error.message : "Secret rotation failed.");
+    } finally {
+      setItemBusy(false);
+    }
+  }
+
+  async function deleteSecret(id: string) {
+    if (!window.confirm("Delete this secret permanently? Services using it may stop working.")) return;
+    setItemBusy(true);
+    setItemError("");
+    try {
+      const response = await adminRequest("/api/admin/secrets", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(typeof payload?.error === "string" ? payload.error : "Secret deletion failed.");
+      await queryClient.invalidateQueries({ queryKey: secretsQueryKey });
+    } catch (error) {
+      setItemError(error instanceof Error ? error.message : "Secret deletion failed.");
+    } finally {
+      setItemBusy(false);
+    }
+  }
+
   return (
     <div className="admin-page">
       <AdminPageHeading
