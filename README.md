@@ -167,3 +167,8 @@ SUPABASE_TEST_USER_B_PASSWORD=
 ```
 
 The test creates a temporary conversation and message as account A, verifies account B cannot read or add messages to them, and deletes the test conversation afterward. It is intentionally not part of the default test run, so ordinary tests do not require live Supabase accounts. Never use real user accounts or production data for this test.
+
+
+## Admin AI integration
+
+The administrator interface proxies Guardian, task monitoring, approvals, credential grants, GitHub App controls and artifact downloads through the server-only Admin Bridge. Configure ADMIN_AI_GATEWAY_URL and the matching ADMIN_BRIDGE_JWT_SECRET in the application server environment after the separate Render Gateway has been provisioned. Do not expose either variable with a VITE_ prefix.
