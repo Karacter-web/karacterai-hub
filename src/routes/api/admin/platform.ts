@@ -36,21 +36,21 @@ export const Route=createFileRoute("/api/admin/platform")({
     },
     POST:async({request})=>{
       const body=await bodyOf(request);
-      if(!body||typeof body.action!=="string")return jsonError("A valid action is required.");
-      if(body.action==="ask"&&typeof body.prompt==="string")
-        return proxyAdminAi(request,"/v1/guardian/ask","POST",{prompt:body.prompt,agentId:"guardian",taskType:"guardian.chat",idempotencyKey:body.idempotencyKey});
-      if(body.action==="review-approval"&&typeof body.id==="string"&&["approved","rejected"].includes(String(body.decision)))
-        return proxyAdminAi(request,"/v1/approvals/"+encodeURIComponent(body.id),"PATCH",{decision:body.decision});
-      if(body.action==="execute-approval"&&typeof body.id==="string")
-        return proxyAdminAi(request,"/v1/approvals/"+encodeURIComponent(body.id)+"/execute","POST",{});
-      if(body.action==="grant-credential"&&typeof body.vaultSecretId==="string"&&typeof body.agentId==="string"&&typeof body.purpose==="string")
-        return proxyAdminAi(request,"/v1/credentials/grants","POST",{vaultSecretId:body.vaultSecretId,agentId:body.agentId,purpose:body.purpose});
-      if(body.action==="revoke-credential"&&typeof body.id==="string")
-        return proxyAdminAi(request,"/v1/credentials/grants/"+encodeURIComponent(body.id),"DELETE");
-      if(body.action==="connect-github"&&typeof body.installationId==="string")
-        return proxyAdminAi(request,"/v1/github/installations/connect","POST",{installationId:body.installationId});
-      if(body.action==="set-github-repository"&&typeof body.installationId==="string"&&typeof body.repositoryId==="number"&&typeof body.fullName==="string"&&typeof body.enabled==="boolean")
-        return proxyAdminAi(request,"/v1/github/repositories/allowlist","POST",{installationId:body.installationId,repositoryId:body.repositoryId,fullName:body.fullName,enabled:body.enabled});
+      if(!body||typeof body["action"]!=="string")return jsonError("A valid action is required.");
+      if(body["action"]==="ask"&&typeof body["prompt"]==="string")
+        return proxyAdminAi(request,"/v1/guardian/ask","POST",{prompt:body["prompt"],agentId:"guardian",taskType:"guardian.chat",idempotencyKey:body["idempotencyKey"]});
+      if(body["action"]==="review-approval"&&typeof body["id"]==="string"&&["approved","rejected"].includes(String(body["decision"])))
+        return proxyAdminAi(request,"/v1/approvals/"+encodeURIComponent(body["id"]),"PATCH",{decision:body["decision"]});
+      if(body["action"]==="execute-approval"&&typeof body["id"]==="string")
+        return proxyAdminAi(request,"/v1/approvals/"+encodeURIComponent(body["id"])+"/execute","POST",{});
+      if(body["action"]==="grant-credential"&&typeof body["vaultSecretId"]==="string"&&typeof body["agentId"]==="string"&&typeof body["purpose"]==="string")
+        return proxyAdminAi(request,"/v1/credentials/grants","POST",{vaultSecretId:body["vaultSecretId"],agentId:body["agentId"],purpose:body["purpose"]});
+      if(body["action"]==="revoke-credential"&&typeof body["id"]==="string")
+        return proxyAdminAi(request,"/v1/credentials/grants/"+encodeURIComponent(body["id"]),"DELETE");
+      if(body["action"]==="connect-github"&&typeof body["installationId"]==="string")
+        return proxyAdminAi(request,"/v1/github/installations/connect","POST",{installationId:body["installationId"]});
+      if(body["action"]==="set-github-repository"&&typeof body["installationId"]==="string"&&typeof body["repositoryId"]==="number"&&typeof body["fullName"]==="string"&&typeof body["enabled"]==="boolean")
+        return proxyAdminAi(request,"/v1/github/repositories/allowlist","POST",{installationId:body["installationId"],repositoryId:body["repositoryId"],fullName:body["fullName"],enabled:body["enabled"]});
       return jsonError("The requested Admin AI action is not supported.");
     }
   }}
