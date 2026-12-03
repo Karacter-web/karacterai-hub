@@ -184,7 +184,7 @@ function AdminConnectPage() {
     setGithubBusy(true); setGithubError("");
     try {
       const payload = await githubRequest("/api/admin/platform?resource=github-installations");
-      setGithubInstallations(Array.isArray(payload.installations) ? payload.installations as typeof githubInstallations : []);
+      setGithubInstallations(Array.isArray(payload["installations"]) ? payload["installations"] as typeof githubInstallations : []);
     } catch (error) { setGithubError(error instanceof Error ? error.message : "GitHub installations could not be loaded."); }
     finally { setGithubBusy(false); }
   }
@@ -203,7 +203,7 @@ function AdminConnectPage() {
     setGithubBusy(true); setGithubError("");
     try {
       const payload = await githubRequest("/api/admin/platform?resource=github-repositories&installationId=" + encodeURIComponent(installationId));
-      setGithubRepositories(Array.isArray(payload.repositories) ? payload.repositories as typeof githubRepositories : []);
+      setGithubRepositories(Array.isArray(payload["repositories"]) ? payload["repositories"] as typeof githubRepositories : []);
       setGithubInstallationId(installationId);
     } catch (error) { setGithubError(error instanceof Error ? error.message : "GitHub repositories could not be loaded."); }
     finally { setGithubBusy(false); }
