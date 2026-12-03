@@ -30,7 +30,11 @@ export const Route=createFileRoute("/api/admin/platform")({
       if(resource==="artifact-download"){
         const id=url.searchParams.get("id");
         if(!id||!/^[0-9a-f-]{36}$/i.test(id))return jsonError("A valid artifact ID is required.");
-        return proxyAdminAi(request,"/v1/artifacts/"+encodeURIComponent(id)+"/download");
+        const response=await proxyAdminAi(request,"/v1/artifacts/"+encodeURIComponent(id)+"/download");
+        if(!response.ok)return response;
+        const payload=await response.json().catch(()=>null) as {url?:unknown}|null;
+        if(typeof payload?.url!=="string")return jsonError("Artifact download URL could not be created.",502);
+        return Response.redirect(payload.url,302);
       }
       return jsonError("Unknown Admin AI resource.");
     },
