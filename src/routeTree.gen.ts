@@ -138,8 +138,6 @@ export interface FileRoutesByFullPath {
   '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
   '/api/admin/platform': typeof ApiAdminPlatformRoute
-  '/api/admin/platform': typeof ApiAdminPlatformRoute
-  '/api/admin/platform': typeof ApiAdminPlatformRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
