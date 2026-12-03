@@ -4,6 +4,7 @@ import { Languages, LogOut, Menu, MessageSquare, Plus, ShieldCheck } from "lucid
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/karacter/theme-preference";
 import {
   Sheet,
   SheetContent,
@@ -228,6 +229,8 @@ function WorkspaceNavigation({
           </SelectContent>
         </Select>
         {languageError && <p className="workspace-action-error" role="alert">{languageError}</p>}
+
+        <ThemeToggle />
 
         <div className="workspace-profile">
           <span className="workspace-avatar" aria-hidden="true">

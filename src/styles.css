@@ -650,6 +650,29 @@
   background: var(--brand-paper);
 }
 
+.theme-toggle {
+  display: grid;
+  gap: 4px;
+}
+
+.theme-toggle__button {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--muted-foreground);
+}
+
+.theme-toggle__button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.theme-toggle__error {
+  padding-inline: 8px;
+  color: var(--destructive);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
 .workspace-navigation {
   display: flex;
   min-height: 100%;
@@ -1002,11 +1025,17 @@
 
 .conversation-composer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+
+.conversation-composer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .conversation-composer textarea {
@@ -1034,8 +1063,69 @@
   opacity: 0.65;
 }
 
-.conversation-composer button {
+.conversation-composer__footer > button {
   min-height: 48px;
+}
+
+.assistant-composer-tools {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.assistant-composer-tools__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.assistant-composer-tools__attachments {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-composer-tools__attachments li {
+  display: flex;
+  max-width: 220px;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 3px 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.assistant-composer-tools__attachments li > svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
+.assistant-composer-tools__attachments li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-composer-tools__attachments li .button {
+  width: 24px;
+  height: 24px;
+}
+
+.assistant-composer-tools__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--destructive);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .conversation-error {

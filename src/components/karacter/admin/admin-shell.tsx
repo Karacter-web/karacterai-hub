@@ -16,6 +16,7 @@ import {
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/karacter/theme-preference";
 import {
   Sheet,
   SheetContent,
@@ -137,6 +138,7 @@ function AdminNavigation({ displayName, email, onNavigate }: AdminNavigationProp
       </nav>
 
       <div className="admin-sidebar-bottom">
+        <ThemeToggle />
         <Link className="admin-workspace-link" to="/chat" onClick={onNavigate}>
           <ArrowLeft aria-hidden="true" />
           <span>Return to workspace</span>

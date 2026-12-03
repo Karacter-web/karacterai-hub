@@ -6,6 +6,7 @@ import { AlertTriangle, LoaderCircle, Send, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { AssistantComposerTools } from "@/components/karacter/assistant-composer-tools";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { karacterSupabase } from "@/integrations/supabase/karacter-client";
+import { formatMessageWithAttachments, useAssistantComposer } from "@/hooks/use-assistant-composer";
 import { supabase } from "@/integrations/supabase/client";
 import { threadQueryOptions } from "@/lib/karacter-queries";
 import { parseStoredMessage } from "@/lib/stored-message";
@@ -74,6 +76,9 @@ function ConversationRoute() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pendingMessage, setPendingMessage] = useState<{ text: string; id: string } | null>(null);
   const transcriptRef = useRef<HTMLElement>(null);
+  const composer = useAssistantComposer((transcript) => {
+    setDraft((current) => `${current}${current.trim() ? " " : ""}${transcript}`);
+  });
 
   useEffect(() => {
     setMessages(data.messages);
@@ -86,7 +91,13 @@ function ConversationRoute() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = draft.trim();
+    let text: string;
+    try {
+      text = formatMessageWithAttachments(draft, composer.attachments).trim();
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : "The attached text is too long.");
+      return;
+    }
     if (!text || sending) return;
 
     setSending(true);
@@ -182,6 +193,7 @@ function ConversationRoute() {
       if (!completed) throw new Error("Karacter AI ended the reply unexpectedly.");
 
       setDraft("");
+      composer.clearAttachments();
       setPendingMessage(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey }),
@@ -305,14 +317,23 @@ function ConversationRoute() {
           rows={2}
           disabled={sending}
         />
-        <Button type="submit" disabled={sending || !draft.trim()} aria-label="Send message">
-          {sending ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
-          ) : (
-            <Send aria-hidden="true" />
-          )}
-          <span>{sending ? "Thinking..." : "Send"}</span>
-        </Button>
+        <div className="conversation-composer__footer">
+          <AssistantComposerTools
+            attachments={composer.attachments}
+            attachmentError={composer.attachmentError}
+            voiceError={composer.voiceError}
+            isListening={composer.isListening}
+            disabled={sending}
+            fileInputRef={composer.fileInputRef}
+            onFilesSelected={(files) => void composer.addFiles(files)}
+            onRemoveAttachment={composer.removeAttachment}
+            onToggleVoice={composer.toggleVoiceInput}
+          />
+          <Button type="submit" disabled={sending || (!draft.trim() && composer.attachments.length === 0)} aria-label="Send message">
+            {sending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />}
+            <span>{sending ? "Thinking..." : "Send"}</span>
+          </Button>
+        </div>
       </form>
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
