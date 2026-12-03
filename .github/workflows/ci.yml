@@ -44,7 +44,7 @@ jobs:
         run: npx supabase config validate
 
       - name: Type-check TypeScript
-        run: npx tsc --noEmit
+        run: npx tsc --noEmit -p tsconfig.ci.json
 
       - name: Run unit tests
         run: npm test
