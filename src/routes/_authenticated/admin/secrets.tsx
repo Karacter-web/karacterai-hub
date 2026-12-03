@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 
+type CredentialGrant = { id: string; vault_secret_id: string; agent_id: string; purpose: string; enabled: boolean };
+
 type VaultSecretMetadata = {
   id: string;
   name: string | null;
@@ -21,6 +23,7 @@ type VaultSecretMetadata = {
 };
 
 const secretsQueryKey = ["karacter-admin-vault-secrets"];
+const grantsQueryKey = ["karacter-admin-ai-credential-grants"];
 
 export const Route = createFileRoute("/_authenticated/admin/secrets")({
   head: () => ({
@@ -50,6 +53,13 @@ async function adminRequest(path: string, init?: RequestInit): Promise<Response>
     },
     cache: "no-store",
   });
+}
+
+async function loadCredentialGrants(): Promise<CredentialGrant[]> {
+  const response = await adminRequest("/api/admin/platform?resource=credential-grants");
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(typeof payload?.error === "string" ? payload.error : "Credential grants could not be loaded.");
+  return payload.grants as CredentialGrant[];
 }
 
 async function loadVaultSecrets(): Promise<VaultSecretMetadata[]> {
@@ -83,6 +93,11 @@ function AdminSecretsPage() {
   const [editDescription, setEditDescription] = useState("");
   const [itemError, setItemError] = useState("");
   const [itemBusy, setItemBusy] = useState(false);
+  const [savedSecretId, setSavedSecretId] = useState("");
+  const [grantAgent, setGrantAgent] = useState("guardian");
+  const [grantPurpose, setGrantPurpose] = useState("llm.generate");
+  const [grantBusy, setGrantBusy] = useState(false);
+  const [grantError, setGrantError] = useState("");
 
   async function saveSecret(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,6 +129,36 @@ function AdminSecretsPage() {
     } finally {
       setIsSaving(false);
     }
+  }
+
+  async function grantSecret(secretId: string) {
+    setGrantBusy(true); setGrantError("");
+    try {
+      const response = await adminRequest("/api/admin/platform", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "grant-credential", vaultSecretId: secretId, agentId: grantAgent, purpose: grantPurpose }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(typeof payload?.error === "string" ? payload.error : "Credential grant failed.");
+      await queryClient.invalidateQueries({ queryKey: grantsQueryKey });
+    } catch (error) {
+      setGrantError(error instanceof Error ? error.message : "Credential grant failed.");
+    } finally { setGrantBusy(false); }
+  }
+
+  async function revokeGrant(id: string) {
+    setGrantBusy(true); setGrantError("");
+    try {
+      const response = await adminRequest("/api/admin/platform", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "revoke-credential", id }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(typeof payload?.error === "string" ? payload.error : "Credential revocation failed.");
+      await queryClient.invalidateQueries({ queryKey: grantsQueryKey });
+    } catch (error) {
+      setGrantError(error instanceof Error ? error.message : "Credential revocation failed.");
+    } finally { setGrantBusy(false); }
   }
 
   async function rotateSecret(event: FormEvent<HTMLFormElement>, id: string) {
@@ -270,7 +315,7 @@ function AdminSecretsPage() {
               </Button>
             </div>
           )}
-          {itemError && <p className="text-sm text-destructive" role="alert">{itemError}</p>}
+          {itemError && <p className="text-sm text-destructive" role="alert">{itemError}</p>}\n          {grantError && <p className="text-sm text-destructive" role="alert">{grantError}</p>}
           {secretsQuery.data?.length === 0 && (
             <div className="rounded-lg border p-5 text-sm text-muted-foreground">
               No secrets have been added to Vault through this interface.
@@ -289,6 +334,22 @@ function AdminSecretsPage() {
                       <p className="break-all font-medium">{item.name || "Unnamed secret"}</p>
                       {item.description && <p className="mt-1 break-words text-sm text-muted-foreground">{item.description}</p>}
                       <p className="mt-2 text-xs text-muted-foreground">Added {new Date(item.created_at).toLocaleString()}</p>
+                      <div className="mt-4 space-y-2 border-t pt-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Agent access grants</p>
+                        {(grantsQuery.data ?? []).filter((grant) => grant.vault_secret_id === item.id && grant.enabled).map((grant) => (
+                          <div key={grant.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span>{grant.agent_id} · {grant.purpose}</span>
+                            <Button type="button" size="sm" variant="ghost" disabled={grantBusy} onClick={() => void revokeGrant(grant.id)}>Revoke</Button>
+                          </div>
+                        ))}
+                        <div className="flex flex-wrap gap-2">
+                          <select aria-label="Agent receiving credential access" className="h-9 rounded-md border bg-background px-2 text-sm" value={grantAgent} onChange={(event) => setGrantAgent(event.currentTarget.value)}>
+                            <option value="guardian">Guardian</option><option value="coding">Coding</option><option value="research">Research</option><option value="executor">Executor</option><option value="media">Media</option>
+                          </select>
+                          <Input aria-label="Credential purpose" className="h-9 min-w-0 flex-1" value={grantPurpose} onChange={(event) => setGrantPurpose(event.currentTarget.value)} maxLength={100} />
+                          <Button type="button" size="sm" variant="outline" disabled={grantBusy || grantPurpose.trim().length < 2} onClick={() => void grantSecret(item.id)}>{grantBusy ? "Saving…" : "Grant access"}</Button>
+                        </div>
+                      </div>
                       {editingId === item.id ? (
                         <form className="mt-4 space-y-3" onSubmit={(event) => void rotateSecret(event, item.id)}>
                           <Input aria-label="Updated secret name" value={editName} onChange={(event) => setEditName(event.currentTarget.value)} maxLength={100} required />
