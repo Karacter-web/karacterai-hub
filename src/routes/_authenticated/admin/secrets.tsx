@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { KeyRound, LockKeyhole } from "lucide-react";
+import { KeyRound, LockKeyhole, RotateCw, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { AdminPageHeading } from "@/components/karacter/admin/admin-shared";
@@ -77,6 +77,12 @@ function AdminSecretsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editSecret, setEditSecret] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [itemError, setItemError] = useState("");
+  const [itemBusy, setItemBusy] = useState(false);
 
   async function saveSecret(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -219,6 +225,7 @@ function AdminSecretsPage() {
               </Button>
             </div>
           )}
+          {itemError && <p className="text-sm text-destructive" role="alert">{itemError}</p>}
           {secretsQuery.data?.length === 0 && (
             <div className="rounded-lg border p-5 text-sm text-muted-foreground">
               No secrets have been added to Vault through this interface.
@@ -235,14 +242,28 @@ function AdminSecretsPage() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="break-all font-medium">{item.name || "Unnamed secret"}</p>
-                      {item.description && (
-                        <p className="mt-1 break-words text-sm text-muted-foreground">
-                          {item.description}
-                        </p>
+                      {item.description && <p className="mt-1 break-words text-sm text-muted-foreground">{item.description}</p>}
+                      <p className="mt-2 text-xs text-muted-foreground">Added {new Date(item.created_at).toLocaleString()}</p>
+                      {editingId === item.id ? (
+                        <form className="mt-4 space-y-3" onSubmit={(event) => void rotateSecret(event, item.id)}>
+                          <Input aria-label="Updated secret name" value={editName} onChange={(event) => setEditName(event.currentTarget.value)} maxLength={100} required />
+                          <Input aria-label="New secret value" type="password" value={editSecret} onChange={(event) => setEditSecret(event.currentTarget.value)} maxLength={8192} autoComplete="new-password" required />
+                          <Textarea aria-label="Updated description" value={editDescription} onChange={(event) => setEditDescription(event.currentTarget.value)} maxLength={500} rows={2} />
+                          <div className="flex gap-2">
+                            <Button type="submit" size="sm" disabled={itemBusy}>{itemBusy ? "Saving…" : "Rotate secret"}</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => { setEditingId(null); setEditSecret(""); }} disabled={itemBusy}>Cancel</Button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button type="button" size="sm" variant="outline" disabled={itemBusy} onClick={() => { setEditingId(item.id); setEditName(item.name ?? ""); setEditDescription(item.description ?? ""); setEditSecret(""); setItemError(""); }}>
+                            <RotateCw className="mr-2 size-3.5" aria-hidden="true" /> Rotate
+                          </Button>
+                          <Button type="button" size="sm" variant="outline" disabled={itemBusy} onClick={() => void deleteSecret(item.id)}>
+                            <Trash2 className="mr-2 size-3.5" aria-hidden="true" /> Delete
+                          </Button>
+                        </div>
                       )}
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Added {new Date(item.created_at).toLocaleString()}
-                      </p>
                     </div>
                     <Badge variant="secondary">Encrypted</Badge>
                   </CardContent>
