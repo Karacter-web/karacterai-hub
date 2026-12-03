@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
+import { Buffer } from "node:buffer";
 import { authenticateRequest } from "@/lib/supabase-auth.server";
 
 const SCOPES=[
