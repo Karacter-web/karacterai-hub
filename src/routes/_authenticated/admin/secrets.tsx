@@ -81,6 +81,11 @@ function AdminSecretsPage() {
     queryFn: loadVaultSecrets,
     staleTime: 30_000,
   });
+  const grantsQuery = useQuery({
+    queryKey: grantsQueryKey,
+    queryFn: loadCredentialGrants,
+    staleTime: 15_000,
+  });
   const [name, setName] = useState("");
   const [secret, setSecret] = useState("");
   const [description, setDescription] = useState("");
