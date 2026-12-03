@@ -100,6 +100,15 @@ function AdminAssistantPage(){
     finally{setIsSending(false);textareaRef.current?.focus();}
   }
 
+  async function executeApproval(id:string){
+    setReviewingId(id);setReviewError("");
+    try{
+      const response=await adminFetch("/api/admin/platform",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"execute-approval",id})});
+      await readPayload(response);await refreshPlatform();
+    }catch(error){setReviewError(error instanceof Error?error.message:"Approved action execution failed.");}
+    finally{setReviewingId("");}
+  }
+
   async function reviewApproval(id:string,decision:"approved"|"rejected"){
     setReviewingId(id);setReviewError("");
     try{
@@ -113,7 +122,7 @@ function AdminAssistantPage(){
   }
   function startNewConversation(){if(isSending)return;setMessages([]);setDraft("");setErrorMessage("");textareaRef.current?.focus();}
 
-  const pendingApprovals=approvals.filter(item=>item.status==="pending");
+  const pendingApprovals=approvals.filter(item=>item.status==="pending");\n  const approvedApprovals=approvals.filter(item=>item.status==="approved");
   return(
     <div className="admin-page space-y-6">
       <AdminPageHeading eyebrow="AGENT ORCHESTRATION" title="Guardian" description="Primary administrator-facing agent. Guardian plans work, delegates bounded tasks and supervises execution." action={<Button variant="outline" className="admin-heading-action" onClick={startNewConversation} disabled={isSending||messages.length===0}><Plus className="mr-2 size-4" aria-hidden="true"/>New chat</Button>}/>
@@ -146,6 +155,7 @@ function AdminAssistantPage(){
         {reviewError&&<p className="text-sm text-destructive" role="alert">{reviewError}</p>}
         {pendingApprovals.map(item=><div key={item.id} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="text-sm font-medium">{item.action_type}</p><p className="mt-1 text-sm text-muted-foreground">{item.action_summary}</p><p className="mt-1 text-xs text-muted-foreground">Expires {new Date(item.expires_at).toLocaleString()} · another administrator must review</p></div><div className="flex gap-2"><Button size="sm" variant="outline" disabled={!!reviewingId} onClick={()=>void reviewApproval(item.id,"rejected")}>{reviewingId===item.id?<LoaderCircle className="size-4 animate-spin"/>:<X className="mr-1 size-3.5"/>}Reject</Button><Button size="sm" disabled={!!reviewingId} onClick={()=>void reviewApproval(item.id,"approved")}>{reviewingId===item.id?<LoaderCircle className="size-4 animate-spin"/>:<Check className="mr-1 size-3.5"/>}Approve</Button></div></div>)}
         {pendingApprovals.length===0&&<p className="text-sm text-muted-foreground">No pending approvals.</p>}
+        {approvedApprovals.map(item=><div key={item.id} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="text-sm font-medium">{item.action_type}</p><p className="mt-1 text-sm text-muted-foreground">{item.action_summary}</p><p className="mt-1 text-xs text-muted-foreground">Approved · ready for controlled execution</p></div><Button size="sm" disabled={!!reviewingId} onClick={()=>void executeApproval(item.id)}>{reviewingId===item.id?<LoaderCircle className="size-4 animate-spin"/>:<Check className="mr-1 size-3.5"/>}Execute approved action</Button></div>)}
       </CardContent></Card>
     </div>
   );
