@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Bot, Check, Circle, Clock3, LoaderCircle, Plus, Send, ShieldCheck, Sparkles, UserRound, X } from "lucide-react";
+import { Bot, Check, Circle, Clock3, Download, LoaderCircle, Plus, Send, ShieldCheck, Sparkles, UserRound, X } from "lucide-react";
 
 import { AdminPageHeading } from "@/components/karacter/admin/admin-shared";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 type ChatMessage={role:"user"|"assistant";text:string};
 type Agent={id:string;name:string;responsibility:string;enabled:boolean;defaultAccess:string};
-type Task={id:string;agent_id:string;task_type:string;status:string;created_at:string;result_payload?:{answer?:string;approvals?:Array<{id:string;status:string}>}|null};
+type Task={id:string;agent_id:string;task_type:string;status:string;created_at:string;artifacts?:Array<{id:string;fileName:string;contentType:string;byteSize:number;expiresAt:string}>;result_payload?:{answer?:string;approvals?:Array<{id:string;status:string}>}|null};
 type Approval={id:string;task_id:string;requested_by:string;action_type:string;action_summary:string;status:string;expires_at:string;created_at:string};
 
 const starterPrompts=[
@@ -139,7 +139,7 @@ function AdminAssistantPage(){
           {agents.length===0&&<p className="text-sm text-muted-foreground">Agent registry unavailable.</p>}
         </CardContent></Card>
         <Card><CardHeader><CardTitle className="text-base">Recent tasks</CardTitle></CardHeader><CardContent className="space-y-3">
-          {tasks.slice(0,6).map(task=><div key={task.id} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div className="min-w-0"><p className="truncate text-sm font-medium">{task.task_type}</p><p className="text-xs text-muted-foreground">{new Date(task.created_at).toLocaleString()}</p></div><span className="shrink-0 rounded-full border px-2 py-1 text-xs">{task.status.replaceAll("_"," ")}</span></div>)}
+          {tasks.slice(0,6).map(task=><div key={task.id} className="space-y-2 border-b pb-3 last:border-0"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{task.task_type}</p><p className="text-xs text-muted-foreground">{new Date(task.created_at).toLocaleString()}</p></div><span className="shrink-0 rounded-full border px-2 py-1 text-xs">{task.status.replaceAll("_"," ")}</span></div>{task.artifacts?.map(artifact=><a key={artifact.id} href={"/api/admin/platform?resource=artifact-download&id="+encodeURIComponent(artifact.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-primary underline-offset-4 hover:underline"><Download className="size-3.5" aria-hidden="true"/>{artifact.fileName}</a>)}</div>)}
           {tasks.length===0&&<p className="text-sm text-muted-foreground">No tasks have been submitted.</p>}
         </CardContent></Card>
       </section>
