@@ -122,7 +122,8 @@ function AdminAssistantPage(){
   }
   function startNewConversation(){if(isSending)return;setMessages([]);setDraft("");setErrorMessage("");textareaRef.current?.focus();}
 
-  const pendingApprovals=approvals.filter(item=>item.status==="pending");\n  const approvedApprovals=approvals.filter(item=>item.status==="approved");
+  const pendingApprovals=approvals.filter(item=>item.status==="pending");
+  const approvedApprovals=approvals.filter(item=>item.status==="approved");
   return(
     <div className="admin-page space-y-6">
       <AdminPageHeading eyebrow="AGENT ORCHESTRATION" title="Guardian" description="Primary administrator-facing agent. Guardian plans work, delegates bounded tasks and supervises execution." action={<Button variant="outline" className="admin-heading-action" onClick={startNewConversation} disabled={isSending||messages.length===0}><Plus className="mr-2 size-4" aria-hidden="true"/>New chat</Button>}/>
