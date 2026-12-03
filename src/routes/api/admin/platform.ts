@@ -41,6 +41,8 @@ export const Route=createFileRoute("/api/admin/platform")({
         return proxyAdminAi(request,"/v1/guardian/ask","POST",{prompt:body.prompt,agentId:"guardian",taskType:"guardian.chat",idempotencyKey:body.idempotencyKey});
       if(body.action==="review-approval"&&typeof body.id==="string"&&["approved","rejected"].includes(String(body.decision)))
         return proxyAdminAi(request,"/v1/approvals/"+encodeURIComponent(body.id),"PATCH",{decision:body.decision});
+      if(body.action==="execute-approval"&&typeof body.id==="string")
+        return proxyAdminAi(request,"/v1/approvals/"+encodeURIComponent(body.id)+"/execute","POST",{});
       if(body.action==="grant-credential"&&typeof body.vaultSecretId==="string"&&typeof body.agentId==="string"&&typeof body.purpose==="string")
         return proxyAdminAi(request,"/v1/credentials/grants","POST",{vaultSecretId:body.vaultSecretId,agentId:body.agentId,purpose:body.purpose});
       if(body.action==="revoke-credential"&&typeof body.id==="string")
