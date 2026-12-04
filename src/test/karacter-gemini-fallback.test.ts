@@ -37,8 +37,8 @@ describe("direct Gemini fallback stream", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("/models/gemini-3.8-flash:streamGenerateContent?alt=sse");
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe("server-only-test-key");
-    expect(init.body).toContain('"role":"user"');
-    expect(init.body).toContain('"systemInstruction"');
+    expect(String(init.body)).toContain('"role":"user"');
+    expect(String(init.body)).toContain('"systemInstruction"');
   });
 
   it("fails closed when the server-side Gemini key is missing", async () => {
