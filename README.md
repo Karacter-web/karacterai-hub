@@ -17,7 +17,7 @@ cp .env.example .env
 bun run dev
 ```
 
-Set the environment values in `.env` before opening the app. `VITE_` variables are public and must contain only public values such as the Supabase project URL, publishable key, project ID, and hCaptcha sitekey. Never put a Supabase secret/service-role key, hCaptcha secret, `LOVABLE_API_KEY`, or `GEMINI_API_KEY` in a `VITE_` variable.
+Set the environment values in `.env` before opening the app. `VITE_` variables are public and must contain only public values such as the Supabase project URL, publishable key, project ID, and hCaptcha sitekey. Never put a Supabase secret/service-role key, hCaptcha secret, or `GEMINI_API_KEY` in a `VITE_` variable.
 The project reference in `supabase/config.toml` identifies the CLI target; it does not configure the app runtime. Set the external project's URL and publishable key in the local environment and the matching deployment environment.
 
 ## Supabase setup
@@ -135,21 +135,19 @@ Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `sign
 
 ## Global Karacter AI chat runtime
 
-The authenticated global-user chat uses the Lovable AI Gateway as its primary inference provider. Set `LOVABLE_API_KEY` as a server-only environment secret; it is never sent to the browser. The primary model is `google/gemini-3.8-flash`. `LOVABLE_AI_GATEWAY_URL` is optional for deployments using a non-default gateway.
+The authenticated global-user chat uses Google's Gemini Developer API directly as its primary inference provider. Configure `GEMINI_API_KEY` as a server-only environment secret in Vercel Production (and in local development when testing the chat). The runtime calls `gemini-3.8-flash` through Google's `streamGenerateContent` endpoint. It sets Gemini thinking to `LOW` for latency-sensitive conversational replies. The API key is never sent to the browser. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
 
-For the production hosts `karacterhub.xyz`, `www.karacterhub.xyz`, and `karacter-hub.vercel.app`, the chat API can fall back to Google's Gemini Developer API if the Lovable gateway is unavailable, fails while streaming, or returns no usable text. Configure `GEMINI_API_KEY` as a server-only Vercel Production environment variable. The fallback calls `gemini-3.8-flash` directly using Google's `streamGenerateContent` endpoint. It is not enabled for arbitrary preview or local hosts. Keep both AI provider keys out of all `VITE_` variables and browser code.
-
-The fallback preserves the same authenticated user-scoped Supabase conversation history and persists the final assistant message to the existing `messages` table. If the primary provider fails after partial output, the stream emits a reset event before beginning the Gemini response so partial text is not duplicated.
+The chat endpoint preserves authenticated, user-scoped Supabase conversation history and persists the final assistant response to the existing `messages` table. The server emits a terminal `done` event only after the assistant message has been saved. The browser clears its sending/thinking state as soon as that event arrives; conversation-list refreshes run independently and cannot keep the composer in a thinking state.
 
 ## Vercel deployment
 
 1. Import the repository into Vercel and select the connected Git branch. Both `https://karacterhub.xyz` and `https://karacter-hub.vercel.app` are configured as production domains in the Vercel dashboard.
 2. Use Bun to install from the committed `bun.lock` and run `bun run build`. Nitro is configured with the Vercel preset.
-3. Add the Supabase public/runtime variables and `LOVABLE_API_KEY` in Vercel Project Settings for Preview and Production as appropriate.
+3. Add the Supabase public/runtime variables and the server-only `GEMINI_API_KEY` in Vercel Project Settings for the environments where global-user chat is enabled.
 4. Add each Vercel deployment domain to Supabase Auth's site URL and redirect allowlist, then redeploy.
 5. Confirm the production build and test email/OAuth sign-in, a streamed reply, conversation deletion, and RLS account isolation.
 
-`vercel.json` adds baseline security headers. Its CSP permits the default Supabase and Lovable Gateway endpoints. If a custom Supabase or gateway host is configured, update the corresponding `connect-src` entries. The marketing home page is indexable; authentication and workspace routes use `noindex, nofollow`.
+`vercel.json` adds baseline security headers. Its CSP permits the configured Supabase endpoints. AI inference is performed server-side, so the browser does not connect directly to Gemini. The marketing home page is indexable; authentication and workspace routes use `noindex, nofollow`.
 
 ## Scripts
 
