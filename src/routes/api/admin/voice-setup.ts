@@ -42,6 +42,7 @@ export const Route = createFileRoute("/api/admin/voice-setup")({
             delete_transcript_and_pii: true,
           },
           conversation: { max_duration_seconds: 270, client_events: ["audio", "interruption", "agent_response", "user_transcript"] },
+          auth: { enable_auth: true },
           language: "en",
         };
 
