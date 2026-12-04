@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 export type AssistantAttachment = {
   id: string;
@@ -9,29 +9,6 @@ export type AssistantAttachment = {
 const MAX_FILE_SIZE = 128 * 1024;
 const MAX_ATTACHMENTS = 5;
 const MAX_PROMPT_LENGTH = 8000;
-
-type SpeechResultEvent = {
-  resultIndex: number;
-  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
-};
-
-type SpeechRecognitionLike = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((event: SpeechResultEvent) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-
-type SpeechWindow = Window & {
-  SpeechRecognition?: SpeechRecognitionConstructor;
-  webkitSpeechRecognition?: SpeechRecognitionConstructor;
-};
 
 export function formatMessageWithAttachments(message: string, attachments: AssistantAttachment[]) {
   const content = attachments
@@ -46,7 +23,7 @@ export function formatMessageWithAttachments(message: string, attachments: Assis
   return result;
 }
 
-export function useAssistantComposer(onInsertText: (text: string) => void) {
+export function useAssistantComposer() {
   const [attachments, setAttachments] = useState<AssistantAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState("");
   const [voiceError, setVoiceError] = useState("");
