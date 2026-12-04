@@ -338,7 +338,7 @@ function ConversationRoute() {
         <div className="conversation-composer__footer">
           <VoiceConversation
             conversationId={threadId}
-            onSessionEnd={() => {
+            onConversationUpdate={() => {
               void Promise.all([
                 queryClient.invalidateQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey }),
                 queryClient.invalidateQueries({ queryKey: ["karacter-conversations", userId] }),
