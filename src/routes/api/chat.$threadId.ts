@@ -180,7 +180,7 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           .reverse()
           .flatMap((row) => {
             const message = parseStoredMessage(row.payload);
-            if (!message) return [];
+            if (!message || (message.role !== "user" && message.role !== "assistant")) return [];
             const content = getMessageText(message);
             return content ? [{ role: message.role, content }] : [];
           })
