@@ -261,7 +261,7 @@ function VoiceConversationControls({
         </Button>
       )}
 
-      {consentAccepted && !connected && (
+      {consentAccepted && (
         <Button type="button" variant="ghost" size="sm" onClick={() => void revokeConsent()} disabled={busy}>
           Revoke voice consent
         </Button>
