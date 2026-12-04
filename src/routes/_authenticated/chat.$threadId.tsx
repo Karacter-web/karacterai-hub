@@ -153,6 +153,18 @@ function ConversationRoute() {
           throw new Error("Karacter AI returned an invalid response.");
         }
 
+        if (event.type === "reset") {
+          assistantText = "";
+          setMessages((current) =>
+            current.map((message) =>
+              message.id === assistantId
+                ? { ...message, parts: [{ type: "text", text: "" }] }
+                : message,
+            ),
+          );
+          return;
+        }
+
         if (event.type === "delta" && "text" in event && typeof event.text === "string") {
           assistantText += event.text;
           setMessages((current) =>
