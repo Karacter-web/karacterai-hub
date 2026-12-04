@@ -194,7 +194,7 @@ function VoiceConversationControls({
     hasStartedRef.current = false;
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     reconnectTimerRef.current = null;
-    setBusy(true);
+    setVoiceBusy(true);
     try {
       if (conversation.status !== "disconnected") await conversation.endSession();
       await voiceRequest({ action: "revoke" });
@@ -205,7 +205,7 @@ function VoiceConversationControls({
     } catch (error) {
       setVoiceError(error instanceof Error ? error.message : "Voice consent could not be revoked.");
     } finally {
-      setBusy(false);
+      setVoiceBusy(false);
     }
   }
 
