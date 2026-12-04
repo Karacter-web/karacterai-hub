@@ -165,11 +165,118 @@ export type Database = {
         }
         Relationships: []
       }
+      voice_consent_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          policy_version: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: string
+          policy_version: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          policy_version?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      voice_sessions: {
+        Row: {
+          consent_event_id: string
+          conversation_id: string
+          created_at: string
+          ended_at: string | null
+          id: string
+          metadata: NonNullable<Json>
+          provider: string
+          started_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          consent_event_id: string
+          conversation_id: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          provider?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          consent_event_id?: string
+          conversation_id?: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          provider?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_sessions_consent_owner_fkey"
+            columns: ["consent_event_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "voice_consent_events"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "voice_sessions_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      admin_create_vault_secret: {
+        Args: { p_description?: string; p_name: string; p_secret: string }
+        Returns: string
+      }
+      admin_delete_vault_secret: { Args: { p_id: string }; Returns: undefined }
+      admin_list_vault_secrets: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          description: string
+          id: string
+          name: string
+          updated_at: string
+        }[]
+      }
+      admin_update_vault_secret: {
+        Args: {
+          p_description?: string
+          p_id: string
+          p_name: string
+          p_secret: string
+        }
+        Returns: undefined
+      }
       get_admin_system_metrics: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -182,22 +289,6 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
-      admin_list_vault_secrets: {
-        Args: Record<PropertyKey, never>
-        Returns: { id: string; name: string | null; description: string | null; created_at: string; updated_at: string }[]
-      }
-      admin_create_vault_secret: {
-        Args: { p_name: string; p_secret: string; p_description?: string | null }
-        Returns: string
-      }
-      admin_update_vault_secret: {
-        Args: { p_id: string; p_name: string; p_secret: string; p_description?: string | null }
-        Returns: undefined
-      }
-      admin_delete_vault_secret: {
-        Args: { p_id: string }
-        Returns: undefined
-      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
