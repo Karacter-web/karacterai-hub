@@ -66,7 +66,7 @@ export const Route = createFileRoute("/api/voice/session")({
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             await supabaseAdmin
               .from("voice_sessions")
-              .update({ status: "interrupted", ended_at: new Date().toISOString() })
+              .update({ status: "interrupted", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
               .eq("user_id", user.id)
               .in("status", ["created", "active"]);
           }
@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/voice/session")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { error } = await supabaseAdmin
             .from("voice_sessions")
-            .update({ status: "completed", ended_at: new Date().toISOString() })
+            .update({ status: "completed", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
             .eq("id", body.data.sessionId)
             .eq("user_id", user.id)
             .in("status", ["created", "active"]);
