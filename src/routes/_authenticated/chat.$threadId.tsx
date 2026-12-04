@@ -190,6 +190,9 @@ function ConversationRoute() {
             current.map((message) => (message.id === assistantId ? assistantMessage : message)),
           );
           completed = true;
+          // The server sends "done" only after persisting the assistant message.
+          // Stop the visible thinking state now; query refreshes must not hold the composer open.
+          setSending(false);
         }
       };
 
@@ -207,10 +210,12 @@ function ConversationRoute() {
       setDraft("");
       composer.clearAttachments();
       setPendingMessage(null);
-      await Promise.all([
+      void Promise.all([
         queryClient.invalidateQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey }),
         queryClient.invalidateQueries({ queryKey: ["karacter-conversations", userId] }),
-      ]);
+      ]).catch((error) => {
+        console.warn("Conversation views could not be refreshed after the reply.", error);
+      });
     } catch (error) {
       setSendError(error instanceof Error ? error.message : "Your message could not be sent.");
       setMessages((current) =>
@@ -220,10 +225,12 @@ function ConversationRoute() {
             message.parts.some((part) => part.type === "text" && part.text.length > 0),
         ),
       );
-      await Promise.all([
+      void Promise.all([
         queryClient.invalidateQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey }),
         queryClient.invalidateQueries({ queryKey: ["karacter-conversations", userId] }),
-      ]);
+      ]).catch((refreshError) => {
+        console.warn("Conversation views could not be refreshed after a failed reply.", refreshError);
+      });
     } finally {
       setSending(false);
     }
