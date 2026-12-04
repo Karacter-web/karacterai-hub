@@ -168,13 +168,34 @@ export default defineWebSocketHandler({
       const latestUser = [...transcript].reverse().find((entry) => entry.role === "user");
       if (!latestUser?.content.trim()) return;
 
-      const history = transcript
-        .filter((entry) => entry.content.trim())
-        .map((entry) => ({
-          role: entry.role === "agent" ? "assistant" as const : "user" as const,
-          content: entry.content,
-        }))
-        .slice(-30);
+      const { data: savedMessages, error: historyError } = await supabaseAdmin
+        .from("messages")
+        .select("role, payload")
+        .eq("conversation_id", voiceSession.conversation_id)
+        .eq("user_id", voiceSession.user_id)
+        .order("created_at", { ascending: false })
+        .limit(29);
+      if (historyError) throw new Error("Could not load the saved conversation history.");
+
+      const history = (savedMessages ?? [])
+        .reverse()
+        .flatMap((row) => {
+          if (row.role !== "user" && row.role !== "assistant") return [];
+          const payload = row.payload;
+          if (!payload || typeof payload !== "object" || !("parts" in payload) || !Array.isArray(payload.parts)) return [];
+          const content = payload.parts
+            .flatMap((part: unknown) =>
+              part && typeof part === "object" && "type" in part && part.type === "text" && "text" in part && typeof part.text === "string"
+                ? [part.text]
+                : [],
+            )
+            .join("")
+            .trim();
+          return content ? [{ role: row.role, content }] : [];
+        })
+        .slice(-29);
+
+      history.push({ role: "user" as const, content: latestUser.content.trim() });
 
       const { data: profile, error: profileError } = await supabaseAdmin
         .from("profiles")
