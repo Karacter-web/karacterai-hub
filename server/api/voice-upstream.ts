@@ -100,7 +100,7 @@ export default defineWebSocketHandler({
       if (conversationId) {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         await supabaseAdmin.from("voice_sessions")
-          .update({ status: "completed", ended_at: new Date().toISOString() })
+          .update({ status: "completed", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
           .contains("metadata", { elevenlabs_conversation_id: conversationId })
           .in("status", ["created", "active"]);
       }
@@ -190,7 +190,7 @@ export default defineWebSocketHandler({
       if (voiceSession.status === "created") {
         await supabaseAdmin
           .from("voice_sessions")
-          .update({ status: "active", started_at: new Date().toISOString() })
+          .update({ status: "active", started_at: new Date().toISOString(), updated_at: new Date().toISOString() })
           .eq("id", voiceSession.id)
           .eq("user_id", voiceSession.user_id);
       }
