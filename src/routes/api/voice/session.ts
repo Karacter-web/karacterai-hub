@@ -1,0 +1,156 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "@/integrations/supabase/types";
+import { authenticateRequest } from "@/lib/supabase-auth.server";
+
+const POLICY_VERSION = "voice-v1";
+const requestSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("accept") }),
+  z.object({ action: z.literal("revoke") }),
+  z.object({ action: z.literal("start"), conversationId: z.string().uuid() }),
+  z.object({ action: z.literal("end"), sessionId: z.string().uuid() }),
+]);
+
+function failure(status: number, message: string) {
+  return Response.json({ error: message }, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+export const Route = createFileRoute("/api/voice/session")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const authentication = await authenticateRequest(request);
+        if (!authentication.ok) return authentication.response;
+
+        const body = requestSchema.safeParse(await request.json().catch(() => null));
+        if (!body.success) return failure(400, "The voice session request is invalid.");
+
+        const { user, supabase } = authentication;
+        const db = supabase as unknown as SupabaseClient<Database>;
+
+        if (body.data.action === "accept" || body.data.action === "revoke") {
+          const eventType = body.data.action === "accept" ? "accepted" : "revoked";
+          const { data: event, error } = await db
+            .from("voice_consent_events")
+            .insert({
+              user_id: user.id,
+              policy_version: POLICY_VERSION,
+              event_type: eventType,
+            })
+            .select("id, event_type, created_at")
+            .single();
+
+          if (error || !event) return failure(500, "Your voice consent preference could not be saved.");
+
+          if (eventType === "revoked") {
+            await db
+              .from("voice_sessions")
+              .update({ status: "interrupted", ended_at: new Date().toISOString() })
+              .eq("user_id", user.id)
+              .in("status", ["created", "active"]);
+          }
+
+          return Response.json({ consent: event }, { headers: { "Cache-Control": "no-store" } });
+        }
+
+        if (body.data.action === "end") {
+          const { error } = await db
+            .from("voice_sessions")
+            .update({ status: "completed", ended_at: new Date().toISOString() })
+            .eq("id", body.data.sessionId)
+            .eq("user_id", user.id)
+            .in("status", ["created", "active"]);
+
+          if (error) return failure(500, "The voice session could not be closed.");
+          return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+        }
+
+        const apiKey = process.env["ELEVENLABS_API_KEY"]?.trim();
+        const engineId = process.env["ELEVENLABS_SPEECH_ENGINE_ID"]?.trim();
+        if (!apiKey || !engineId) {
+          return failure(503, "Live voice is not fully configured yet. Contact the Karacter Hub administrator.");
+        }
+
+        const { data: conversation, error: conversationError } = await db
+          .from("conversations")
+          .select("id")
+          .eq("id", body.data.conversationId)
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (conversationError || !conversation) {
+          return failure(404, "This conversation is not available.");
+        }
+
+        const { data: latestConsent, error: consentError } = await db
+          .from("voice_consent_events")
+          .select("id, event_type, policy_version")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (consentError) return failure(500, "Your voice consent could not be checked.");
+        if (
+          !latestConsent ||
+          latestConsent.event_type !== "accepted" ||
+          latestConsent.policy_version !== POLICY_VERSION
+        ) {
+          return failure(403, "Review and accept the voice privacy notice before starting.");
+        }
+
+        const tokenUrl = new URL("https://api.elevenlabs.io/v1/convai/conversation/token");
+        tokenUrl.searchParams.set("agent_id", engineId);
+        tokenUrl.searchParams.set("participant_name", user.id);
+
+        const tokenResponse = await fetch(tokenUrl, {
+          headers: { "xi-api-key": apiKey },
+          cache: "no-store",
+        });
+        if (!tokenResponse.ok) {
+          console.error("[voice] ElevenLabs token request failed.", tokenResponse.status);
+          return failure(502, "The voice provider could not start a session. Please try again.");
+        }
+
+        const tokenPayload = await tokenResponse.json().catch(() => null) as
+          | { token?: unknown; conversation_id?: unknown }
+          | null;
+        if (
+          typeof tokenPayload?.token !== "string" ||
+          typeof tokenPayload.conversation_id !== "string" ||
+          !tokenPayload.conversation_id.startsWith("conv_")
+        ) {
+          return failure(502, "The voice provider returned an invalid session.");
+        }
+
+        const { data: session, error: sessionError } = await db
+          .from("voice_sessions")
+          .insert({
+            user_id: user.id,
+            conversation_id: conversation.id,
+            consent_event_id: latestConsent.id,
+            provider: "elevenlabs",
+            status: "created",
+            metadata: { elevenlabs_conversation_id: tokenPayload.conversation_id },
+          })
+          .select("id")
+          .single();
+
+        if (sessionError || !session) {
+          console.error("[voice] Could not create the owned voice session.", sessionError);
+          return failure(500, "Your voice session could not be saved.");
+        }
+
+        return Response.json(
+          { token: tokenPayload.token, sessionId: session.id },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      },
+    },
+  },
+});
