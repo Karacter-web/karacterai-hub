@@ -83,12 +83,12 @@ export async function* streamKaracterGeminiFallback(
       const { done, value } = await reader.read();
       buffer += decoder.decode(value, { stream: !done });
 
-      let boundary = buffer.indexOf("\n\n");
-      while (boundary !== -1) {
-        const record = buffer.slice(0, boundary).replace(/\r/g, "");
-        buffer = buffer.slice(boundary + 2);
+      let separator = /\r?\n\r?\n/.exec(buffer);
+      while (separator?.index !== undefined) {
+        const record = buffer.slice(0, separator.index).replace(/\r/g, "");
+        buffer = buffer.slice(separator.index + separator[0].length);
         for (const text of extractText(record)) yield text;
-        boundary = buffer.indexOf("\n\n");
+        separator = /\r?\n\r?\n/.exec(buffer);
       }
 
       if (done) break;
