@@ -123,7 +123,6 @@ export const Route = createFileRoute("/api/voice/session")({
 
         const tokenUrl = new URL("https://api.elevenlabs.io/v1/convai/conversation/token");
         tokenUrl.searchParams.set("agent_id", engineId);
-        tokenUrl.searchParams.set("participant_name", user.id);
 
         const tokenResponse = await fetch(tokenUrl, {
           headers: { "xi-api-key": apiKey },
