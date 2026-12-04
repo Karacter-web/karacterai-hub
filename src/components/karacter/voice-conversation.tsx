@@ -7,7 +7,6 @@ import { supabase } from "@/integrations/supabase/client";
 
 type VoiceConversationProps = {
   conversationId: string;
-  userId: string;
   onSessionEnd?: () => void;
 };
 
@@ -43,7 +42,6 @@ async function voiceRequest<T>(body: Record<string, string>): Promise<T> {
 
 function VoiceConversationControls({
   conversationId,
-  userId,
   onSessionEnd,
 }: VoiceConversationProps) {
   const [consentAccepted, setConsentAccepted] = useState(false);
@@ -154,7 +152,6 @@ function VoiceConversationControls({
 
       await conversation.startSession({
         conversationToken: session.token,
-        userId,
       });
       hasStartedRef.current = true;
       setConsentOpen(false);
@@ -169,7 +166,7 @@ function VoiceConversationControls({
     } finally {
       setVoiceBusy(false);
     }
-  }, [conversation, conversation.status, conversationId, finishSession, setVoiceBusy, userId]);
+  }, [conversation, conversation.status, conversationId, finishSession, setVoiceBusy]);
 
   startAgainRef.current = () => {
     void startConversation(false, true);
