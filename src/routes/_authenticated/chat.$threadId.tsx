@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { AssistantComposerTools } from "@/components/karacter/assistant-composer-tools";
+import { VoiceConversation } from "@/components/karacter/voice-conversation";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -76,9 +77,7 @@ function ConversationRoute() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pendingMessage, setPendingMessage] = useState<{ text: string; id: string } | null>(null);
   const transcriptRef = useRef<HTMLElement>(null);
-  const composer = useAssistantComposer((transcript) => {
-    setDraft((current) => `${current}${current.trim() ? " " : ""}${transcript}`);
-  });
+  const composer = useAssistantComposer();
 
   useEffect(() => {
     setMessages(data.messages);
@@ -337,16 +336,23 @@ function ConversationRoute() {
           disabled={sending}
         />
         <div className="conversation-composer__footer">
+          <VoiceConversation
+            conversationId={threadId}
+            userId={userId}
+            onSessionEnd={() => {
+              void Promise.all([
+                queryClient.invalidateQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey }),
+                queryClient.invalidateQueries({ queryKey: ["karacter-conversations", userId] }),
+              ]);
+            }}
+          />
           <AssistantComposerTools
             attachments={composer.attachments}
             attachmentError={composer.attachmentError}
-            voiceError={composer.voiceError}
-            isListening={composer.isListening}
             disabled={sending}
             fileInputRef={composer.fileInputRef}
             onFilesSelected={(files) => void composer.addFiles(files)}
             onRemoveAttachment={composer.removeAttachment}
-            onToggleVoice={composer.toggleVoiceInput}
           />
           <Button type="submit" disabled={sending || (!draft.trim() && composer.attachments.length === 0)} aria-label="Send message">
             {sending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />}
