@@ -17,7 +17,7 @@ cp .env.example .env
 bun run dev
 ```
 
-Set the environment values in `.env` before opening the app. `VITE_` variables are public and must contain only public values such as the Supabase project URL, publishable key, project ID, and hCaptcha sitekey. Never put a Supabase secret/service-role key, hCaptcha secret, or `LOVABLE_API_KEY` in a `VITE_` variable.
+Set the environment values in `.env` before opening the app. `VITE_` variables are public and must contain only public values such as the Supabase project URL, publishable key, project ID, and hCaptcha sitekey. Never put a Supabase secret/service-role key, hCaptcha secret, `LOVABLE_API_KEY`, or `GEMINI_API_KEY` in a `VITE_` variable.
 The project reference in `supabase/config.toml` identifies the CLI target; it does not configure the app runtime. Set the external project's URL and publishable key in the local environment and the matching deployment environment.
 
 ## Supabase setup
