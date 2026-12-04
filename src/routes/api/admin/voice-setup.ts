@@ -95,7 +95,7 @@ export const Route = createFileRoute("/api/admin/voice-setup")({
               engineId: result.speech_engine_id,
               created,
               upstreamUrl: wsUrl,
-              nextStep: "Add this engine ID to Vercel as ELEVENLABS_SPEECH_ENGINE_ID for Production and Preview.",
+              nextStep: "Add this engine ID to Vercel as ELEVENLABS_SPEECH_ENGINE_ID for Production. Configure Preview only if ELEVENLABS_API_KEY is also present there.",
             },
             { headers: { "Cache-Control": "no-store" } },
           );
