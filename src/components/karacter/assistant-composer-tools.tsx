@@ -1,4 +1,4 @@
-import { FileText, Mic, MicOff, Paperclip, Plus, Sparkles, X } from "lucide-react";
+import { FileText, Paperclip, Plus, Sparkles, X } from "lucide-react";
 import type { ChangeEvent, RefObject } from "react";
 
 import type { AssistantAttachment } from "@/hooks/use-assistant-composer";
@@ -13,25 +13,19 @@ import {
 type AssistantComposerToolsProps = {
   attachments: AssistantAttachment[];
   attachmentError: string;
-  voiceError: string;
-  isListening: boolean;
   disabled: boolean;
   fileInputRef: RefObject<HTMLInputElement | null>;
   onFilesSelected: (files: FileList | null) => void;
   onRemoveAttachment: (id: string) => void;
-  onToggleVoice: () => void;
 };
 
 export function AssistantComposerTools({
   attachments,
   attachmentError,
-  voiceError,
-  isListening,
   disabled,
   fileInputRef,
   onFilesSelected,
   onRemoveAttachment,
-  onToggleVoice,
 }: AssistantComposerToolsProps) {
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     onFilesSelected(event.currentTarget.files);
