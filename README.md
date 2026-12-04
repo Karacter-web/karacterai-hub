@@ -135,7 +135,7 @@ Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `sign
 
 ## Global Karacter AI chat runtime
 
-The authenticated global-user chat uses Google's Gemini Developer API directly as its primary inference provider. Configure `GEMINI_API_KEY` as a server-only environment secret in Vercel Production (and in local development when testing the chat). The runtime calls `gemini-3.8-flash` through Google's `streamGenerateContent` endpoint. It sets Gemini thinking to `LOW` for latency-sensitive conversational replies. The API key is never sent to the browser. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
+The authenticated global-user chat uses Google's Gemini Developer API directly as its primary inference provider. Configure `GEMINI_API_KEY` as a server-only Vercel Production environment secret. The chat endpoint is explicitly restricted to the production hosts `karacterhub.xyz`, `www.karacterhub.xyz`, and `karacter-hub.vercel.app`; local and preview deployments cannot invoke this runtime. The runtime calls `gemini-3.8-flash` through Google's `streamGenerateContent` endpoint. It sets Gemini thinking to `LOW` for latency-sensitive conversational replies. The API key is never sent to the browser. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
 
 The chat endpoint preserves authenticated, user-scoped Supabase conversation history and persists the final assistant response to the existing `messages` table. The server emits a terminal `done` event only after the assistant message has been saved. The browser clears its sending/thinking state as soon as that event arrives; conversation-list refreshes run independently and cannot keep the composer in a thinking state.
 
