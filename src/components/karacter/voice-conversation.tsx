@@ -94,6 +94,11 @@ function VoiceConversationControls({
     },
   });
 
+  const endSessionRef = useRef(conversation.endSession);
+  endSessionRef.current = conversation.endSession;
+  const finishSessionRef = useRef(finishSession);
+  finishSessionRef.current = finishSession;
+
   useEffect(() => {
     let active = true;
     void voiceRequest<{ accepted: boolean }>({ action: "status" })
@@ -200,9 +205,9 @@ function VoiceConversationControls({
     manualStopRef.current = true;
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     reconnectTimerRef.current = null;
-    void conversation.endSession();
-    void finishSession();
-  }, [conversation.endSession, finishSession]);
+    void endSessionRef.current().catch(() => undefined);
+    void finishSessionRef.current();
+  }, []);
 
   const connected = conversation.status === "connected";
   const connecting = conversation.status === "connecting";
