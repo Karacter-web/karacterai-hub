@@ -86,10 +86,13 @@ function VoiceConversationControls({
         }, 1200);
       });
     },
-    onError: (error) => {
+    onError: (message) => {
       manualStopRef.current = true;
       hasStartedRef.current = false;
-      setVoiceError(error instanceof Error ? error.message : "The voice connection failed.");
+      if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+      setBusy(false);
+      setVoiceError(typeof message === "string" ? message : "The voice connection failed.");
       void finishSession();
     },
   });
@@ -205,7 +208,7 @@ function VoiceConversationControls({
     manualStopRef.current = true;
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     reconnectTimerRef.current = null;
-    void endSessionRef.current().catch(() => undefined);
+    endSessionRef.current();
     void finishSessionRef.current();
   }, []);
 
