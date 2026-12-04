@@ -38,7 +38,6 @@ export const Route = createFileRoute("/api/admin/voice-setup")({
           speech_engine: { ws_url: wsUrl },
           privacy: {
             record_voice: false,
-            retention_days: 0,
             delete_audio: true,
             delete_transcript_and_pii: true,
           },
