@@ -102,15 +102,15 @@ function VoiceConversationControls({
         throw new Error("This browser cannot access a microphone. Use a supported browser over HTTPS.");
       }
 
-      // The user has already accepted the Karacter privacy notice before this runs.
-      // Request permission from the browser before obtaining the provider token.
-      const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
-      microphone.getTracks().forEach((track) => track.stop());
-
       if (acceptConsent) {
         await voiceRequest({ action: "accept" });
         setConsentAccepted(true);
       }
+
+      // Ask the browser for microphone permission only after the user accepts
+      // the Karacter privacy notice, and before requesting a provider token.
+      const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+      microphone.getTracks().forEach((track) => track.stop());
 
       const session = await voiceRequest<VoiceSessionResponse>({
         action: "start",
