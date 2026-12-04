@@ -77,6 +77,7 @@ export default defineWebSocketHandler({
     peer.context.conversationId = null;
     peer.context.abortController = null;
     peer.context.lastEventId = -1;
+    peer.context.cleanClose = false;
   },
   async message(peer, message) {
     let incoming: UpstreamMessage;
@@ -92,8 +93,17 @@ export default defineWebSocketHandler({
       return;
     }
     if (incoming.type === "close") {
+      peer.context.cleanClose = true;
       const controller = peer.context.abortController as AbortController | null;
       controller?.abort();
+      const conversationId = peer.context.conversationId as string | null;
+      if (conversationId) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("voice_sessions")
+          .update({ status: "completed", ended_at: new Date().toISOString() })
+          .contains("metadata", { elevenlabs_conversation_id: conversationId })
+          .in("status", ["created", "active"]);
+      }
       return;
     }
     if (incoming.type === "error") {
