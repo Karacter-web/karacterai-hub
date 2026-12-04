@@ -1,11 +1,9 @@
-import { streamChatCompletion } from "@lovable.dev/ai-gateway";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { authenticateRequest } from "@/lib/supabase-auth.server";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
-import { streamKaracterGeminiFallback } from "@/lib/karacter-gemini-fallback.server";
-import { KARACTER_CHAT_MODEL } from "@/lib/karacter-ai-models";
+import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
 import { getMessageText, parseStoredMessage, titleFromMessage } from "@/lib/stored-message";
 
@@ -58,17 +56,7 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           return jsonError(404, "This conversation is not available.");
         }
 
-        const hostname = new URL(request.url).hostname.toLowerCase();
-        const productionFallbackHost = [
-          "karacterhub.xyz",
-          "www.karacterhub.xyz",
-          "karacter-hub.vercel.app",
-        ].includes(hostname);
-        const hasGeminiFallback =
-          productionFallbackHost && Boolean(process.env["GEMINI_API_KEY"]?.trim());
-        const lovableApiKey = process.env["LOVABLE_API_KEY"]?.trim();
-
-        if (!lovableApiKey && !hasGeminiFallback) {
+        if (!process.env["GEMINI_API_KEY"]?.trim()) {
           return jsonError(503, "Karacter AI is not configured on this deployment.");
         }
 
@@ -199,28 +187,6 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           .slice(-30);
 
         const systemInstruction = buildAssistantPrompt(language, "chat");
-        let gatewayStream: Awaited<ReturnType<typeof streamChatCompletion>> | null = null;
-
-        if (lovableApiKey) {
-          try {
-            gatewayStream = await streamChatCompletion(
-              {
-                model: KARACTER_CHAT_MODEL,
-                messages: [
-                  { role: "system", content: systemInstruction },
-                  ...history,
-                ],
-              },
-              { signal: request.signal },
-            );
-          } catch (error) {
-            console.error("Karacter AI primary gateway could not start.", error);
-          }
-        }
-
-        if (!gatewayStream && !hasGeminiFallback) {
-          return jsonError(502, "Karacter AI could not start a reply. Please try again.");
-        }
 
         const responseBody = new ReadableStream<Uint8Array>({
           start(controller) {
@@ -231,37 +197,13 @@ export const Route = createFileRoute("/api/chat/$threadId")({
             void (async () => {
               let assistantText = "";
               try {
-                if (gatewayStream) {
-                  try {
-                    for await (const event of gatewayStream) {
-                      const delta = event.choices[0]?.delta.content;
-                      if (delta) {
-                        assistantText += delta;
-                        emit({ type: "delta", text: delta });
-                      }
-                    }
-                  } catch (primaryError) {
-                    if (!hasGeminiFallback || request.signal.aborted) throw primaryError;
-                    console.warn("Karacter AI primary gateway stream failed; switching to Gemini fallback.");
-                    if (assistantText.length > 0) emit({ type: "reset" });
-                    assistantText = "";
-                  }
-                }
-
-                if (!assistantText.trim() && hasGeminiFallback) {
-                  if (gatewayStream) {
-                    console.warn("Karacter AI primary gateway returned no usable text; switching to Gemini fallback.");
-                  } else {
-                    console.info("Karacter AI using direct Gemini fallback because the primary gateway is unavailable.");
-                  }
-                  for await (const delta of streamKaracterGeminiFallback(
-                    systemInstruction,
-                    history,
-                    request.signal,
-                  )) {
-                    assistantText += delta;
-                    emit({ type: "delta", text: delta });
-                  }
+                for await (const delta of streamKaracterGemini(
+                  systemInstruction,
+                  history,
+                  request.signal,
+                )) {
+                  assistantText += delta;
+                  emit({ type: "delta", text: delta });
                 }
 
                 if (!assistantText.trim()) {
