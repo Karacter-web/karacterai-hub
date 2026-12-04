@@ -230,7 +230,7 @@ function VoiceConversationControls({
           />
           <div className="voice-conversation__status" aria-live="polite">
             <strong>{conversation.isSpeaking ? "Karacter is speaking" : "Listening to you"}</strong>
-            <span>{conversation.isSpeaking ? "You can interrupt at any time." : "Speak naturally. Pause when you finish."}</span>
+            <span>{conversation.isSpeaking ? "You can interrupt at any time." : "Speak naturally. Pauses finish turns; the connection refreshes automatically when needed."}</span>
           </div>
           <Button
             type="button"
