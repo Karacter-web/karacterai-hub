@@ -170,6 +170,9 @@ function AdminConnectPage() {
   const [githubRepositories, setGithubRepositories] = useState<Array<{id:number;fullName:string;permissions:Record<string,boolean>;allowed:boolean}>>([]);
   const [githubBusy, setGithubBusy] = useState(false);
   const [githubError, setGithubError] = useState("");
+  const [voiceSetupBusy, setVoiceSetupBusy] = useState(false);
+  const [voiceSetupError, setVoiceSetupError] = useState("");
+  const [voiceSetupResult, setVoiceSetupResult] = useState<{ engineId: string; created: boolean; nextStep: string } | null>(null);
 
   async function githubRequest(path: string, init?: RequestInit) {
     const { data, error } = await supabase.auth.getSession();
@@ -218,6 +221,30 @@ function AdminConnectPage() {
     finally { setGithubBusy(false); }
   }
 
+
+  async function provisionVoiceEngine() {
+    setVoiceSetupBusy(true);
+    setVoiceSetupError("");
+    try {
+      const payload = await githubRequest("/api/admin/voice-setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "provision" }),
+      });
+      if (typeof payload["engineId"] !== "string" || typeof payload["nextStep"] !== "string") {
+        throw new Error("The voice provider returned an invalid engine configuration.");
+      }
+      setVoiceSetupResult({
+        engineId: payload["engineId"],
+        created: payload["created"] === true,
+        nextStep: payload["nextStep"],
+      });
+    } catch (error) {
+      setVoiceSetupError(error instanceof Error ? error.message : "The voice engine could not be configured.");
+    } finally {
+      setVoiceSetupBusy(false);
+    }
+  }
 
   async function verifyIntegration(integrationId: "supabase-database" | "n8n") {
     setVerifyingId(integrationId);
@@ -312,6 +339,38 @@ function AdminConnectPage() {
             </CardContent>
           </Card>
         )}
+      </section>
+
+      <section className="space-y-3" aria-labelledby="voice-engine-setup">
+        <div>
+          <h2 id="voice-engine-setup" className="text-lg font-semibold">Live voice engine</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Provision the ElevenLabs Speech Engine that connects live speech to Karacter's Gemini runtime.
+            The API key remains server-side.
+          </p>
+        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Karacter Hub Voice</CardTitle>
+            <CardDescription>
+              Creates or updates the named Speech Engine and points its upstream connection at the authenticated Nitro WebSocket endpoint.
+              Audio recording and provider-side transcript retention are disabled in the engine configuration.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button type="button" onClick={() => void provisionVoiceEngine()} disabled={voiceSetupBusy}>
+              {voiceSetupBusy ? "Configuring…" : "Provision voice engine"}
+            </Button>
+            {voiceSetupError && <p className="text-sm text-destructive" role="alert">{voiceSetupError}</p>}
+            {voiceSetupResult && (
+              <div className="space-y-2 rounded-lg border p-3">
+                <p className="text-sm font-medium">{voiceSetupResult.created ? "Speech Engine created" : "Existing Speech Engine updated"}</p>
+                <p className="break-all font-mono text-xs">{voiceSetupResult.engineId}</p>
+                <p className="text-sm text-muted-foreground">{voiceSetupResult.nextStep}</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </section>
 
       <section className="space-y-3" aria-labelledby="connect-live-checks">
