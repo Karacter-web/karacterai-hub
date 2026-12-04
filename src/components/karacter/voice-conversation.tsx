@@ -52,6 +52,10 @@ function VoiceConversationControls({
   const [voiceError, setVoiceError] = useState("");
   const sessionIdRef = useRef<string | null>(null);
   const finishInProgress = useRef(false);
+  const manualStopRef = useRef(false);
+  const hasStartedRef = useRef(false);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startAgainRef = useRef<(() => void) | null>(null);
 
   const finishSession = useCallback(async () => {
     const sessionId = sessionIdRef.current;
@@ -70,9 +74,21 @@ function VoiceConversationControls({
 
   const conversation = useConversation({
     onDisconnect: () => {
-      void finishSession();
+      const shouldReconnect = hasStartedRef.current && !manualStopRef.current;
+      hasStartedRef.current = false;
+      void finishSession().finally(() => {
+        if (!shouldReconnect || manualStopRef.current) return;
+        setBusy(true);
+        reconnectTimerRef.current = setTimeout(() => {
+          reconnectTimerRef.current = null;
+          setBusy(false);
+          startAgainRef.current?.();
+        }, 1200);
+      });
     },
     onError: (error) => {
+      manualStopRef.current = true;
+      hasStartedRef.current = false;
       setVoiceError(error instanceof Error ? error.message : "The voice connection failed.");
       void finishSession();
     },
@@ -95,6 +111,8 @@ function VoiceConversationControls({
   const startConversation = useCallback(async (acceptConsent: boolean) => {
     if (busy || conversation.status !== "disconnected") return;
     setBusy(true);
+    manualStopRef.current = false;
+    hasStartedRef.current = false;
     setVoiceError("");
 
     try {
@@ -125,6 +143,7 @@ function VoiceConversationControls({
         conversationToken: session.token,
         userId,
       });
+      hasStartedRef.current = true;
       setConsentOpen(false);
     } catch (error) {
       const message = error instanceof Error ? error.message : "The voice session could not start.";
@@ -139,7 +158,15 @@ function VoiceConversationControls({
     }
   }, [busy, conversation, conversation.status, conversationId, finishSession, userId]);
 
+  startAgainRef.current = () => {
+    void startConversation(false);
+  };
+
   async function stopConversation() {
+    manualStopRef.current = true;
+    hasStartedRef.current = false;
+    if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = null;
     setBusy(true);
     try {
       await conversation.endSession();
@@ -150,6 +177,10 @@ function VoiceConversationControls({
   }
 
   async function revokeConsent() {
+    manualStopRef.current = true;
+    hasStartedRef.current = false;
+    if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = null;
     setBusy(true);
     try {
       if (conversation.status !== "disconnected") await conversation.endSession();
@@ -164,6 +195,14 @@ function VoiceConversationControls({
       setBusy(false);
     }
   }
+
+  useEffect(() => () => {
+    manualStopRef.current = true;
+    if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = null;
+    void conversation.endSession();
+    void finishSession();
+  }, [conversation.endSession, finishSession]);
 
   const connected = conversation.status === "connected";
   const connecting = conversation.status === "connecting";
