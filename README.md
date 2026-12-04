@@ -133,9 +133,13 @@ The admin Secrets page stores values with `vault.create_secret()` through admin-
 
 Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `signInWithOAuth`, so the Google and GitHub OAuth start flow is not covered by Supabase's built-in CAPTCHA integration. Do not treat the visible hCaptcha widget as protection for OAuth; evaluate a supported server-side mitigation with Supabase before promising OAuth CAPTCHA enforcement.
 
-## AI Gateway
+## Global Karacter AI chat runtime
 
-Set `LOVABLE_API_KEY` as a server-side environment secret in local development and in Vercel. Chat requests are authenticated on the server and sent to the Lovable AI Gateway; the key is never sent to the browser. The app uses `google/gemini-3.8-flash` for text chat. `LOVABLE_AI_GATEWAY_URL` is optional for deployments using a non-default gateway.
+The authenticated global-user chat uses the Lovable AI Gateway as its primary inference provider. Set `LOVABLE_API_KEY` as a server-only environment secret; it is never sent to the browser. The primary model is `google/gemini-3.8-flash`. `LOVABLE_AI_GATEWAY_URL` is optional for deployments using a non-default gateway.
+
+For the production hosts `karacterhub.xyz`, `www.karacterhub.xyz`, and `karacter-hub.vercel.app`, the chat API can fall back to Google's Gemini Developer API if the Lovable gateway is unavailable, fails while streaming, or returns no usable text. Configure `GEMINI_API_KEY` as a server-only Vercel Production environment variable. The fallback calls `gemini-3.8-flash` directly using Google's `streamGenerateContent` endpoint. It is not enabled for arbitrary preview or local hosts. Keep both AI provider keys out of all `VITE_` variables and browser code.
+
+The fallback preserves the same authenticated user-scoped Supabase conversation history and persists the final assistant message to the existing `messages` table. If the primary provider fails after partial output, the stream emits a reset event before beginning the Gemini response so partial text is not duplicated.
 
 ## Vercel deployment
 
