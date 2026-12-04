@@ -26,22 +26,7 @@ export function formatMessageWithAttachments(message: string, attachments: Assis
 export function useAssistantComposer() {
   const [attachments, setAttachments] = useState<AssistantAttachment[]>([]);
   const [attachmentError, setAttachmentError] = useState("");
-  const [voiceError, setVoiceError] = useState("");
-  const [isListening, setIsListening] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-
-  useEffect(
-    () => () => {
-      const recognition = recognitionRef.current;
-      if (!recognition) return;
-      recognition.onend = null;
-      recognition.onerror = null;
-      recognition.stop();
-      recognitionRef.current = null;
-    },
-    [],
-  );
 
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
@@ -89,71 +74,12 @@ export function useAssistantComposer() {
     setAttachmentError("");
   }
 
-  function toggleVoiceInput() {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-      recognitionRef.current = null;
-      setIsListening(false);
-      return;
-    }
-
-    const SpeechRecognition =
-      (window as SpeechWindow).SpeechRecognition ??
-      (window as SpeechWindow).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setVoiceError("Voice input is not supported by this browser.");
-      return;
-    }
-
-    setVoiceError("");
-    const recognition = new SpeechRecognition();
-    recognition.lang = navigator.language || "en-US";
-    recognition.continuous = true;
-    recognition.interimResults = false;
-    recognition.onresult = (event) => {
-      const transcript = Array.from(event.results)
-        .slice(event.resultIndex)
-        .filter((result) => result.isFinal)
-        .map((result) => result[0]?.transcript ?? "")
-        .join(" ")
-        .trim();
-
-      if (transcript) onInsertText(transcript);
-    };
-    recognition.onerror = (event) => {
-      setVoiceError(
-        event.error === "not-allowed"
-          ? "Microphone access was denied. Allow microphone access and try again."
-          : "Voice input stopped unexpectedly. Please try again.",
-      );
-      recognitionRef.current = null;
-      setIsListening(false);
-    };
-    recognition.onend = () => {
-      recognitionRef.current = null;
-      setIsListening(false);
-    };
-
-    try {
-      recognition.start();
-      recognitionRef.current = recognition;
-      setIsListening(true);
-    } catch {
-      setVoiceError("Voice input could not be started. Please try again.");
-      recognitionRef.current = null;
-      setIsListening(false);
-    }
-  }
-
   return {
     attachments,
     attachmentError,
-    voiceError,
-    isListening,
     fileInputRef,
     addFiles,
     removeAttachment,
     clearAttachments,
-    toggleVoiceInput,
   };
 }
