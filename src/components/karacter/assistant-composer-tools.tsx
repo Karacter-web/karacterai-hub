@@ -56,18 +56,6 @@ export function AssistantComposerTools({
         >
           <Paperclip aria-hidden="true" />
         </Button>
-        <Button
-          type="button"
-          variant={isListening ? "secondary" : "ghost"}
-          size="icon-sm"
-          aria-label={isListening ? "Stop voice input" : "Start voice input"}
-          aria-pressed={isListening}
-          title={isListening ? "Stop voice input" : "Start voice input"}
-          onClick={onToggleVoice}
-          disabled={disabled}
-        >
-          {isListening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -85,10 +73,6 @@ export function AssistantComposerTools({
             <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
               <FileText aria-hidden="true" />
               Attach text file
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onToggleVoice}>
-              <Mic aria-hidden="true" />
-              Voice input
             </DropdownMenuItem>
             <DropdownMenuItem disabled>
               <Sparkles aria-hidden="true" />
@@ -120,11 +104,6 @@ export function AssistantComposerTools({
       {attachmentError && (
         <p className="assistant-composer-tools__error" role="alert">
           {attachmentError}
-        </p>
-      )}
-      {voiceError && (
-        <p className="assistant-composer-tools__error" role="alert">
-          {voiceError}
         </p>
       )}
     </div>
