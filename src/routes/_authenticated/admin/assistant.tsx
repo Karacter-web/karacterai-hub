@@ -52,7 +52,7 @@ function AdminAssistantPage(){
   const [platformError,setPlatformError]=useState("");
   const scrollContainerRef=useRef<HTMLDivElement>(null);
   const textareaRef=useRef<HTMLTextAreaElement>(null);
-  const composer=useAssistantComposer(transcript=>setDraft(current=>`${current}${current.trim()?" ":""}${transcript}`));
+  const composer=useAssistantComposer();
 
   async function refreshPlatform(){
     try{
@@ -126,7 +126,7 @@ function AdminAssistantPage(){
   function handleKeyDown(event:KeyboardEvent<HTMLTextAreaElement>){
     if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void sendMessage();}
   }
-  function startNewConversation(){if(isSending)return;setMessages([]);setDraft("");setErrorMessage("");composer.clearAttachments();if(composer.isListening)composer.toggleVoiceInput();textareaRef.current?.focus();}
+  function startNewConversation(){if(isSending)return;setMessages([]);setDraft("");setErrorMessage("");composer.clearAttachments();textareaRef.current?.focus();}
 
   const pendingApprovals=approvals.filter(item=>item.status==="pending");
   const approvedApprovals=approvals.filter(item=>item.status==="approved");
@@ -156,7 +156,7 @@ function AdminAssistantPage(){
           {isSending&&<div className="flex items-center gap-3 text-sm text-muted-foreground"><span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Bot className="size-4" aria-hidden="true"/></span><LoaderCircle className="size-4 animate-spin" aria-hidden="true"/>Guardian is planning and coordinating agents…</div>}
           {errorMessage&&<p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{errorMessage}</p>}
         </div>
-        <form onSubmit={event=>void sendMessage(event)} className="border-t p-3 sm:p-4"><label className="sr-only" htmlFor="admin-assistant-prompt">Message Guardian</label><div className="rounded-xl border bg-background p-2 focus-within:ring-1 focus-within:ring-ring"><Textarea ref={textareaRef} id="admin-assistant-prompt" value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={handleKeyDown} placeholder="Ask Guardian to plan, research or coordinate work…" rows={3} maxLength={8000} disabled={isSending} className="min-h-[76px] resize-y border-0 bg-transparent shadow-none focus-visible:ring-0"/><div className="flex items-center justify-between gap-3 px-1 pt-2"><AssistantComposerTools attachments={composer.attachments} attachmentError={composer.attachmentError} voiceError={composer.voiceError} isListening={composer.isListening} disabled={isSending} fileInputRef={composer.fileInputRef} onFilesSelected={files=>void composer.addFiles(files)} onRemoveAttachment={composer.removeAttachment} onToggleVoice={composer.toggleVoiceInput}/><div className="flex items-center gap-3"><span className="hidden text-xs text-muted-foreground sm:inline">Ctrl/⌘ + Enter to send</span><Button type="submit" size="sm" disabled={isSending||(!draft.trim()&&composer.attachments.length===0)}>{isSending?<LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true"/>:<Send className="mr-2 size-4" aria-hidden="true"/>}Send</Button></div></div></div><p className="mt-2 text-center text-xs text-muted-foreground">Text files are included in your prompt. Task prompts and results are stored in the separate Admin AI operational database.</p></form>
+        <form onSubmit={event=>void sendMessage(event)} className="border-t p-3 sm:p-4"><label className="sr-only" htmlFor="admin-assistant-prompt">Message Guardian</label><div className="rounded-xl border bg-background p-2 focus-within:ring-1 focus-within:ring-ring"><Textarea ref={textareaRef} id="admin-assistant-prompt" value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={handleKeyDown} placeholder="Ask Guardian to plan, research or coordinate work…" rows={3} maxLength={8000} disabled={isSending} className="min-h-[76px] resize-y border-0 bg-transparent shadow-none focus-visible:ring-0"/><div className="flex items-center justify-between gap-3 px-1 pt-2"><AssistantComposerTools attachments={composer.attachments} attachmentError={composer.attachmentError} disabled={isSending} fileInputRef={composer.fileInputRef} onFilesSelected={files=>void composer.addFiles(files)} onRemoveAttachment={composer.removeAttachment}/><div className="flex items-center gap-3"><span className="hidden text-xs text-muted-foreground sm:inline">Ctrl/⌘ + Enter to send</span><Button type="submit" size="sm" disabled={isSending||(!draft.trim()&&composer.attachments.length===0)}>{isSending?<LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true"/>:<Send className="mr-2 size-4" aria-hidden="true"/>}Send</Button></div></div></div><p className="mt-2 text-center text-xs text-muted-foreground">Text files are included in your prompt. Task prompts and results are stored in the separate Admin AI operational database.</p></form>
       </section>
       <Card><CardHeader><CardTitle className="text-base">Approval queue</CardTitle></CardHeader><CardContent className="space-y-3">
         {reviewError&&<p className="text-sm text-destructive" role="alert">{reviewError}</p>}
