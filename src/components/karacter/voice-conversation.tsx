@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 type VoiceConversationProps = {
   conversationId: string;
-  onSessionEnd?: () => void;
+  onConversationUpdate?: () => void;
 };
 
 type VoiceSessionResponse = {
@@ -42,7 +42,7 @@ async function voiceRequest<T>(body: Record<string, string>): Promise<T> {
 
 function VoiceConversationControls({
   conversationId,
-  onSessionEnd,
+  onConversationUpdate,
 }: VoiceConversationProps) {
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
@@ -71,11 +71,12 @@ function VoiceConversationControls({
       console.warn("[voice] Session close could not be saved.", error);
     } finally {
       finishInProgress.current = false;
-      onSessionEnd?.();
+      onConversationUpdate?.();
     }
-  }, [onSessionEnd]);
+  }, [onConversationUpdate]);
 
   const conversation = useConversation({
+    onMessage: () => onConversationUpdate?.(),
     onDisconnect: () => {
       const shouldReconnect = hasStartedRef.current && !manualStopRef.current;
       hasStartedRef.current = false;
