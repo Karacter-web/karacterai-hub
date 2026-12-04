@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
-import { Mic, MicOff, PhoneOff, Volume2, VolumeX } from "lucide-react";
+import { Mic, MicOff, PhoneOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -246,7 +246,7 @@ function VoiceConversationControls({
 
 export function VoiceConversation(props: VoiceConversationProps) {
   return (
-    <ConversationProvider serverLocation="us">
+    <ConversationProvider serverLocation="global">
       <VoiceConversationControls {...props} />
     </ConversationProvider>
   );
