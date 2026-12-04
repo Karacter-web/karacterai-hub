@@ -7,6 +7,7 @@ import { authenticateRequest } from "@/lib/supabase-auth.server";
 
 const POLICY_VERSION = "voice-v1";
 const requestSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("status") }),
   z.object({ action: z.literal("accept") }),
   z.object({ action: z.literal("revoke") }),
   z.object({ action: z.literal("start"), conversationId: z.string().uuid() }),
@@ -32,6 +33,20 @@ export const Route = createFileRoute("/api/voice/session")({
 
         const { user, supabase } = authentication;
         const db = supabase as unknown as SupabaseClient<Database>;
+
+        if (body.data.action === "status") {
+          const { data: latest, error } = await db
+            .from("voice_consent_events")
+            .select("event_type, policy_version")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (error) return failure(500, "Your voice consent could not be checked.");
+          return Response.json({ accepted: latest?.event_type === "accepted" && latest.policy_version === POLICY_VERSION }, {
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
 
         if (body.data.action === "accept" || body.data.action === "revoke") {
           const eventType = body.data.action === "accept" ? "accepted" : "revoked";
