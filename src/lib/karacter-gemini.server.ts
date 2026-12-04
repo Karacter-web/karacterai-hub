@@ -1,9 +1,9 @@
+import { KARACTER_CHAT_MODEL } from "@/lib/karacter-ai-models";
+
 type GeminiMessage = {
   role: "user" | "assistant";
   content: string;
 };
-
-const KARACTER_GEMINI_MODEL = "gemini-3.8-flash";
 
 function extractText(record: string): string[] {
   const data = record
@@ -48,7 +48,7 @@ export async function* streamKaracterGemini(
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
 
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${KARACTER_GEMINI_MODEL}:streamGenerateContent?alt=sse`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${KARACTER_CHAT_MODEL}:streamGenerateContent?alt=sse`,
     {
       method: "POST",
       headers: {
