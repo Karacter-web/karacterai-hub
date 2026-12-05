@@ -2,14 +2,25 @@ import { Outlet, createFileRoute, redirect, useRouterState } from "@tanstack/rea
 
 import { WorkspaceShell } from "@/components/karacter/workspace-shell";
 import { supabase } from "@/integrations/supabase/client";
-import { conversationsQueryOptions, profileQueryOptions } from "@/lib/karacter-queries";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) {
       throw redirect({ to: "/auth" });
+    }
+
+    // Admin routes have their own stricter guard. Do not send admins through
+    // the global-user chat route tree.
+    if (!location.pathname.startsWith("/admin")) {
+      const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
+      if (roleError) {
+        throw new Error("Your account role could not be verified. Please try again.");
+      }
+      if (isAdmin === true) {
+        throw redirect({ to: "/admin" });
+      }
     }
 
     const metadata = data.user.user_metadata;
@@ -23,16 +34,10 @@ export const Route = createFileRoute("/_authenticated")({
       displayName: metadataName ?? data.user.email?.split("@")[0] ?? "Karacter user",
     };
   },
-  loader: async ({ context }) => {
-    await Promise.all([
-      context.queryClient.ensureQueryData(conversationsQueryOptions(context.userId)),
-      context.queryClient.ensureQueryData(profileQueryOptions(context.userId)),
-    ]);
-  },
   component: AuthenticatedWorkspace,
   errorComponent: ({ error }) => (
     <main className="workspace-error" role="alert">
-      <h1>Your workspace could not be opened</h1>
+      <h1>Your account could not be opened</h1>
       <p>{error instanceof Error ? error.message : "Please try again."}</p>
     </main>
   ),
