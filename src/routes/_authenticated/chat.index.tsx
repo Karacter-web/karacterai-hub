@@ -1,4 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+
+import { Button } from "@/components/ui/button";
+import { karacterSupabase } from "@/integrations/supabase/karacter-client";
+import { conversationsQueryOptions } from "@/lib/karacter-queries";
+import { setPendingChatDraft } from "@/lib/pending-chat-draft";
 
 export const Route = createFileRoute("/_authenticated/chat/")({
   head: () => ({
@@ -16,8 +23,44 @@ export const Route = createFileRoute("/_authenticated/chat/")({
 });
 
 function ChatIndex() {
-  const { displayName } = Route.useRouteContext();
+  const { userId, displayName } = Route.useRouteContext();
   const firstName = displayName.trim().split(/\s+/)[0] || "there";
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  const createConversation = useMutation({
+    mutationFn: async () => {
+      const { data, error: createError } = await karacterSupabase
+        .from("conversations")
+        .insert({ title: "New conversation" })
+        .select("id")
+        .single();
+
+      if (createError || !data) {
+        throw new Error("A new conversation could not be opened. Please try again.");
+      }
+      return data.id;
+    },
+    onSuccess: async (threadId) => {
+      setPendingChatDraft(draft.trim());
+      await queryClient.invalidateQueries({
+        queryKey: conversationsQueryOptions(userId).queryKey,
+      });
+      await navigate({ to: "/chat/$threadId", params: { threadId } });
+    },
+    onError: (caught) => {
+      setError(caught instanceof Error ? caught.message : "A new conversation could not be opened.");
+    },
+  });
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft.trim() || createConversation.isPending) return;
+    setError("");
+    createConversation.mutate();
+  }
 
   return (
     <main className="workspace-welcome">
@@ -28,6 +71,30 @@ function ChatIndex() {
         <p className="workspace-welcome__description">
           Bring a question, a thought, or something you want to understand.
         </p>
+        <form className="conversation-composer" onSubmit={handleSubmit}>
+          <label className="sr-only" htmlFor="new-conversation-message">Your message</label>
+          <textarea
+            id="new-conversation-message"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder="Ask Karacter anything..."
+            maxLength={8000}
+            rows={3}
+          />
+          {error && <p className="conversation-error" role="alert">{error}</p>}
+          <div className="conversation-composer__footer">
+            <span className="text-xs text-muted-foreground">Enter to send · Shift + Enter for a new line</span>
+            <Button type="submit" disabled={!draft.trim() || createConversation.isPending}>
+              {createConversation.isPending ? "Opening…" : "Start conversation"}
+            </Button>
+          </div>
+        </form>
         <div className="workspace-language-strip" aria-label="Available languages">
           <span>English</span><span>Nigerian Pidgin</span><span>Igbo</span><span>Yoruba</span><span>Hausa</span>
         </div>
