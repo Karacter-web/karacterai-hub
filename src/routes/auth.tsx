@@ -145,7 +145,8 @@ export function AuthPage() {
         setMode("reset-password");
         resetCaptcha();
       } else if (event === "SIGNED_IN" && session?.user && !passwordRecovery.current) {
-        void enterWorkspace();
+        // Leave the Supabase auth callback before making another Supabase request.
+        queueMicrotask(() => void enterWorkspace());
       }
     });
 
