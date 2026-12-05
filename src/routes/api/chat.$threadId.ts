@@ -52,6 +52,12 @@ export const Route = createFileRoute("/api/chat/$threadId")({
         const authentication = await authenticateRequest(request);
         if (!authentication.ok) return authentication.response;
 
+        const { data: isAdmin, error: roleError } = await authentication.supabase.rpc("is_admin");
+        if (roleError) return jsonError(503, "Your account role could not be verified.");
+        if (isAdmin === true) {
+          return jsonError(403, "Administrator accounts use the administration console, not global chat.");
+        }
+
         if (!z.string().uuid().safeParse(params.threadId).success) {
           return jsonError(404, "This conversation is not available.");
         }
