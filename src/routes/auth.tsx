@@ -39,6 +39,14 @@ export const Route = createFileRoute("/auth")({
 type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 type OAuthProvider = "google" | "github";
 
+async function getAuthenticatedDestination(): Promise<"/admin" | "/chat"> {
+  const { data, error } = await supabase.rpc("is_admin");
+  if (error) {
+    throw new Error("Your account role could not be verified. Please try signing in again.");
+  }
+  return data === true ? "/admin" : "/chat";
+}
+
 function getPasswordStrength(password: string) {
   const checks = [
     { label: "At least 8 characters", passed: password.length >= 8 },
@@ -115,12 +123,18 @@ export function AuthPage() {
       setMode("reset-password");
     }
 
-    const enterWorkspace = () => {
+    const enterWorkspace = async () => {
       if (!active || redirecting) return;
       redirecting = true;
-      void navigate({ to: "/chat", replace: true }).catch(() => {
+      try {
+        const destination = await getAuthenticatedDestination();
+        if (active) await navigate({ to: destination, replace: true });
+      } catch (caught) {
+        if (active) {
+          setError(caught instanceof Error ? caught.message : "Your account role could not be verified.");
+        }
         redirecting = false;
-      });
+      }
     };
 
     const {
@@ -131,7 +145,8 @@ export function AuthPage() {
         setMode("reset-password");
         resetCaptcha();
       } else if (event === "SIGNED_IN" && session?.user && !passwordRecovery.current) {
-        enterWorkspace();
+        // Leave the Supabase auth callback before making another Supabase request.
+        queueMicrotask(() => void enterWorkspace());
       }
     });
 
@@ -139,7 +154,7 @@ export function AuthPage() {
       void supabase.auth
         .getUser()
         .then(({ data, error: userError }) => {
-          if (!userError && data.user && !passwordRecovery.current) enterWorkspace();
+          if (!userError && data.user && !passwordRecovery.current) void enterWorkspace();
         })
         .catch(() => undefined);
     }
@@ -199,7 +214,7 @@ export function AuthPage() {
       } else if (isRecovery) {
         const { error: updateError } = await supabase.auth.updateUser({ password });
         if (updateError) throw updateError;
-        await navigate({ to: "/chat", replace: true });
+        await navigate({ to: await getAuthenticatedDestination(), replace: true });
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email,
@@ -209,7 +224,7 @@ export function AuthPage() {
         if (signInError) throw signInError;
       }
 
-      if (!isRecovery) await navigate({ to: "/chat", replace: true });
+      if (!isRecovery) await navigate({ to: await getAuthenticatedDestination(), replace: true });
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "We couldn't complete sign in. Try again.",

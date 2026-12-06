@@ -24,6 +24,7 @@ import { formatMessageWithAttachments, useAssistantComposer } from "@/hooks/use-
 import { supabase } from "@/integrations/supabase/client";
 import { threadQueryOptions } from "@/lib/karacter-queries";
 import { parseStoredMessage } from "@/lib/stored-message";
+import { takePendingChatDraft } from "@/lib/pending-chat-draft";
 
 export const Route = createFileRoute("/_authenticated/chat/$threadId")({
   head: () => ({
@@ -70,7 +71,7 @@ function ConversationRoute() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<UIMessage[]>(data.messages);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => takePendingChatDraft());
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [deleteError, setDeleteError] = useState("");
