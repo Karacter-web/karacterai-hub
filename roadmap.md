@@ -19,7 +19,7 @@
 - [ ] Reconcile Supabase schema and migration history against the live external project; no remote writes until separately approved.
 - [ ] Harden database policies, grants, functions, MFA settings and indexes through reviewed changes.
 - [ ] Design and implement the Settings and Memory schema, encryption and retention lifecycle.
-- [ ] Standardise npm lockfiles and Node.js versions across local, CI and Vercel.
+- [x] Standardise npm lockfiles and Node.js versions across local, CI and Vercel.
 
 ## Validation and release gates
 
