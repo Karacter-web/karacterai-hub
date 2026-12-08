@@ -1,6 +1,6 @@
 # Connect control-plane storage contract
 
-This document is the implementation contract for the next Connect phase. The repository is Lovable-managed: database schema/functions must be created and deployed through the connected Lovable project, not by hand-editing Supabase migrations here.
+This document describes the proposed Connect control-plane storage contract. Karacter Hub owns its application code and migration history; the independently managed Supabase project identified in `supabase/config.toml` is the authoritative backend. All schema changes must be represented as reviewed, version-controlled Supabase migrations. Lovable is an optional editor and is never the database owner or deployment authority.
 
 ## Why durable storage is required
 
@@ -62,4 +62,4 @@ The server must first validate the user's access token and is_admin() using the 
 
 Use the existing public.admin_audit_logs table for connect, disconnect, verification, credential replacement/rotation, MCP permission changes, and n8n workflow selection. Audit metadata must contain provider/connection IDs and result codes only—never tokens, API keys, authorization codes, request headers, or secret-bearing response bodies.
 
-After Lovable deploys the schema/functions, regenerate the database types and complete the provider OAuth and credential lifecycle handlers against this contract.
+After the reviewed migration is approved and applied to the intended Supabase environment, regenerate database types and complete the provider OAuth and credential lifecycle handlers against this contract. Never ask the Lovable editor to provision or deploy this schema.
