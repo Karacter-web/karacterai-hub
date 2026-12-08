@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CaptchaVerification } from "@/components/karacter/captcha-verification";
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 import {
   DEFAULT_LANGUAGE,
   isLanguageCode,
@@ -40,11 +40,14 @@ type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 type OAuthProvider = "google" | "github";
 
 async function getAuthenticatedDestination(): Promise<"/admin" | "/chat"> {
-  const { data, error } = await supabase.rpc("is_admin");
-  if (error) {
-    throw new Error("Your account role could not be verified. Please try signing in again.");
+  const response = await karacterFetch("/api/auth/session");
+  const payload = await response.json().catch(() => null) as
+    | { authenticated?: boolean; isAdmin?: boolean; error?: string }
+    | null;
+  if (!response.ok || !payload?.authenticated) {
+    throw new Error(payload?.error ?? "Your sign-in session could not be verified. Please try again.");
   }
-  return data === true ? "/admin" : "/chat";
+  return payload.isAdmin === true ? "/admin" : "/chat";
 }
 
 function getPasswordStrength(password: string) {
@@ -109,59 +112,44 @@ export function AuthPage() {
     let active = true;
     let redirecting = false;
     const searchParams = new URLSearchParams(window.location.search);
-    const hashParams = new URLSearchParams(window.location.hash.slice(1));
-    const isAuthCallback =
-      searchParams.has("code") ||
-      searchParams.has("type") ||
-      hashParams.has("access_token") ||
-      hashParams.has("type");
-    const isPasswordRecovery =
-      searchParams.get("type") === "recovery" || hashParams.get("type") === "recovery";
+    const isPasswordRecovery = searchParams.get("type") === "recovery";
 
     if (isPasswordRecovery) {
       passwordRecovery.current = true;
       setMode("reset-password");
     }
+    if (searchParams.get("verified") === "true") {
+      setNotice("Your email address is confirmed. You can now sign in.");
+    }
 
-    const enterWorkspace = async () => {
-      if (!active || redirecting) return;
-      redirecting = true;
-      try {
-        const destination = await getAuthenticatedDestination();
-        if (active) await navigate({ to: destination, replace: true });
-      } catch (caught) {
-        if (active) {
-          setError(caught instanceof Error ? caught.message : "Your account role could not be verified.");
-        }
-        redirecting = false;
-      }
-    };
+    const callbackError = searchParams.get("error");
+    if (callbackError) {
+      const messages: Record<string, string> = {
+        oauth_state_invalid: "The sign-in request expired or could not be verified. Try again.",
+        oauth_callback_invalid: "The sign-in provider returned an incomplete response. Try again.",
+        oauth_exchange_failed: "The sign-in provider could not complete authentication. Try again.",
+        role_check_failed: "Your account role could not be verified. Please try again.",
+        session_creation_failed: "A secure sign-in session could not be created. Please try again.",
+      };
+      setError(messages[callbackError] ?? "Authentication could not be completed. Try again.");
+    }
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY") {
-        passwordRecovery.current = true;
-        setMode("reset-password");
-        resetCaptcha();
-      } else if (event === "SIGNED_IN" && session?.user && !passwordRecovery.current) {
-        // Leave the Supabase auth callback before making another Supabase request.
-        queueMicrotask(() => void enterWorkspace());
-      }
-    });
-
-    if (!isAuthCallback) {
-      void supabase.auth
-        .getUser()
-        .then(({ data, error: userError }) => {
-          if (!userError && data.user && !passwordRecovery.current) void enterWorkspace();
+    if (!isPasswordRecovery && !callbackError) {
+      void karacterFetch("/api/auth/session")
+        .then(async (response) => {
+          if (!response.ok) return null;
+          return await response.json() as { authenticated?: boolean; isAdmin?: boolean };
+        })
+        .then(async (session) => {
+          if (!active || redirecting || !session?.authenticated) return;
+          redirecting = true;
+          await navigate({ to: session.isAdmin === true ? "/admin" : "/chat", replace: true });
         })
         .catch(() => undefined);
     }
 
     return () => {
       active = false;
-      subscription.unsubscribe();
     };
   }, [navigate]);
 
@@ -235,6 +223,84 @@ export function AuthPage() {
     }
   }
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+
+    if (needsCaptcha && !captchaToken) {
+      setError("Complete the security check before continuing.");
+      return;
+    }
+    if (isRecovery && password !== confirmPassword) {
+      setError("Your passwords do not match.");
+      return;
+    }
+
+    const getCaptchaToken = () => {
+      if (!captchaToken) throw new Error("Complete the security check before continuing.");
+      return captchaToken;
+    };
+
+    setBusy(true);
+    try {
+      if (mode === "sign-up") {
+        const response = await karacterFetch("/api/auth/sign-up", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            password,
+            displayName,
+            language,
+            captchaToken: getCaptchaToken(),
+          }),
+        });
+        const result = await response.json().catch(() => null) as
+          | { requiresEmailConfirmation?: boolean; error?: string }
+          | null;
+        if (!response.ok) throw new Error(result?.error ?? "We couldn't create your account.");
+        if (result?.requiresEmailConfirmation) {
+          setNotice("Check your email to confirm your account, then return here to sign in.");
+          return;
+        }
+      } else if (mode === "forgot-password") {
+        const response = await karacterFetch("/api/auth/recovery", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, captchaToken: getCaptchaToken() }),
+        });
+        const result = await response.json().catch(() => null) as { error?: string } | null;
+        if (!response.ok) throw new Error(result?.error ?? "The password reset request could not be sent.");
+        setNotice("If an account exists for that email, a password reset link is on its way.");
+        return;
+      } else if (isRecovery) {
+        const response = await karacterFetch("/api/auth/password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password }),
+        });
+        const result = await response.json().catch(() => null) as { error?: string } | null;
+        if (!response.ok) throw new Error(result?.error ?? "Your password could not be updated.");
+      } else {
+        const response = await karacterFetch("/api/auth/sign-in", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password, captchaToken: getCaptchaToken() }),
+        });
+        const result = await response.json().catch(() => null) as { error?: string } | null;
+        if (!response.ok) throw new Error(result?.error ?? "We couldn't complete sign in. Try again.");
+      }
+
+      await navigate({ to: await getAuthenticatedDestination(), replace: true });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "We couldn't complete sign in. Try again.");
+    } finally {
+      if (needsCaptcha) resetCaptcha();
+      setBusy(false);
+    }
+  }
+
   async function handleOAuth(provider: OAuthProvider) {
     setError("");
     setNotice("");
@@ -242,11 +308,16 @@ export function AuthPage() {
     setBusy(true);
 
     try {
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: { redirectTo: `${window.location.origin}/auth` },
+      const response = await karacterFetch("/api/auth/oauth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider }),
       });
-      if (oauthError) throw oauthError;
+      const result = await response.json().catch(() => null) as { url?: string; error?: string } | null;
+      if (!response.ok || !result?.url) {
+        throw new Error(result?.error ?? "That sign-in option is unavailable.");
+      }
+      window.location.assign(result.url);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That sign-in option is unavailable.");
       setBusy(false);
