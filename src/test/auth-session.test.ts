@@ -6,6 +6,8 @@ import {
   hashSessionIdentifier,
   readRequestCookie,
   getServerManagedAuthentication,
+  isDefinitiveRefreshFailure,
+  isDefinitiveUserFailure,
 } from "@/lib/auth-session.server";
 
 describe("server-managed authentication primitives", () => {
@@ -57,6 +59,16 @@ describe("server-managed authentication primitives", () => {
     });
     expect(readRequestCookie(malformed, "karacterhub_session")).toBeNull();
   });
+  it("distinguishes invalid session credentials from temporary provider failures", () => {
+    expect(isDefinitiveRefreshFailure({ status: 400, code: "refresh_token_not_found" })).toBe(true);
+    expect(isDefinitiveRefreshFailure({ status: 401 })).toBe(true);
+    expect(isDefinitiveRefreshFailure({ status: 503, code: "server_error" })).toBe(false);
+    expect(isDefinitiveRefreshFailure({ status: 400, code: "unexpected_error" })).toBe(false);
+
+    expect(isDefinitiveUserFailure({ status: 401 })).toBe(true);
+    expect(isDefinitiveUserFailure({ status: 503, code: "server_error" })).toBe(false);
+  });
+
   it("rejects browser bearer tokens when no opaque session cookie is present", async () => {
     const request = new Request("https://karacterhub.xyz/api/chat/thread", {
       method: "GET",
