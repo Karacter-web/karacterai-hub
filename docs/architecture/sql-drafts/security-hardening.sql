@@ -91,8 +91,8 @@ CREATE POLICY "Only sovereign admins can delete roles"
 CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_admin_user_id
   ON public.admin_audit_logs (admin_user_id);
 
-CREATE INDEX IF NOT EXISTS idx_voice_sessions_consent_event_id_user_id
-  ON public.voice_sessions (consent_event_id, user_id);
+CREATE INDEX IF NOT EXISTS idx_voice_sessions_consent_event_id
+  ON public.voice_sessions (consent_event_id);
 
 -- 4. Ensure voice session updated_at reflects server-side updates.
 DROP TRIGGER IF EXISTS set_karacter_voice_sessions_updated_at ON public.voice_sessions;
