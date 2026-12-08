@@ -161,7 +161,15 @@ export const Route = createFileRoute("/api/auth/$action")({
           if (!authentication.ok && authentication.status !== 401) {
             return json({ error: authentication.message }, authentication.status);
           }
-          if (authentication.ok) await revokeServerManagedSession(request);
+
+          try {
+            // Revoke by opaque cookie hash even when the access token itself has expired.
+            await revokeServerManagedSession(request);
+          } catch {
+            // Do not claim sign-out succeeded while the server-side session may remain active.
+            return json({ error: "Your session could not be revoked. Please retry sign out." }, 503);
+          }
+
           return json({ signedOut: true }, 200, clearServerManagedCookies(request));
         }
 
