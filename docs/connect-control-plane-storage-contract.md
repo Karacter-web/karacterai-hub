@@ -4,7 +4,7 @@ This document defines the storage contract for the independent Karacter Hub Conn
 
 ## Current status
 
-The connected Supabase project has application tables for profiles, conversations, messages, user roles and admin audit logs. The complete integration connection registry and tool-permission registry described below have not been verified as deployed. The existing credential-provider adapter references Vault RPC wrappers that are not present in the tracked migrations/live schema audit. Do not report the credential lifecycle as operational until those functions are implemented, reviewed and tested.
+The connected Supabase project has application tables for profiles, conversations, messages, user roles and admin audit logs. The complete integration connection registry and tool-permission registry described below have not been verified as deployed. The unused credential-provider adapter that referenced non-existent Vault RPC wrappers has been removed with the legacy Admin AI subsystem. No agent credential-grant lifecycle is currently implemented; do not report one as operational.
 
 This Connect contract is separate from the retired Admin AI / Guardian gateway. Do not introduce a Render service, external agent gateway or Lovable Cloud dependency to implement it.
 
