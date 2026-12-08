@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/karacter/theme-preference";
@@ -91,6 +91,22 @@ function AdminNavigation({ displayName, email, onNavigate }: AdminNavigationProp
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [signOutError, setSignOutError] = useState("");
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+
+    const channel = new BroadcastChannel("karacter-auth");
+    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type !== "signed-out") return;
+      void queryClient.cancelQueries().finally(() => {
+        queryClient.clear();
+        onNavigate();
+        void navigate({ to: "/auth", replace: true });
+      });
+    };
+
+    return () => channel.close();
+  }, [navigate, onNavigate, queryClient]);
   const [signingOut, setSigningOut] = useState(false);
 
   async function handleSignOut() {
@@ -102,6 +118,11 @@ function AdminNavigation({ displayName, email, onNavigate }: AdminNavigationProp
     try {
       const response = await karacterFetch("/api/auth/sign-out", { method: "POST" });
       if (!response.ok) throw new Error("Sign out failed.");
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("karacter-auth");
+        channel.postMessage({ type: "signed-out" });
+        channel.close();
+      }
       onNavigate();
       await navigate({ to: "/auth", replace: true });
     } catch {
