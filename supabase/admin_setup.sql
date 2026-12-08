@@ -68,7 +68,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
   SELECT (
     (_role = 'admin' AND _user_id = '4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid)
@@ -89,7 +89,7 @@ REVOKE ALL ON FUNCTION public.has_role(uuid, public.app_role) FROM PUBLIC, anon,
 CREATE OR REPLACE FUNCTION public.protect_primary_admin()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = public
+SET search_path = ''
 AS $$
 BEGIN
   IF (TG_OP = 'DELETE' AND OLD.user_id = '4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid AND OLD.role = 'admin') THEN
@@ -191,7 +191,7 @@ CREATE OR REPLACE FUNCTION public.get_admin_system_metrics()
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   _total_users bigint;
