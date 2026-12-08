@@ -4,19 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
-  rpc: vi.fn(),
-  auth: {
-    onAuthStateChange: vi.fn(),
-    getUser: vi.fn(),
-    signUp: vi.fn(),
-    signInWithPassword: vi.fn(),
-    resetPasswordForEmail: vi.fn(),
-    updateUser: vi.fn(),
-    signInWithOAuth: vi.fn(),
-  },
+  karacterFetch: vi.fn(),
+  signedIn: false,
+  lastSignInBody: null as Record<string, unknown> | null,
+  lastRecoveryBody: null as Record<string, unknown> | null,
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: mocks.auth, rpc: mocks.rpc } }));
+vi.mock("@/lib/karacter-fetch", () => ({ karacterFetch: mocks.karacterFetch }));
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -50,20 +44,22 @@ vi.mock("@hcaptcha/react-hcaptcha", () => ({
     onExpire: () => void;
   }) => (
     <div>
-      <button type="button" onClick={onReady}>
-        Load CAPTCHA
-      </button>
-      <button type="button" onClick={() => onVerify("verified-captcha-token")}>
-        Verify CAPTCHA
-      </button>
-      <button type="button" onClick={onExpire}>
-        Expire CAPTCHA
-      </button>
+      <button type="button" onClick={onReady}>Load CAPTCHA</button>
+      <button type="button" onClick={() => onVerify("verified-captcha-token")}>Verify CAPTCHA</button>
+      <button type="button" onClick={onExpire}>Expire CAPTCHA</button>
     </div>
   ),
 }));
 
 import { AuthPage } from "@/routes/auth";
+
+function jsonResponse(payload: unknown): Response {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => payload,
+  } as Response;
+}
 
 function getAuthForm() {
   return screen.getByLabelText("Email").closest("form") as HTMLFormElement;
@@ -73,13 +69,26 @@ describe("authentication CAPTCHA flows", () => {
   beforeEach(() => {
     vi.stubEnv("VITE_HCAPTCHA_SITE_KEY", "public-site-key");
     mocks.navigate.mockResolvedValue(undefined);
-    mocks.rpc.mockResolvedValue({ data: false, error: null });
-    mocks.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
+    mocks.signedIn = false;
+    mocks.lastSignInBody = null;
+    mocks.lastRecoveryBody = null;
+    mocks.karacterFetch.mockReset();
+    mocks.karacterFetch.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path === "/api/auth/session") {
+        return jsonResponse({ authenticated: mocks.signedIn, isAdmin: false });
+      }
+      if (path === "/api/auth/sign-in") {
+        mocks.lastSignInBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        mocks.signedIn = true;
+        return jsonResponse({ authenticated: true });
+      }
+      if (path === "/api/auth/recovery") {
+        mocks.lastRecoveryBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return jsonResponse({ sent: true });
+      }
+      return jsonResponse({ authenticated: false });
     });
-    mocks.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
-    mocks.auth.signInWithPassword.mockResolvedValue({ error: null });
-    mocks.auth.resetPasswordForEmail.mockResolvedValue({ error: null });
   });
 
   afterEach(() => {
@@ -107,17 +116,17 @@ describe("authentication CAPTCHA flows", () => {
       target: { value: "other@example.com" },
     });
     expect(submit).toBeDisabled();
-    expect(mocks.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(mocks.lastSignInBody).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Load CAPTCHA" }));
     fireEvent.click(screen.getByRole("button", { name: "Verify CAPTCHA" }));
     fireEvent.click(submit);
 
     await waitFor(() => {
-      expect(mocks.auth.signInWithPassword).toHaveBeenCalledWith({
+      expect(mocks.lastSignInBody).toEqual({
         email: "other@example.com",
         password: "password123",
-        options: { captchaToken: "verified-captcha-token" },
+        captchaToken: "verified-captcha-token",
       });
     });
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/chat", replace: true });
@@ -148,6 +157,7 @@ describe("authentication CAPTCHA flows", () => {
     expect(document.querySelector(".provider-google-mark")).toBeInTheDocument();
     expect(document.querySelector(".provider-github-mark")).toBeInTheDocument();
   });
+
   it("sends a CAPTCHA token with password reset requests", async () => {
     render(<AuthPage />);
     fireEvent.change(screen.getByLabelText("Email"), {
@@ -159,10 +169,10 @@ describe("authentication CAPTCHA flows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
 
     await waitFor(() => {
-      expect(mocks.auth.resetPasswordForEmail).toHaveBeenCalledWith(
-        "person@example.com",
-        expect.objectContaining({ captchaToken: "verified-captcha-token" }),
-      );
+      expect(mocks.lastRecoveryBody).toEqual({
+        email: "person@example.com",
+        captchaToken: "verified-captcha-token",
+      });
     });
     expect(
       screen.getByText("If an account exists for that email, a password reset link is on its way."),
