@@ -11,6 +11,46 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+const MAX_WORKSPACE_BODY_BYTES = 16_384;
+
+async function readLimitedJson(
+  request: Request,
+): Promise<{ ok: true; value: unknown } | { ok: false; status: 400 | 413 }> {
+  const contentLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_WORKSPACE_BODY_BYTES) {
+    return { ok: false, status: 413 };
+  }
+
+  const reader = request.body?.getReader();
+  if (!reader) return { ok: false, status: 400 };
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > MAX_WORKSPACE_BODY_BYTES) {
+      await reader.cancel();
+      return { ok: false, status: 413 };
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
+  } catch {
+    return { ok: false, status: 400 };
+  }
+}
+
 export const Route = createFileRoute("/api/workspace")({
   server: {
     handlers: {
@@ -71,7 +111,14 @@ export const Route = createFileRoute("/api/workspace")({
       POST: async ({ request }) => {
         const authentication = await authenticateRequest(request);
         if (!authentication.ok) return authentication.response;
-        const body: unknown = await request.json().catch(() => null);
+        const parsedBody = await readLimitedJson(request);
+        if (!parsedBody.ok) {
+          return json(
+            { error: parsedBody.status === 413 ? "The workspace request is too large." : "A valid workspace action is required." },
+            parsedBody.status,
+          );
+        }
+        const body = parsedBody.value;
         if (!body || typeof body !== "object" || Array.isArray(body)) {
           return json({ error: "A valid workspace action is required." }, 400);
         }
