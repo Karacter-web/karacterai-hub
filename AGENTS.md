@@ -34,7 +34,7 @@
 
 - The legacy Admin AI / Guardian gateway subsystem and its separate Render PostgreSQL service are approved for removal. Do not extend, repair, provision, or add credentials for that subsystem.
 - Preserve independent Admin capabilities that do not depend on the removed gateway: user/account management, role checks, audit logs, and independently working Connect/Secrets functionality. Audit each dependency before removal; do not delete a shared route or module wholesale if it also serves these features.
-- Global Gemini chat is the product assistant and must be available to all authenticated users, including administrators, subject to normal account and usage rules.
+- Global Gemini chat is available to authenticated global-user accounts only. Accounts verified as administrators must be denied at both the text-chat API and voice-session creation API; the privileged voice WebSocket runtime must independently re-check the session owner's admin role before generating any response. Fail closed if role verification is unavailable.
 - Keep `GEMINI_API_KEY` server-only. Never expose it in browser bundles, client responses, logs, documentation, or VITE-prefixed variables.
 - Remove stale Guardian/Render instructions, gateway configuration, generated gateway types and unused packages only after checking all imports, routes, tests, workflows and deployment references.
 
