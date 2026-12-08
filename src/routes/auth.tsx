@@ -174,77 +174,6 @@ export function AuthPage() {
     };
 
     setBusy(true);
-
-    try {
-      if (mode === "sign-up") {
-        const { data, error: signUpError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { display_name: displayName.trim(), preferred_language: language },
-            emailRedirectTo: `${window.location.origin}/auth`,
-            captchaToken: getCaptchaToken(),
-          },
-        });
-
-        if (signUpError) throw signUpError;
-        if (!data.session) {
-          setNotice("Check your email to confirm your account, then return here to sign in.");
-          return;
-        }
-      } else if (mode === "forgot-password") {
-        const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/auth`,
-          captchaToken: getCaptchaToken(),
-        });
-        if (resetError) throw resetError;
-        setNotice("If an account exists for that email, a password reset link is on its way.");
-        return;
-      } else if (isRecovery) {
-        const { error: updateError } = await supabase.auth.updateUser({ password });
-        if (updateError) throw updateError;
-        queryClient.clear();
-      await navigate({ to: await getAuthenticatedDestination(), replace: true });
-      } else {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-          options: { captchaToken: getCaptchaToken() },
-        });
-        if (signInError) throw signInError;
-      }
-
-      if (!isRecovery) await navigate({ to: await getAuthenticatedDestination(), replace: true });
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "We couldn't complete sign in. Try again.",
-      );
-    } finally {
-      if (needsCaptcha) resetCaptcha();
-      setBusy(false);
-    }
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setNotice("");
-
-    if (needsCaptcha && !captchaToken) {
-      setError("Complete the security check before continuing.");
-      return;
-    }
-    if (isRecovery && password !== confirmPassword) {
-      setError("Your passwords do not match.");
-      return;
-    }
-
-    const getCaptchaToken = () => {
-      if (!captchaToken) throw new Error("Complete the security check before continuing.");
-      return captchaToken;
-    };
-
-    setBusy(true);
     try {
       if (mode === "sign-up") {
         const response = await karacterFetch("/api/auth/sign-up", {
@@ -294,6 +223,7 @@ export function AuthPage() {
         if (!response.ok) throw new Error(result?.error ?? "We couldn't complete sign in. Try again.");
       }
 
+      queryClient.clear();
       await navigate({ to: await getAuthenticatedDestination(), replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "We couldn't complete sign in. Try again.");
