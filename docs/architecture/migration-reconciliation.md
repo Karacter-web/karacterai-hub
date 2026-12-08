@@ -21,11 +21,11 @@ This is a read-only reconciliation record. No hosted schema, migration history, 
 | `20261203064856_admin_vault_secret_management.sql` | Recorded | Keep as historical migration; live function definitions have since drifted |
 | `20261204075855_voice_sessions_and_consent.sql` | Recorded | Keep |
 | `20261205040817_restore_authenticated_is_admin_execute.sql` | Recorded | Keep |
-| `20261203050000_admin_vault_secret_management.sql` | Not recorded; duplicates the later Vault migration | Remove from the repository |
-| `20261203091500_admin_ai_vault_read.sql` | Not recorded; Admin AI Credential Manager only | Remove with the Admin AI subsystem |
+| `20261203050000_admin_vault_secret_management.sql` | Not recorded; duplicates the later Vault migration | Removed on this branch |
+| `20261203091500_admin_ai_vault_read.sql` | Not recorded; Admin AI Credential Manager only | Removed on this branch |
 | `20261204120000_voice_session_server_writes.sql` | Not recorded; tightens client write permissions | Keep pending review and integration tests |
 
-The `supabase/admin_setup.sql` script creates `user_roles`, `admin_audit_logs`, role functions, triggers and policies, but those objects are not represented by the four recorded migrations. This is why a clean reset from the tracked migration chain does not currently reproduce the live schema. It must be incorporated into a reviewed baseline/reconciliation migration before claiming reproducible database provisioning.
+The `supabase/admin_setup.sql` script creates `user_roles`, `admin_audit_logs`, role functions, triggers and policies, but those objects are not represented by the four recorded migrations. This is why a clean reset from the tracked migration chain does not currently reproduce the live schema. The script has been hardened on this branch (consolidated profile read policy, statement-level auth checks, restricted `has_role` execution, and fixed search paths), but it still must be incorporated into a reviewed baseline/reconciliation migration before claiming reproducible database provisioning.
 
 ## Live function drift
 
