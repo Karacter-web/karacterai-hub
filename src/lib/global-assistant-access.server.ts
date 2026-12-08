@@ -2,7 +2,7 @@ export type GlobalAssistantAccessResult =
   | { allowed: true }
   | { allowed: false; status: 403 | 503; message: string };
 
-type AdminRoleCheck = () => Promise<{ data: boolean | null; error: unknown }>;
+type AdminRoleCheck = () => PromiseLike<{ data: boolean | null; error: unknown }>;
 
 /**
  * Fail-closed authorization gate shared by every Gemini-backed user entry point.
