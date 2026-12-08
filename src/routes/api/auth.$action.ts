@@ -263,7 +263,7 @@ export const Route = createFileRoute("/api/auth/$action")({
           return json(
             { url: data.url },
             200,
-            [createOAuthStateCookie(request, state, emailFlowTtl), ...cookieHeaders(request)],
+            [createOAuthStateCookie(request, state), ...cookieHeaders(request)],
           );
         }
 
