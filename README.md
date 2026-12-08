@@ -1,176 +1,89 @@
 # Karacter Hub
 
-Karacter Hub is a multilingual conversational workspace built with TanStack Start, React, Vercel, Supabase Auth/Postgres, and the Lovable AI Gateway.
+Karacter Hub is a personal AI assistant and multilingual conversational workspace.
+
+## Architecture
+
+- **Application:** TanStack Start, React, Vite and Nitro.
+- **Deployment:** Vercel.
+- **Database and authentication:** the user's independently managed Supabase project, referenced in `supabase/config.toml`.
+- **Global AI:** direct Google Gemini Developer API from server-side code.
+- **Voice:** the existing ElevenLabs integration.
+- **Package manager:** npm.
+
+TanStack Start does not depend on Supabase or provision a database. Supabase is Karacter Hub's selected external backend. Supabase Edge Functions are optional; application API handlers run through TanStack Start/Nitro unless a separate function is explicitly justified.
+
+Lovable.dev is an editor/development collaborator only. It is not the production owner, database authority, AI gateway, secrets manager or deployment platform. Do not provision Lovable Cloud or use Lovable AI Gateway for application runtime. Never provide production secrets to the editor or copy them into editor preview/development environments.
+
+The Admin AI / Guardian gateway and its separate Render PostgreSQL subsystem are being retired. Do not extend or provision them. Independent Admin features such as user management, roles, audit logs and separately working Connect/Secrets capabilities must be assessed and preserved where they do not depend on that subsystem.
 
 ## Requirements
 
-- Node.js 22 or newer
-- Bun
-- A Supabase project connected to this app
-- A Lovable AI Gateway key for chat inference
+- Node.js 22 (align local development, CI and Vercel to the selected runtime).
+- npm.
+- Access to the independently managed Supabase project for authorised schema/auth operations.
 
 ## Local development
 
 ```sh
-bun install
+npm ci
 cp .env.example .env
-bun run dev
+npm run dev
 ```
 
-Set the environment values in `.env` before opening the app. `VITE_` variables are public and must contain only public values such as the Supabase project URL, publishable key, project ID, and hCaptcha sitekey. Never put a Supabase secret/service-role key, hCaptcha secret, or `GEMINI_API_KEY` in a `VITE_` variable.
-The project reference in `supabase/config.toml` identifies the CLI target; it does not configure the app runtime. Set the external project's URL and publishable key in the local environment and the matching deployment environment.
+Set only the environment variables required for local application development. Variables prefixed with `VITE_` are public and must never contain service-role keys, hCaptcha secrets, OAuth secrets or `GEMINI_API_KEY`. Keep server credentials in the trusted server environment only.
 
-## Supabase setup
+**hCaptcha is intentionally configured for Production only.** Preserve the current production-only configuration and verification behavior. Do not add its sitekey or secret to local, Preview, Codespaces or Lovable editor environments as part of this sanitation.
 
-### CLI and local workspace
+## Supabase
 
-After cloning, install the pinned dependencies and verify the project-installed CLI:
+The configured external project reference is recorded in `supabase/config.toml`. Verify the target project before any remote CLI operation.
+
+The tracked migration chain is not yet a complete reproducible baseline of the hosted schema. It contains migration-history conflicts and schema objects that were created outside the tracked migration chain. Do not run remote `db push`, `migration repair`, `db reset`, or destructive SQL to resolve this. First reconcile the actual schema and migration history, then prepare reviewed forward migrations. Production migration application requires separate explicit approval.
+
+For safe local work, use the repository-pinned CLI:
 
 ```sh
-npm ci
 npx supabase --version
 npx supabase config validate
-```
-
-The Supabase CLI is a project dev dependency and requires Node.js 20 or later. This repository also has a `bun.lock` for its existing app workflow; use npm for the documented Supabase CLI setup and do not replace either lockfile.
-
-This checkout already has a root workspace with `supabase/config.toml` and `supabase/migrations/`. Verify those exist; do not run `supabase init` over this workspace. Only run `npx supabase init` in a checkout that does not yet have a Supabase workspace. Initialization creates local configuration; it does not authenticate or link a hosted project.
-
-The application's `.env` is separate from the CLI's remote credentials. For the app, copy `.env.example` to `.env` and fill the existing variables as needed. Local Supabase development does not require a hosted-project access token or database password. The CLI uses local defaults for the local stack; `npx supabase login` authenticates the CLI for remote platform operations, and remote database commands may also require the hosted database password. Use the CLI's secure prompt/credential storage, not committed files or command-line literals, for remote credentials. Never put secrets in `package.json`, Supabase config, GitHub workflows, documentation, `.env.example`, or committed `.env` files.
-
-Running the local Supabase services requires an available and running Docker-compatible container runtime. The CLI starts local containers; it does not link to or modify the hosted project.
-
-### Local database development
-
-Run these commands from the repository root. Starting the stack requires an available and running Docker-compatible container runtime:
-
-```sh
 npx supabase start
-npx supabase status
+npx supabase migration list
 ```
 
-Create a reviewed migration, then apply pending migrations to the local database:
+Use local migrations only after confirming they accurately represent the intended schema. Do not overwrite generated database types from an incomplete local baseline.
 
-```sh
-npx supabase migration new descriptive_change_name
-npx supabase migration up
-```
+## Authentication
 
-Reset only the local database when you intend to discard its data. This destroys and recreates it, then applies migrations and configured seed data:
+The current code still uses a legacy browser-persisted Supabase session and bearer tokens on API requests. This is a transitional implementation, not the approved target.
 
-```sh
-npx supabase db reset
-```
+The approved target is a server-managed BFF using opaque HttpOnly cookies, encrypted server-side Supabase tokens, refresh/rotation, expiry, revocation, OAuth state/PKCE and CSRF/origin protection. Do not claim this target is implemented until the complete flow, schema and tests are in place. Do not mix the new cookie flow with old browser-held bearer-token paths.
 
-Stop the local stack when finished:
+## Global Karacter AI
 
-```sh
-npx supabase stop
-```
+Global authenticated chat uses Google's Gemini Developer API directly. `GEMINI_API_KEY` is server-only. The current chat route uses the configured Karacter Gemini model and persists user-scoped conversations/messages through Supabase. Do not add Lovable AI Gateway or Vercel AI Gateway dependencies.
 
-`status` reports local containers. These local commands do not target the hosted project; never add `--remote` to `db reset`.
-
-**The current migration chain is not a complete hosted-schema baseline.** It contains one migration for profiles, conversations, and messages. `supabase/karacter_hub_setup.sql` duplicates those definitions, while `supabase/admin_setup.sql` defines additional admin schema outside migration history. This does not establish whether those migrations are applied remotely or whether the remote schema differs. A local reset reproduces only tracked migrations and configured seed data; do not overwrite the existing generated types from this incomplete local schema.
-
-### Supabase TypeScript types
-
-The authoritative generated database type file is `src/integrations/supabase/types.ts`. The browser client, server client, auth middleware, and admin data code import its `Database` type. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
-
-Generate TypeScript types from the **local** database after the local stack is running and its migrations represent the complete intended schema:
-
-```sh
-npx supabase gen types --schema public > src/integrations/supabase/types.ts
-```
-
-The CLI defaults to the local database and TypeScript. For the external project, first authenticate and verify that the expected reference appears in the project list:
-
-```sh
-npx supabase login
-npx supabase projects list
-npx supabase gen types --schema public --remote=rhcxjcklfbiyqtvkxmjt > src/integrations/supabase/types.ts
-```
-
-Only run the last command after confirming the project reference and authorization to read its schema. It reads schema for type generation; it does not apply migrations. Both commands replace the same authoritative file. Review the generated diff with `git diff -- src/integrations/supabase/types.ts` before committing it with the corresponding migration changes. Do not include production data in seed files.
-
-### Remote database workflow
-
-The external project reference for this repository is `rhcxjcklfbiyqtvkxmjt`, recorded in `supabase/config.toml`. Never assume the remote database is empty. Before remote inspection, authenticate when needed with `npx supabase login`, then confirm that `npx supabase projects list` shows this exact project reference. Pass the confirmed reference explicitly to remote commands rather than relying on implicit link state.
-
-```sh
-npx supabase migration list --remote=rhcxjcklfbiyqtvkxmjt
-```
-
-Review the local and remote migration histories for missing, pending, or conflicting versions. Preview migrations that would be applied with:
-
-```sh
-npx supabase db push --dry-run --remote=rhcxjcklfbiyqtvkxmjt
-```
-
-The dry run previews pending migrations; it is not a full live-schema drift comparison. Review every migration and preview, confirm backup and rollback plans, and obtain explicit user approval before applying reviewed migrations with:
-
-```sh
-npx supabase db push --remote=rhcxjcklfbiyqtvkxmjt
-```
-
-**Remote-changing commands:** `db push` and `migration up --remote` execute migration SQL and update remote migration history; migration SQL can also change data. `db push` may also apply Vault values from config unless `--skip-vault` is used. `db reset --remote` is destructive and must not be used as a routine workflow. `migration repair --remote` changes remote migration history. The CLI's migration-mode `db pull --remote` compares local migrations with the remote schema, writes one or more new `supabase/migrations/<timestamp>_remote_schema.sql` files, and records those versions in the remote migration-history table after confirmation. It is therefore not a read-only snapshot. Do not run it without explicit approval for that remote history update and a review plan for the exact local files it will create. Never overwrite or delete existing migrations to resolve a conflict.
-
-### AI coding agent safety
-
-Before proposing database changes, inspect the tracked migrations and the current schema/history when authorized; never assume the hosted database is empty. Make changes as reviewed migrations rather than editing the live database. Never apply remote migrations without explicit user approval, or delete migration history to hide a conflict. Keep this project on its independently managed Supabase project; never switch it to Lovable Cloud.
-
-For command details, see the official [CLI workflows](https://supabase.com/docs/guides/local-development/cli-workflows), [database migrations](https://supabase.com/docs/guides/local-development/database-migrations), and [CLI reference](https://supabase.com/docs/reference/cli/introduction).
-
-1. Use the connected external Supabase project for authentication and user data.
-2. Enable email/password authentication and configure Google and GitHub OAuth providers and callback URLs in the Supabase dashboard.
-3. Configure the Supabase Auth site URL as `https://karacterhub.xyz`. Add the following redirect URLs and any needed preview URL explicitly; avoid broad production wildcards:
-   - `https://karacterhub.xyz/auth`
-   - `https://karacter-hub.vercel.app/auth`
-   - `http://localhost:5173/auth` for local development
-4. Add the project URL and publishable key as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the project ID in the corresponding `*_SUPABASE_PROJECT_ID` variables.
-5. Enable CAPTCHA protection in Supabase Auth and select hCaptcha. Store the hCaptcha secret in the Supabase dashboard, then set the matching public sitekey as `VITE_HCAPTCHA_SITE_KEY` in local development and Vercel. Allowlist each app hostname in the hCaptcha site settings. Email sign-in, sign-up, and password-reset requests require a completed challenge; the app fails closed if the sitekey is missing.
-
-The admin Secrets page stores values with `vault.create_secret()` through admin-only database functions. Apply the tracked Vault migration only after verifying the external project's schema and migration history and reviewing the migration; do not apply remote migrations without explicit approval. The page lists metadata only and never reads decrypted Vault values.
-
-Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `signInWithOAuth`, so the Google and GitHub OAuth start flow is not covered by Supabase's built-in CAPTCHA integration. Do not treat the visible hCaptcha widget as protection for OAuth; evaluate a supported server-side mitigation with Supabase before promising OAuth CAPTCHA enforcement.
-
-## Global Karacter AI chat runtime
-
-The authenticated global-user chat uses Google's Gemini Developer API directly as its primary inference provider. Configure `GEMINI_API_KEY` as a server-only Vercel Production environment secret. The chat endpoint is explicitly restricted to the production hosts `karacterhub.xyz`, `www.karacterhub.xyz`, and `karacter-hub.vercel.app`; local and preview deployments cannot invoke this runtime. The runtime calls `gemini-3.8-flash` through Google's `streamGenerateContent` endpoint. It sets Gemini thinking to `LOW` for latency-sensitive conversational replies. The API key is never sent to the browser. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
-
-The chat endpoint preserves authenticated, user-scoped Supabase conversation history and persists the final assistant response to the existing `messages` table. The server emits a terminal `done` event only after the assistant message has been saved. The browser clears its sending/thinking state as soon as that event arrives; conversation-list refreshes run independently and cannot keep the composer in a thinking state.
+Administrators must be able to use the same global assistant as other authenticated users; do not block them from global chat solely because they have an admin role.
 
 ## Vercel deployment
 
-1. Import the repository into Vercel and select the connected Git branch. Both `https://karacterhub.xyz` and `https://karacter-hub.vercel.app` are configured as production domains in the Vercel dashboard.
-2. Use Bun to install from the committed `bun.lock` and run `bun run build`. Nitro is configured with the Vercel preset.
-3. Add the Supabase public/runtime variables and the server-only `GEMINI_API_KEY` in Vercel Project Settings for the environments where global-user chat is enabled.
-4. Add each Vercel deployment domain to Supabase Auth's site URL and redirect allowlist, then redeploy.
-5. Confirm the production build and test email/OAuth sign-in, a streamed reply, conversation deletion, and RLS account isolation.
-
-`vercel.json` adds baseline security headers. Its CSP permits the configured Supabase endpoints. AI inference is performed server-side, so the browser does not connect directly to Gemini. The marketing home page is indexable; authentication and workspace routes use `noindex, nofollow`.
+Use the connected Vercel project and Nitro's Vercel preset. Install with `npm ci` and build with `npm run build`. Do not change production environment variables, domains, hCaptcha configuration or deployment settings during branch sanitation. Any required environment-variable changes must be documented and separately approved.
 
 ## Scripts
 
 ```sh
-bun run dev
-bun run test
-bun run test:rls
-bun run lint
-bun run build
+npm run dev
+npm run test
+npm run test:rls
+npm run lint
+npm run build
 ```
 
-`bun run test:rls` runs the two-account Supabase row-level-security integration tests. Use two dedicated test accounts in the connected Supabase project and set these local environment variables before running it:
+The RLS integration test uses two dedicated non-production test accounts. Never use real production user accounts or production data for that test.
 
-```sh
-SUPABASE_TEST_USER_A_EMAIL=
-SUPABASE_TEST_USER_A_PASSWORD=
-SUPABASE_TEST_USER_B_EMAIL=
-SUPABASE_TEST_USER_B_PASSWORD=
-```
+## Operational safety
 
-The test creates a temporary conversation and message as account A, verifies account B cannot read or add messages to them, and deletes the test conversation afterward. It is intentionally not part of the default test run, so ordinary tests do not require live Supabase accounts. Never use real user accounts or production data for this test.
-
-
-## Admin AI integration
-
-The administrator interface proxies Guardian, task monitoring, approvals, credential grants, GitHub App controls and artifact downloads through the server-only Admin Bridge. Configure ADMIN_AI_GATEWAY_URL and the matching ADMIN_BRIDGE_JWT_SECRET in the application server environment after the separate Render Gateway has been provisioned. Do not expose either variable with a VITE_ prefix.
+- Keep API keys, OAuth tokens, cookies, passwords, service-role keys and decrypted credentials out of source control and logs.
+- Use user-scoped Supabase clients and RLS for normal user operations.
+- Keep privileged operations server-only and enforce admin authorization at the server boundary.
+- Preserve independent administrative features while removing the obsolete Admin AI / Render gateway.
+- No production database changes or deployment until explicitly approved.
