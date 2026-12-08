@@ -46,6 +46,7 @@ export type ServerManagedAuthentication =
       user: User;
       supabase: SupabaseClient<KaracterDatabase>;
       sessionHash: string;
+      sessionTokens: SessionTokenBundle;
     }
   | {
       ok: false;
@@ -396,7 +397,7 @@ export async function getServerManagedAuthentication(
         .is("revoked_at", null);
     }
 
-    return { ok: true, user: data.user, supabase: userClient, sessionHash };
+    return { ok: true, user: data.user, supabase: userClient, sessionHash, sessionTokens: tokenBundle };
   } catch {
     return { ok: false, status: 503, message: "The account service is temporarily unavailable." };
   }
