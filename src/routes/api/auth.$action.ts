@@ -290,7 +290,7 @@ export const Route = createFileRoute("/api/auth/$action")({
           return json(
             { sent: true },
             200,
-            [createOAuthStateCookie(request, state), ...cookieHeaders(request)],
+            [createOAuthStateCookie(request, state, emailFlowTtl), ...cookieHeaders(request)],
           );
         }
 
