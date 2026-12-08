@@ -10,7 +10,12 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
-  nitro: { preset: "vercel", features: { websocket: true } },
+  // Nitro v3 supports `features.websocket`; the pinned beta type bundled with
+  // the Vite/TanStack wrapper predates that field, so preserve the runtime option
+  // while extending the stale type locally instead of disabling voice WebSockets.
+  nitro: { preset: "vercel", features: { websocket: true } } as import("nitro/types").NitroConfig & {
+    features: { websocket: boolean };
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
