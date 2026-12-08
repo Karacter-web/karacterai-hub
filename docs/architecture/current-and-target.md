@@ -50,7 +50,7 @@ The global-user Karacter AI assistant calls Google's Gemini Developer API direct
 
 ## Admin subsystem boundary
 
-The separate Admin AI/Guardian orchestration service and its Render PostgreSQL database are approved for removal. Independent administration features—user management, role checks, audit logs and any Connect/Secrets operations that do not depend on the gateway—must be preserved after dependency review. Do not delete shared routes or modules until their non-Agent call sites have been separated.
+The separate Admin AI/Guardian orchestration service and its Render PostgreSQL database are retired. The gateway bridge and Render setup artifacts have been removed; the legacy platform endpoint is a non-proxy HTTP 410 tombstone. Independent administration features—user management, role checks, audit logs, Connect, Secrets and voice administration—remain on dedicated routes.
 
 ## Database and deployment safety
 
