@@ -1,37 +1,32 @@
 import { Outlet, createFileRoute, redirect, useRouterState } from "@tanstack/react-router";
 
 import { WorkspaceShell } from "@/components/karacter/workspace-shell";
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
+
+type SessionResponse = {
+  authenticated?: boolean;
+  isAdmin?: boolean;
+  user?: { id: string; email: string; displayName: string };
+  error?: string;
+};
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
+    const response = await karacterFetch("/api/auth/session");
+    const session = await response.json().catch(() => null) as SessionResponse | null;
+    if (!response.ok || !session?.authenticated || !session.user) {
       throw redirect({ to: "/auth" });
     }
 
-    // Admin routes have their own stricter guard. Do not send admins through
-    // the global-user chat route tree.
-    if (!location.pathname.startsWith("/admin")) {
-      const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
-      if (roleError) {
-        throw new Error("Your account role could not be verified. Please try again.");
-      }
-      if (isAdmin === true) {
-        throw redirect({ to: "/admin" });
-      }
-    }
-
-    const metadata = data.user.user_metadata;
-    const metadataName = [metadata["display_name"], metadata["full_name"], metadata["name"]]
-      .find((value): value is string => typeof value === "string" && value.trim().length > 0)
-      ?.trim();
+    const isAdminRoute = location.pathname.startsWith("/admin");
+    if (session.isAdmin === true && !isAdminRoute) throw redirect({ to: "/admin" });
+    if (session.isAdmin !== true && isAdminRoute) throw redirect({ to: "/chat" });
 
     return {
-      userId: data.user.id,
-      email: data.user.email ?? "",
-      displayName: metadataName ?? data.user.email?.split("@")[0] ?? "Karacter user",
+      userId: session.user.id,
+      email: session.user.email,
+      displayName: session.user.displayName,
     };
   },
   component: AuthenticatedWorkspace,
@@ -52,9 +47,7 @@ function AuthenticatedWorkspace() {
   const { userId, email, displayName } = Route.useRouteContext();
   const pathname = useRouterState({ select: (router) => router.location.pathname });
 
-  if (pathname.startsWith("/admin")) {
-    return <Outlet />;
-  }
+  if (pathname.startsWith("/admin")) return <Outlet />;
 
   return (
     <WorkspaceShell userId={userId} email={email} displayName={displayName}>
