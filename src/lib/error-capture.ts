@@ -79,7 +79,7 @@ export function consumeRequestCapturedError(): unknown {
   const captured = context?.capturedError;
   if (!context || !captured) return undefined;
 
-  context.capturedError = undefined;
+  delete context.capturedError;
   if (Date.now() - captured.at > TTL_MS) return undefined;
   return captured.error;
 }
