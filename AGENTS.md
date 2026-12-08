@@ -44,14 +44,17 @@
 - Never delete or rewrite existing migrations to hide a conflict; investigate first and add a forward corrective migration when needed. Never switch this project to Lovable Cloud.
 - Generate and commit database types from the validated local schema after its migrations represent the complete intended schema. Generate types from the external project only after the schema change is approved and applied to the intended environment.
 
-## AI provider and Admin Assistant / Guardian boundaries
+## AI provider and administration boundaries
 
-- Preserve the Gemini API key already configured in the Vercel environment for the existing Admin AI integration. Use that configured key through trusted server-side code; never expose it to browser code, client bundles, public configuration, logs, or client-visible responses.
-- Do not create a second Gemini credential, silently change the provider, move the key to another hosting provider, or introduce another AI gateway unless the user explicitly approves that architecture change.
-- The existing Admin Assistant page and Guardian are not interchangeable concepts. The Admin Assistant is the existing administrative chat page/capability; Guardian is the intended administrative command, oversight, and orchestration agent. Do not label or treat the existing Admin Assistant as Guardian without implementing and verifying the Guardian responsibilities.
-- Before extending either capability, audit the existing page, API route, authentication and admin authorization checks, Gemini integration, request validation, and error handling. Reuse working implementation where appropriate and document what is missing for Guardian.
-- Guardian must not be granted execution authority merely because it can reason or generate a plan. Sensitive actions require explicit authorization and the approved approval workflow, least-privilege tool permissions, and auditable execution.
-- Keep provider calls and credentials server-side. Validate administrator identity and authorization on every protected server operation; never rely on hidden UI controls as access control.
+- The global Karacter AI assistant uses the Google Gemini Developer API directly from trusted server-side code. Gemini is the only approved inference provider for the global assistant unless the user explicitly changes this decision.
+- Keep `GEMINI_API_KEY` server-side only. Never expose it to browser code, client bundles, public configuration, logs, or client-visible responses.
+- Do not route global-user inference through Lovable AI Gateway, Vercel AI Gateway, an external Admin AI gateway, Render, or another provider.
+- The global assistant must be available to all authenticated users, including administrators, subject to the same user-scoped data ownership and authorization rules.
+- The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL dependency are retired targets for removal. Do not extend, recreate, or add dependencies to that subsystem.
+- Preserve independent administrative capabilities such as user/role management, audit logs, Supabase administration, and other explicitly retained controls. Inspect shared routes before removing code; do not delete unrelated admin functionality.
+- Do not create a second assistant, gateway, agent runtime, or duplicate Gemini credential as part of routine feature work.
+- Keep all provider calls and credentials server-side. Validate the authenticated user and required role on every protected server operation.
+- Monitoring and operational diagnostics are separate from the retired Admin AI subsystem. They must not depend on Guardian, Render, or an external agent gateway.
 
 ## Security, sensitive operations, and error handling
 

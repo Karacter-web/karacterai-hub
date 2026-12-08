@@ -30,6 +30,7 @@
       ]
     }
   ],
-  "installCommand": "npm install",
-  "fluid": true
+  "installCommand": "npm ci",
+  "fluid": true,
+  "framework": "tanstack-start"
 }
