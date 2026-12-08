@@ -31,12 +31,12 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
 function createSupabaseAdminClient() {
   const SUPABASE_URL = process.env['SUPABASE_URL'];
-  const SUPABASE_SERVER_KEY = process.env['SUPABASE_SECRET_KEY'] || process.env['SUPABASE_SERVER_KEY'];
+  const SUPABASE_SERVER_KEY = process.env['SUPABASE_SECRET_KEY'] || process.env['SUPABASE_SERVICE_ROLE_KEY'];
 
   if (!SUPABASE_URL || !SUPABASE_SERVER_KEY) {
     const missing = [
       ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
-      ...(!SUPABASE_SERVER_KEY ? ['SUPABASE_SECRET_KEY or SUPABASE_SERVER_KEY'] : []),
+      ...(!SUPABASE_SERVER_KEY ? ['SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY'] : []),
     ];
     const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Configure this app with its external Supabase project URL and server credentials.`;
     console.error(`[Supabase] ${message}`);
