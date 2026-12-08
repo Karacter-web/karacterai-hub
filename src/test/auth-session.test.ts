@@ -5,6 +5,7 @@ import {
   encryptSessionTokens,
   hashSessionIdentifier,
   readRequestCookie,
+  getServerManagedAuthentication,
 } from "@/lib/auth-session.server";
 
 describe("server-managed authentication primitives", () => {
@@ -56,4 +57,26 @@ describe("server-managed authentication primitives", () => {
     });
     expect(readRequestCookie(malformed, "karacterhub_session")).toBeNull();
   });
+  it("rejects browser bearer tokens when no opaque session cookie is present", async () => {
+    const request = new Request("https://karacterhub.xyz/api/chat/thread", {
+      method: "GET",
+      headers: { Authorization: "Bearer browser-held-supabase-token" },
+    });
+    await expect(getServerManagedAuthentication(request)).resolves.toMatchObject({
+      ok: false,
+      status: 401,
+    });
+  });
+
+  it("rejects cross-origin mutations before reading any session", async () => {
+    const request = new Request("https://karacterhub.xyz/api/workspace", {
+      method: "POST",
+      headers: { Origin: "https://attacker.example" },
+    });
+    await expect(getServerManagedAuthentication(request)).resolves.toMatchObject({
+      ok: false,
+      status: 403,
+    });
+  });
+
 });
