@@ -26,5 +26,5 @@
 - [ ] CI type-check, lint, unit tests and production build pass.
 - [ ] Auth flow tests cover email/password, Google OAuth, GitHub OAuth, refresh, logout, session revocation, CSRF and account isolation.
 - [ ] Production-only hCaptcha configuration remains unchanged and is verified separately by the owner.
-- [ ] Preview and local environments use non-production credentials and cannot access production-only chat/runtime paths unless explicitly enabled.
+- [ ] Preview and local environments use non-production credentials; Gemini is available only where a server-side key is explicitly configured, while hCaptcha remains production-only.
 - [ ] No production database migration or deployment is performed without separate approval.
