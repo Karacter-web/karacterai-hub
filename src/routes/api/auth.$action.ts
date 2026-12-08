@@ -297,6 +297,9 @@ export const Route = createFileRoute("/api/auth/$action")({
 
         if (action === "sign-out") {
           const authentication = await getServerManagedAuthentication(request);
+          if (!authentication.ok && authentication.status !== 401) {
+            return json({ error: authentication.message }, authentication.status);
+          }
           if (authentication.ok) await revokeServerManagedSession(request);
           return json({ signedOut: true }, 200, clearServerManagedCookies(request));
         }
