@@ -4,9 +4,10 @@ import {
   CircleHelp, Cloud, CreditCard, Database, FileAudio, FileImage, FileText,
   Fingerprint, HardDrive, KeyRound, Laptop, LockKeyhole, LogOut, MessageSquare,
   Mic2, Monitor, Moon, MoreHorizontal, Plus, Search, Shield, ShieldCheck,
-  Sparkles, Smartphone, Sun, Trash2, UserRound, Users, Volume2, Wifi,
+  Sparkles, Smartphone, SlidersHorizontal, Sun, Trash2, UserRound, Users, Volume2, Wifi,
+  type LucideIcon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -22,9 +23,9 @@ export const Route = createFileRoute("/_authenticated/settings")({
 type Section = "profile" | "preferences" | "security" | "billing" | "memory" | "advanced" | "delete";
 type MemoryKind = "All" | "Conversations" | "Notes" | "Documents" | "Media" | "Voice";
 
-const sections: { id: Section; label: string; description: string; icon: typeof UserRound }[] = [
+const sections: { id: Section; label: string; description: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Profile", description: "Your identity and personal details", icon: UserRound },
-  { id: "preferences", label: "Preferences", description: "How Karacter works for you", icon: SlidersIcon },
+  { id: "preferences", label: "Preferences", description: "How Karacter works for you", icon: SlidersHorizontal },
   { id: "security", label: "Security", description: "Access, sessions and protection", icon: ShieldCheck },
   { id: "billing", label: "Billing", description: "Plan, usage and payments", icon: CreditCard },
   { id: "memory", label: "Memory", description: "Your personal knowledge space", icon: Database },
@@ -32,9 +33,6 @@ const sections: { id: Section; label: string; description: string; icon: typeof 
   { id: "delete", label: "Delete account", description: "Pause or permanently remove your account", icon: Trash2 },
 ];
 
-function SlidersIcon(props: ComponentProps<typeof Activity>) {
-  return <Activity {...props} />;
-}
 
 const memoryItems = [
   { id: "m1", title: "Product direction and roadmap", detail: "Conversation · Yesterday", kind: "Conversations" as MemoryKind, size: "184 KB", icon: MessageSquare },
@@ -86,7 +84,7 @@ function SettingsPage() {
     setNotice("Sample note added to this local prototype.");
   }
 
-  const activeSection = sections.find((item) => item.id === active) ?? sections[4];
+  const activeSection = sections.find((item) => item.id === active) ?? sections.find((item) => item.id === "memory")!;
 
   return (
     <main className="min-h-screen bg-[#f7f8fa] text-slate-900 dark:bg-[#101318] dark:text-slate-100">
@@ -238,19 +236,19 @@ function SettingsPage() {
 function Panel({ children }: { children: ReactNode }) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">{children}</div>;
 }
-function Metric({ icon: Icon, label, value, note }: { icon: typeof Activity; label: string; value: string; note: string }) {
+function Metric({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note: string }) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div className="flex items-center justify-between"><span className="text-[11px] font-medium text-slate-500">{label}</span><Icon className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /></div><p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p><p className="mt-1 text-[10px] text-slate-400">{note}</p></div>;
 }
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">{label}<div className="mt-2 [&_input]:w-full [&_input]:rounded-xl [&_input]:border [&_input]:border-slate-200 [&_input]:bg-slate-50 [&_input]:px-3 [&_input]:py-2.5 [&_input]:text-xs [&_input]:font-normal [&_input]:text-slate-800 [&_input]:outline-none [&_input]:focus:border-emerald-500 [&_input]:disabled:opacity-60 [&_select]:w-full [&_select]:rounded-xl [&_select]:border [&_select]:border-slate-200 [&_select]:bg-slate-50 [&_select]:px-3 [&_select]:py-2.5 [&_select]:text-xs [&_textarea]:w-full [&_textarea]:rounded-xl [&_textarea]:border [&_textarea]:border-slate-200 [&_textarea]:bg-slate-50 [&_textarea]:px-3 [&_textarea]:py-2.5 [&_textarea]:text-xs [&_textarea]:font-normal [&_textarea]:outline-none [&_textarea]:focus:border-emerald-500 dark:[&_input]:border-slate-700 dark:[&_input]:bg-slate-800 dark:[&_input]:text-slate-100 dark:[&_select]:border-slate-700 dark:[&_select]:bg-slate-800 dark:[&_textarea]:border-slate-700 dark:[&_textarea]:bg-slate-800">{children}</div></label>;
 }
 function ToggleRow({ label, description, value, onChange }: { label: string; description: string; value: boolean; onChange: () => void }) {
   return <div className="flex items-center justify-between gap-4 py-3"><div><p className="text-xs font-semibold">{label}</p><p className="mt-1 text-[10px] text-slate-500">{description}</p></div><button type="button" role="switch" aria-checked={value} onClick={onChange} className={`relative h-6 w-11 shrink-0 rounded-full transition ${value ? "bg-emerald-600" : "bg-slate-300 dark:bg-slate-700"}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition ${value ? "left-6" : "left-1"}`} /></button></div>;
 }
-function SecurityRow({ icon: Icon, title, detail, action, onClick }: { icon: typeof Activity; title: string; detail: string; action: string; onClick?: () => void }) {
+function SecurityRow({ icon: Icon, title, detail, action, onClick }: { icon: LucideIcon; title: string; detail: string; action: string; onClick?: () => void }) {
   return <div className="flex items-center gap-3 py-3"><Icon className="h-4 w-4 shrink-0 text-slate-400" /><div className="min-w-0 flex-1"><p className="text-xs font-semibold">{title}</p><p className="mt-1 text-[10px] text-slate-500">{detail}</p></div><button onClick={onClick} className="shrink-0 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">{action}</button></div>;
 }
-function Session({ icon: Icon, name, detail, current = false }: { icon: typeof Laptop; name: string; detail: string; current?: boolean }) {
+function Session({ icon: Icon, name, detail, current = false }: { icon: LucideIcon; name: string; detail: string; current?: boolean }) {
   return <div className="flex items-center gap-3"><div className="rounded-lg bg-slate-100 p-2 dark:bg-slate-800"><Icon className="h-4 w-4 text-slate-500" /></div><div className="min-w-0 flex-1"><p className="text-xs font-semibold">{name}</p><p className="text-[10px] text-slate-500">{detail}</p></div>{current && <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Current</span>}</div>;
 }
 function Usage({ label, value }: { label: string; value: string }) {
