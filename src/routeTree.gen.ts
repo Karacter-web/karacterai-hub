@@ -26,7 +26,9 @@ import { Route as ApiAdminAssistantRouteImport } from './routes/api/admin/assist
 import { Route as ApiAdminConnectRouteImport } from './routes/api/admin/connect'
 import { Route as ApiAdminPlatformRouteImport } from './routes/api/admin/platform'
 import { Route as ApiAdminSecretsRouteImport } from './routes/api/admin/secrets'
+import { Route as ApiAdminVoiceSetupRouteImport } from './routes/api/admin/voice-setup'
 import { Route as ApiChatThreadIdRouteImport } from './routes/api/chat.$threadId'
+import { Route as ApiVoiceSessionRouteImport } from './routes/api/voice/session'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -117,9 +119,19 @@ const ApiAdminSecretsRoute = ApiAdminSecretsRouteImport.update({
   path: '/api/admin/secrets',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminVoiceSetupRoute = ApiAdminVoiceSetupRouteImport.update({
+  id: '/api/admin/voice-setup',
+  path: '/api/admin/voice-setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiChatThreadIdRoute = ApiChatThreadIdRouteImport.update({
   id: '/api/chat/$threadId',
   path: '/api/chat/$threadId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVoiceSessionRoute = ApiVoiceSessionRouteImport.update({
+  id: '/api/voice/session',
+  path: '/api/voice/session',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -138,7 +150,9 @@ export interface FileRoutesByFullPath {
   '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/admin/platform': typeof ApiAdminPlatformRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
+  '/api/admin/voice-setup': typeof ApiAdminVoiceSetupRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
+  '/api/voice/session': typeof ApiVoiceSessionRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
 }
@@ -156,7 +170,9 @@ export interface FileRoutesByTo {
   '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/admin/platform': typeof ApiAdminPlatformRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
+  '/api/admin/voice-setup': typeof ApiAdminVoiceSetupRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
+  '/api/voice/session': typeof ApiVoiceSessionRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/chat': typeof AuthenticatedChatIndexRoute
 }
@@ -177,7 +193,9 @@ export interface FileRoutesById {
   '/api/admin/connect': typeof ApiAdminConnectRoute
   '/api/admin/platform': typeof ApiAdminPlatformRoute
   '/api/admin/secrets': typeof ApiAdminSecretsRoute
+  '/api/admin/voice-setup': typeof ApiAdminVoiceSetupRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
+  '/api/voice/session': typeof ApiVoiceSessionRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
 }
@@ -198,7 +216,9 @@ export interface FileRouteTypes {
     | '/api/admin/connect'
     | '/api/admin/platform'
     | '/api/admin/secrets'
+    | '/api/admin/voice-setup'
     | '/api/chat/$threadId'
+    | '/api/voice/session'
     | '/admin/'
     | '/chat/'
   fileRoutesByTo: FileRoutesByTo
@@ -216,7 +236,9 @@ export interface FileRouteTypes {
     | '/api/admin/connect'
     | '/api/admin/platform'
     | '/api/admin/secrets'
+    | '/api/admin/voice-setup'
     | '/api/chat/$threadId'
+    | '/api/voice/session'
     | '/admin'
     | '/chat'
   id:
@@ -236,7 +258,9 @@ export interface FileRouteTypes {
     | '/api/admin/connect'
     | '/api/admin/platform'
     | '/api/admin/secrets'
+    | '/api/admin/voice-setup'
     | '/api/chat/$threadId'
+    | '/api/voice/session'
     | '/_authenticated/admin/'
     | '/_authenticated/chat/'
   fileRoutesById: FileRoutesById
@@ -249,7 +273,9 @@ export interface RootRouteChildren {
   ApiAdminConnectRoute: typeof ApiAdminConnectRoute
   ApiAdminPlatformRoute: typeof ApiAdminPlatformRoute
   ApiAdminSecretsRoute: typeof ApiAdminSecretsRoute
+  ApiAdminVoiceSetupRoute: typeof ApiAdminVoiceSetupRoute
   ApiChatThreadIdRoute: typeof ApiChatThreadIdRoute
+  ApiVoiceSessionRoute: typeof ApiVoiceSessionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -373,11 +399,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminSecretsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/voice-setup': {
+      id: '/api/admin/voice-setup'
+      path: '/api/admin/voice-setup'
+      fullPath: '/api/admin/voice-setup'
+      preLoaderRoute: typeof ApiAdminVoiceSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/chat/$threadId': {
       id: '/api/chat/$threadId'
       path: '/api/chat/$threadId'
       fullPath: '/api/chat/$threadId'
       preLoaderRoute: typeof ApiChatThreadIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/voice/session': {
+      id: '/api/voice/session'
+      path: '/api/voice/session'
+      fullPath: '/api/voice/session'
+      preLoaderRoute: typeof ApiVoiceSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -432,7 +472,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminConnectRoute: ApiAdminConnectRoute,
   ApiAdminPlatformRoute: ApiAdminPlatformRoute,
   ApiAdminSecretsRoute: ApiAdminSecretsRoute,
+  ApiAdminVoiceSetupRoute: ApiAdminVoiceSetupRoute,
   ApiChatThreadIdRoute: ApiChatThreadIdRoute,
+  ApiVoiceSessionRoute: ApiVoiceSessionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
