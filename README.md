@@ -15,7 +15,7 @@ TanStack Start does not depend on Supabase or provision a database. Supabase is 
 
 Lovable.dev is an editor/development collaborator only. It is not the production owner, database authority, AI gateway, secrets manager or deployment platform. Do not provision Lovable Cloud or use Lovable AI Gateway for application runtime. Never provide production secrets to the editor or copy them into editor preview/development environments.
 
-The Admin AI / Guardian gateway and its separate Render PostgreSQL subsystem are being retired. Do not extend or provision them. Independent Admin features such as user management, roles, audit logs and separately working Connect/Secrets capabilities must be assessed and preserved where they do not depend on that subsystem.
+The Admin AI / Guardian gateway and its separate Render PostgreSQL subsystem are retired. The gateway bridge and Render setup artifacts have been removed; the legacy platform endpoint returns HTTP 410 and is not a runtime integration. Independent Admin features such as user management, roles, audit logs, Connect, Secrets and voice administration remain separate.
 
 ## Requirements
 
