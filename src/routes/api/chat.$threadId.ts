@@ -146,27 +146,31 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           ) {
             return jsonError(409, "This message could not be retried safely.");
           }
-        } else {
-          try {
-            await enforceTextRequestLimits(user.id);
-            void maybeCleanupRateLimitData();
-          } catch (error) {
-            if (error instanceof RateLimitExceededError) {
-              return Response.json(
-                { error: error.message },
-                {
-                  status: 429,
-                  headers: {
-                    "Cache-Control": "no-store",
-                    "Retry-After": String(Math.max(1, error.retryAfterSeconds)),
-                  },
-                },
-              );
-            }
-            console.error("[ai-rate-limit] Text request enforcement failed.", error);
-            return jsonError(503, "Karacter AI is temporarily unavailable. Please try again.");
-          }
+        }
 
+        // Every actual generation attempt is charged, including an explicit retry
+        // using an already-persisted message ID. This prevents replay bypasses.
+        try {
+          await enforceTextRequestLimits(user.id);
+          void maybeCleanupRateLimitData();
+        } catch (error) {
+          if (error instanceof RateLimitExceededError) {
+            return Response.json(
+              { error: error.message },
+              {
+                status: 429,
+                headers: {
+                  "Cache-Control": "no-store",
+                  "Retry-After": String(Math.max(1, error.retryAfterSeconds)),
+                },
+              },
+            );
+          }
+          console.error("[ai-rate-limit] Text request enforcement failed.", error);
+          return jsonError(503, "Karacter AI is temporarily unavailable. Please try again.");
+        }
+
+        if (!existingMessage) {
           const { error: insertError } = await supabase.from("messages").insert({
             conversation_id: conversation.id,
             user_id: user.id,
