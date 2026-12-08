@@ -267,7 +267,7 @@ class InvalidSessionCredentialsError extends Error {
   }
 }
 
-function isDefinitiveRefreshFailure(error: unknown): boolean {
+export function isDefinitiveRefreshFailure(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const status = "status" in error ? error.status : undefined;
   const code = "code" in error && typeof error.code === "string" ? error.code : "";
@@ -275,7 +275,7 @@ function isDefinitiveRefreshFailure(error: unknown): boolean {
     (status === 400 && ["refresh_token_not_found", "refresh_token_already_used", "invalid_grant"].includes(code));
 }
 
-function isDefinitiveUserFailure(error: unknown): boolean {
+export function isDefinitiveUserFailure(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const status = "status" in error ? error.status : undefined;
   const code = "code" in error && typeof error.code === "string" ? error.code : "";
