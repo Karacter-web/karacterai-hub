@@ -13,7 +13,7 @@
 - [x] Align repository instructions, README and architecture documents with the external Supabase, direct Gemini, Vercel, npm and administrator-exclusion requirements.
 - [x] Replace the Lovable-specific Vite wrapper with explicit TanStack Start, Vite, React, Tailwind and Nitro configuration.
 - [x] Remove Lovable preview auth brokering and editor telemetry without changing hCaptcha.
-- [ ] Remove the legacy Admin AI / Guardian gateway and Render PostgreSQL subsystem while preserving independent Admin capabilities.
+- [x] Retire the Admin AI / Guardian gateway and Render PostgreSQL subsystem while preserving independent Admin capabilities.
 - [ ] Complete the server-managed BFF: opaque HttpOnly cookies, encrypted server-side Supabase tokens, refresh/rotation, revocation, expiry, OAuth state/PKCE and CSRF/origin validation.
 - [ ] Migrate every browser and server auth call site to the BFF and remove browser-persisted Supabase tokens.
 - [ ] Reconcile Supabase schema and migration history against the live external project; no remote writes until separately approved.
