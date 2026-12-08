@@ -202,6 +202,9 @@ export interface FileRoutesByTo {
   '/api/admin/voice-setup': typeof ApiAdminVoiceSetupRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
   '/api/voice/session': typeof ApiVoiceSessionRoute
+  '/api/auth/$action': typeof ApiAuthActionRoute
+  '/api/admin/data': typeof ApiAdminDataRoute
+  '/api/workspace': typeof ApiWorkspaceRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/chat': typeof AuthenticatedChatIndexRoute
 }
@@ -226,6 +229,9 @@ export interface FileRoutesById {
   '/api/admin/voice-setup': typeof ApiAdminVoiceSetupRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
   '/api/voice/session': typeof ApiVoiceSessionRoute
+  '/api/auth/$action': typeof ApiAuthActionRoute
+  '/api/admin/data': typeof ApiAdminDataRoute
+  '/api/workspace': typeof ApiWorkspaceRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
 }
@@ -274,6 +280,9 @@ export interface FileRouteTypes {
     | '/api/admin/voice-setup'
     | '/api/chat/$threadId'
     | '/api/voice/session'
+    | '/api/auth/$action'
+    | '/api/admin/data'
+    | '/api/workspace'
     | '/admin'
     | '/chat'
   id:
@@ -297,6 +306,9 @@ export interface FileRouteTypes {
     | '/api/admin/voice-setup'
     | '/api/chat/$threadId'
     | '/api/voice/session'
+    | '/api/auth/$action'
+    | '/api/admin/data'
+    | '/api/workspace'
     | '/_authenticated/admin/'
     | '/_authenticated/chat/'
   fileRoutesById: FileRoutesById
@@ -312,9 +324,6 @@ export interface RootRouteChildren {
   ApiAdminVoiceSetupRoute: typeof ApiAdminVoiceSetupRoute
   ApiChatThreadIdRoute: typeof ApiChatThreadIdRoute
   ApiVoiceSessionRoute: typeof ApiVoiceSessionRoute
-  ApiAuthActionRoute: typeof ApiAuthActionRoute
-  ApiAdminDataRoute: typeof ApiAdminDataRoute
-  ApiWorkspaceRoute: typeof ApiWorkspaceRoute
   ApiAuthActionRoute: typeof ApiAuthActionRoute
   ApiAdminDataRoute: typeof ApiAdminDataRoute
   ApiWorkspaceRoute: typeof ApiWorkspaceRoute
