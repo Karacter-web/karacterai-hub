@@ -31,7 +31,7 @@ The `supabase/admin_setup.sql` script creates `user_roles`, `admin_audit_logs`, 
 
 The recorded Vault migration defines service-role-only RPCs without user-identity checks. The live database currently has different definitions for `admin_list_vault_secrets`, `admin_create_vault_secret`, `admin_update_vault_secret` and `admin_delete_vault_secret`: they check `auth.uid()` and `public.is_admin()`, and create/update/delete write audit records.
 
-The current Admin Secrets API was using a service-role client to call those functions. That loses `auth.uid()` and causes the live authorization guard to reject the request. The application route has been corrected on this branch to call the RPCs with the authenticated administrator's BFF user-scoped Supabase client. Secret values remain server-side and the Vault functions retain their own database authorization checks.
+The current Admin Secrets API was using a service-role client to call those functions. That loses `auth.uid()` and causes the live authorization guard to reject the request. The application route has been corrected on this branch to call the RPCs with the authenticated administrator's BFF user-scoped Supabase client. Secret values remain server-side and the Vault functions retain their own database authorization checks. The live function definitions have been captured in `docs/architecture/sql-drafts/admin-vault-auth-guards.sql` so a generated migration can reconcile the recorded migration without weakening the live guards.
 
 `get_admin_system_metrics()` also has an internal `is_admin()` guard. `is_admin()` checks only the current `auth.uid()`. These functions are intentionally callable by authenticated users but reject non-admin identities internally.
 
