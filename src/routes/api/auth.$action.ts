@@ -157,13 +157,9 @@ export const Route = createFileRoute("/api/auth/$action")({
 
         const action = actionFromRequest(request);
         if (action === "sign-out") {
-          const authentication = await getServerManagedAuthentication(request);
-          if (!authentication.ok && authentication.status !== 401) {
-            return json({ error: authentication.message }, authentication.status);
-          }
-
           try {
-            // Revoke by opaque cookie hash even when the access token itself has expired.
+            // Sign-out only needs the opaque session cookie and session store.
+            // It must not depend on Supabase access-token refresh or user lookup.
             await revokeServerManagedSession(request);
           } catch {
             // Do not claim sign-out succeeded while the server-side session may remain active.
