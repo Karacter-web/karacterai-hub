@@ -29,7 +29,7 @@ TanStack Start does not require Supabase, provision a database, or require Supab
 
 ## Current authentication state
 
-The repository still uses a browser-persisted Supabase session and bearer tokens forwarded to API routes. The authenticated route tree is client-rendered and several loaders/query helpers read the browser session directly. This is the legacy architecture being replaced; it is not the approved end state.
+The sanitation branch now implements an opaque-cookie BFF, encrypted server-side token storage and server API routes for workspace/admin data. The production branch remains on the legacy browser-session architecture until the approved branch is merged and deployed. The BFF migration SQL is prepared but not applied remotely, its encryption key is not configured in Vercel, and the Supabase Auth redirect allowlist still needs the new callback URL.
 
 ## Approved BFF target
 
