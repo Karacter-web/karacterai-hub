@@ -3,16 +3,14 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
-  useRouter,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { ThemePreferenceProvider } from "@/components/karacter/theme-preference";
-import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
   return (
@@ -112,6 +110,38 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "Karacter Hub | Karacter AI" },
+      { name: "description", content: "A conversational assistant built around your voice and language." },
+      { name: "author", content: "Karacter Hub" },
+      { property: "og:title", content: "Karacter Hub | Karacter AI" },
+      { property: "og:description", content: "A conversational assistant built around your voice and language." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap",
+      },
+      { rel: "icon", href: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48 256x256" },
+      { rel: "icon", href: "/favicon.png", type: "image/png", sizes: "256x256" },
+      { rel: "apple-touch-icon", href: "/logo.png", sizes: "256x256" },
+    ],
+  }),
+  shellComponent: RootShell,
+  component: RootComponent,
+  notFoundComponent: NotFoundComponent,
+  errorComponent: ErrorComponent,
+});
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
@@ -128,39 +158,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const router = useRouter();
-  const activeUserId = useRef<string | null>(null);
-
-  useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "INITIAL_SESSION") {
-        activeUserId.current = session?.user.id ?? null;
-        return;
-      }
-
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") {
-        return;
-      }
-
-      const previousUserId = activeUserId.current;
-      const nextUserId = event === "SIGNED_OUT" ? null : (session?.user.id ?? null);
-      activeUserId.current = nextUserId;
-
-      if (event === "SIGNED_OUT" || (event === "SIGNED_IN" && previousUserId !== nextUserId)) {
-        void (async () => {
-          await queryClient.cancelQueries();
-          queryClient.clear();
-        })();
-      }
-
-      router.invalidate();
-    });
-
-    return () => subscription.unsubscribe();
-  }, [queryClient, router]);
-
   return (
     <QueryClientProvider client={queryClient}>
       <ThemePreferenceProvider>
