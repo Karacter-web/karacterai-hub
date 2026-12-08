@@ -156,6 +156,15 @@ export const Route = createFileRoute("/api/auth/$action")({
         }
 
         const action = actionFromRequest(request);
+        if (action === "sign-out") {
+          const authentication = await getServerManagedAuthentication(request);
+          if (!authentication.ok && authentication.status !== 401) {
+            return json({ error: authentication.message }, authentication.status);
+          }
+          if (authentication.ok) await revokeServerManagedSession(request);
+          return json({ signedOut: true }, 200, clearServerManagedCookies(request));
+        }
+
         const body = await readBody(request);
         if (!body) return json({ error: "A valid request body is required." }, 400);
 
@@ -298,15 +307,6 @@ export const Route = createFileRoute("/api/auth/$action")({
           const { error } = await authentication.supabase.auth.updateUser({ password });
           if (error) return json({ error: authErrorMessage(error) }, 400);
           return json({ updated: true });
-        }
-
-        if (action === "sign-out") {
-          const authentication = await getServerManagedAuthentication(request);
-          if (!authentication.ok && authentication.status !== 401) {
-            return json({ error: authentication.message }, authentication.status);
-          }
-          if (authentication.ok) await revokeServerManagedSession(request);
-          return json({ signedOut: true }, 200, clearServerManagedCookies(request));
         }
 
         return json({ error: "Not found." }, 404);
