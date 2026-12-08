@@ -87,6 +87,14 @@ export const Route = createFileRoute("/api/voice/session")({
           return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
         }
 
+        // Administrator accounts are excluded from every Gemini-backed assistant
+        // entry point, including voice session creation.
+        const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
+        if (roleError) return failure(503, "Your account role could not be verified.");
+        if (isAdmin === true) {
+          return failure(403, "Administrator accounts cannot access the global AI assistant.");
+        }
+
         const apiKey = process.env["ELEVENLABS_API_KEY"]?.trim();
         const engineId = process.env["ELEVENLABS_SPEECH_ENGINE_ID"]?.trim();
         if (!apiKey || !engineId) {
