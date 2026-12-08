@@ -10,7 +10,7 @@
 
 ## Architecture sanitation
 
-- [ ] Align repository instructions, README and architecture documents with the approved external Supabase, direct Gemini, Vercel and npm architecture.
+- [x] Align repository instructions, README and architecture documents with the external Supabase, direct Gemini, Vercel, npm and administrator-exclusion requirements.
 - [ ] Replace the Lovable-specific Vite wrapper with explicit supported TanStack Start, Vite, React, Tailwind and Nitro configuration.
 - [ ] Remove Lovable preview auth brokering and editor telemetry without changing hCaptcha.
 - [ ] Remove the legacy Admin AI / Guardian gateway and Render PostgreSQL subsystem while preserving independent Admin capabilities.
