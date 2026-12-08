@@ -8,27 +8,31 @@ describe("Connect inventory", () => {
       SUPABASE_URL: "https://example.supabase.co",
       SUPABASE_PUBLISHABLE_KEY: "public-key-placeholder",
       SUPABASE_SERVICE_ROLE_KEY: "server-secret-placeholder",
-      LOVABLE_API_KEY: "",
+      GEMINI_API_KEY: "gemini-secret-placeholder",
       VITE_HCAPTCHA_SITE_KEY: "sitekey-placeholder",
-      VERCEL_ENV: "preview",
+      VERCEL_ENV: "production",
     });
 
-    expect(inventory.environment).toBe("preview");
+    expect(inventory.environment).toBe("production");
     expect(inventory.source).toBe("server_runtime");
     expect(inventory.integrations.find((item) => item.id === "supabase-database")?.status)
       .toBe("configured");
     expect(inventory.integrations.find((item) => item.id === "supabase-service-role")?.status)
       .toBe("configured");
-    expect(inventory.integrations.find((item) => item.id === "lovable-ai-gateway")?.status)
-      .toBe("missing");
+    expect(inventory.integrations.find((item) => item.id === "karacter-gemini-api")?.status)
+      .toBe("configured");
+    expect(inventory.integrations.some((item) => item.id === "lovable-ai-gateway")).toBe(false);
     expect(JSON.stringify(inventory)).not.toContain("server-secret-placeholder");
     expect(JSON.stringify(inventory)).not.toContain("public-key-placeholder");
+    expect(JSON.stringify(inventory)).not.toContain("gemini-secret-placeholder");
   });
 
   it("fails closed when required Supabase runtime configuration is missing", () => {
     const inventory = buildConnectInventory({});
     expect(inventory.environment).toBe("unknown");
     expect(inventory.integrations.find((item) => item.id === "supabase-database")?.status)
+      .toBe("missing");
+    expect(inventory.integrations.find((item) => item.id === "karacter-gemini-api")?.status)
       .toBe("missing");
   });
 
