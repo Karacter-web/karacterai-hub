@@ -87,3 +87,16 @@ The RLS integration test uses two dedicated non-production test accounts. Never 
 - Keep privileged operations server-only and enforce admin authorization at the server boundary.
 - Preserve independent administrative features while removing the obsolete Admin AI / Render gateway.
 - No production database changes or deployment until explicitly approved.
+## AI rate limiting
+
+The application server enforces the initial per-user limits through the existing Supabase PostgreSQL project:
+
+- Text: 10 requests/minute and 100 requests/hour.
+- Voice: 5 transcript turns/minute and 3 new sessions/hour.
+- Voice concurrency: one active session per user, maintained by a renewable 15-minute lease.
+
+The rate-limit tables live in the non-exposed `private` schema. Privileged RPC functions are exposed through `public` with execution granted only to `service_role`; browser roles have no direct table or RPC access. Server-generated HMAC identifiers are used instead of storing raw user IDs in rate-limit counters.
+
+Configure `KARACTERHUB_RATE_LIMIT_HMAC_SECRET` as a server-only secret (at least 32 bytes; generate with `openssl rand -hex 32`). Do not add it to any `VITE_*` variable or editor-preview environment. Missing/invalid configuration causes AI rate-limit checks to fail closed. Token-budget policies remain disabled until Gemini usage accounting and reservation/reconciliation are implemented.
+
+The SQL foundation was manually applied to the external Supabase project by the project owner. The corresponding version-controlled migration and database migration-history reconciliation remain separate work; do not run remote migration commands automatically.
