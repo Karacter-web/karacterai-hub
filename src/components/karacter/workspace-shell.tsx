@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Languages, LogOut, Menu, MessageSquare, Plus, Settings } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -85,8 +85,10 @@ function WorkspaceNavigation({
 }: WorkspaceNavigationProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { data: conversations = [] } = useQuery({ ...conversationsQueryOptions(userId), retry: 1 });
-  const { data: profile } = useQuery({ ...profileQueryOptions(userId), retry: 1 });
+  const pathname = useRouterState({ select: (router) => router.location.pathname });
+  const isSettingsPage = pathname.startsWith("/settings");
+  const { data: conversations = [] } = useQuery({ ...conversationsQueryOptions(userId), retry: 1, enabled: !isSettingsPage });
+  const { data: profile } = useQuery({ ...profileQueryOptions(userId), retry: 1, enabled: !isSettingsPage });
   const [languageError, setLanguageError] = useState("");
   const [accountError, setAccountError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
