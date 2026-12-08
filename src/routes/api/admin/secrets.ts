@@ -83,9 +83,9 @@ export const Route = createFileRoute("/api/admin/secrets")({
           p_name: (body["name"] as string).trim(),
           p_secret: body["secret"] as string,
           p_description:
-            typeof body["description"] === "string"
-              ? body["description"].trim() || null
-              : null,
+            typeof body["description"] === "string" && body["description"].trim().length > 0
+              ? body["description"].trim()
+              : undefined,
         });
         if (error || typeof data !== "string") {
           return jsonError(503, "Vault could not save this secret.");
@@ -112,9 +112,9 @@ export const Route = createFileRoute("/api/admin/secrets")({
           p_name: (body["name"] as string).trim(),
           p_secret: body["secret"] as string,
           p_description:
-            typeof body["description"] === "string"
-              ? body["description"].trim() || null
-              : null,
+            typeof body["description"] === "string" && body["description"].trim().length > 0
+              ? body["description"].trim()
+              : undefined,
         });
         if (error) return jsonError(503, "Vault could not rotate this secret.");
         return jsonResponse({ updated: true });
