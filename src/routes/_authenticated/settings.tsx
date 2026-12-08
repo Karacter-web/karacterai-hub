@@ -32,7 +32,7 @@ const sections: { id: Section; label: string; description: string; icon: typeof 
   { id: "delete", label: "Delete account", description: "Pause or permanently remove your account", icon: Trash2 },
 ];
 
-function SlidersIcon(props: React.ComponentProps<typeof Activity>) {
+function SlidersIcon(props: ComponentProps<typeof Activity>) {
   return <Activity {...props} />;
 }
 
@@ -235,7 +235,7 @@ function SettingsPage() {
   );
 }
 
-function Panel({ children }: { children: React.ReactNode }) {
+function Panel({ children }: { children: ReactNode }) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">{children}</div>;
 }
 function Metric({ icon: Icon, label, value, note }: { icon: typeof Activity; label: string; value: string; note: string }) {
