@@ -250,17 +250,42 @@ async function readSessionRow(sessionHash: string): Promise<SessionRow | null> {
 }
 
 async function revokeSessionHash(sessionHash: string): Promise<void> {
-  await sessionStore
+  const { error } = await sessionStore
     .from(SESSION_TABLE)
     .update({ revoked_at: new Date().toISOString(), refresh_lock_until: null })
     .eq("session_hash", sessionHash)
     .is("revoked_at", null);
+  if (error) {
+    throw new Error("The server could not revoke the sign-in session.");
+  }
+}
+
+class InvalidSessionCredentialsError extends Error {
+  constructor() {
+    super("The Supabase session credentials are no longer valid.");
+    this.name = "InvalidSessionCredentialsError";
+  }
+}
+
+function isDefinitiveRefreshFailure(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const status = "status" in error ? error.status : undefined;
+  const code = "code" in error && typeof error.code === "string" ? error.code : "";
+  return status === 401 || status === 403 ||
+    (status === 400 && ["refresh_token_not_found", "refresh_token_already_used", "invalid_grant"].includes(code));
+}
+
+function isDefinitiveUserFailure(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const status = "status" in error ? error.status : undefined;
+  const code = "code" in error && typeof error.code === "string" ? error.code : "";
+  return status === 401 || ["bad_jwt", "session_not_found", "user_not_found"].includes(code);
 }
 
 async function refreshSessionBundle(
   sessionHash: string,
   current: SessionTokenBundle,
-): Promise<SessionTokenBundle | null> {
+): Promise<SessionTokenBundle> {
   const { data: claimed, error: claimError } = await sessionStore.rpc(
     "karacterhub_claim_auth_session_refresh",
     { p_session_hash: sessionHash, p_lock_seconds: 30 },
@@ -268,10 +293,12 @@ async function refreshSessionBundle(
   if (claimError) throw new Error("The server could not coordinate session refresh.");
 
   if (claimed !== true) {
-    for (let attempt = 0; attempt < 6; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 200));
+    // Another request owns the refresh lock. Wait for its rotated token, but never
+    // invalidate a session just because the concurrent refresh is taking longer.
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
       const latest = await readSessionRow(sessionHash);
-      if (!latest) return null;
+      if (!latest) throw new InvalidSessionCredentialsError();
       const bundle = decryptSessionTokens({
         ciphertext: latest.session_ciphertext,
         iv: latest.session_iv,
@@ -279,7 +306,8 @@ async function refreshSessionBundle(
       }, getEncryptionKey());
       if (bundle.accessTokenExpiresAt > Math.floor(Date.now() / 1000) + 10) return bundle;
     }
-    return current.accessTokenExpiresAt > Math.floor(Date.now() / 1000) ? current : null;
+    if (current.accessTokenExpiresAt > Math.floor(Date.now() / 1000) + 5) return current;
+    throw new Error("A concurrent session refresh is still in progress.");
   }
 
   try {
@@ -290,14 +318,21 @@ async function refreshSessionBundle(
     const { data, error } = await authClient.auth.refreshSession({
       refresh_token: current.refreshToken,
     });
-    if (error || !data.session) {
+    if (error) {
+      if (isDefinitiveRefreshFailure(error)) {
+        await revokeSessionHash(sessionHash);
+        throw new InvalidSessionCredentialsError();
+      }
+      throw new Error("Supabase could not refresh the session temporarily.");
+    }
+    if (!data.session) {
       await revokeSessionHash(sessionHash);
-      return null;
+      throw new InvalidSessionCredentialsError();
     }
 
     const nextBundle = sessionPayloadFromSupabase(data.session);
     const encrypted = encryptSessionTokens(nextBundle, getEncryptionKey());
-    const { error: updateError } = await sessionStore
+    const { data: updatedRow, error: updateError } = await sessionStore
       .from(SESSION_TABLE)
       .update({
         session_ciphertext: encrypted.ciphertext,
@@ -308,8 +343,11 @@ async function refreshSessionBundle(
         last_seen_at: new Date().toISOString(),
       })
       .eq("session_hash", sessionHash)
-      .is("revoked_at", null);
+      .is("revoked_at", null)
+      .select("session_hash")
+      .maybeSingle();
     if (updateError) throw new Error("The server could not persist refreshed session tokens.");
+    if (!updatedRow) throw new InvalidSessionCredentialsError();
     return nextBundle;
   } finally {
     await sessionStore.rpc("karacterhub_release_auth_session_refresh", {
@@ -368,19 +406,21 @@ export async function getServerManagedAuthentication(
       tag: row.session_tag,
     }, encryptionKey);
   } catch {
-    await revokeSessionHash(sessionHash);
+    try {
+      await revokeSessionHash(sessionHash);
+    } catch {
+      return { ok: false, status: 503, message: "The account session service is temporarily unavailable." };
+    }
     return { ok: false, status: 401, message: "Your sign-in session is no longer valid. Sign in again." };
   }
 
   if (tokenBundle.accessTokenExpiresAt <= Math.floor(Date.now() / 1000) + ACCESS_TOKEN_REFRESH_WINDOW_SECONDS) {
     try {
-      const refreshed = await refreshSessionBundle(sessionHash, tokenBundle);
-      if (!refreshed) {
-        await revokeSessionHash(sessionHash);
+      tokenBundle = await refreshSessionBundle(sessionHash, tokenBundle);
+    } catch (error) {
+      if (error instanceof InvalidSessionCredentialsError) {
         return { ok: false, status: 401, message: "Your sign-in expired. Sign in again to continue." };
       }
-      tokenBundle = refreshed;
-    } catch {
       return { ok: false, status: 503, message: "Your sign-in could not be refreshed right now. Try again." };
     }
   }
@@ -393,6 +433,9 @@ export async function getServerManagedAuthentication(
     });
     const { data, error } = await userClient.auth.getUser(tokenBundle.accessToken);
     if (error || !data.user) {
+      if (error && !isDefinitiveUserFailure(error)) {
+        return { ok: false, status: 503, message: "The account service is temporarily unavailable." };
+      }
       await revokeSessionHash(sessionHash);
       return { ok: false, status: 401, message: "Your sign-in expired. Sign in again to continue." };
     }
