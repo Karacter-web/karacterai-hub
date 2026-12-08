@@ -290,6 +290,11 @@ export const Route = createFileRoute("/api/auth/$action")({
           if (typeof password !== "string" || password.length < 8) {
             return json({ error: "Choose a password with at least eight characters." }, 400);
           }
+          const { error: sessionError } = await authentication.supabase.auth.setSession({
+            access_token: authentication.sessionTokens.accessToken,
+            refresh_token: authentication.sessionTokens.refreshToken,
+          });
+          if (sessionError) return json({ error: "Your sign-in session could not be restored." }, 401);
           const { error } = await authentication.supabase.auth.updateUser({ password });
           if (error) return json({ error: authErrorMessage(error) }, 400);
           return json({ updated: true });
