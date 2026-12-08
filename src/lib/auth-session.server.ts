@@ -164,12 +164,12 @@ export function clearOAuthCookies(request: Request): string[] {
   ];
 }
 
-export function createOAuthStateCookie(request: Request, state: string): string {
+export function createOAuthStateCookie(request: Request, state: string, maxAge = 600): string {
   return cookieHeader(request, OAUTH_STATE_COOKIE, state, {
     httpOnly: true,
     sameSite: "Lax",
     path: "/api/auth/callback",
-    maxAge: 600,
+    maxAge,
   });
 }
 
@@ -416,7 +416,7 @@ export async function revokeServerManagedSession(request: Request): Promise<void
   await revokeSessionHash(hashSessionIdentifier(sessionIdentifier));
 }
 
-export function createPkceAuthClient(request: Request) {
+export function createPkceAuthClient(request: Request, verifierMaxAge = 600) {
   const { url, key } = getSupabaseConfig();
   const existingVerifier = readRequestCookie(request, PKCE_COOKIE);
   let nextVerifier: string | null = null;
@@ -462,7 +462,7 @@ export function createPkceAuthClient(request: Request) {
         httpOnly: true,
         sameSite: "Lax",
         path: "/api/auth/callback",
-        maxAge: 600,
+        maxAge: verifierMaxAge,
       })];
     }
     return [];
