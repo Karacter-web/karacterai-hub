@@ -42,7 +42,7 @@ The sanitation branch now implements an opaque-cookie BFF, encrypted server-side
 7. CSRF and Origin/Referer validation protect cookie-authenticated mutations. API authorization is checked on every request.
 8. User-scoped Supabase clients use the user's current JWT so existing RLS ownership remains effective. Service-role access is not used for normal user data.
 9. Every existing auth-dependent route, API, voice operation, admin action and query path is migrated before browser token persistence is removed.
-10. The BFF is not complete until integration tests cover email/password, Google OAuth, GitHub OAuth, refresh, token rotation, logout, revocation, expiry, CSRF, account isolation and admin access.
+10. The BFF is not complete until integration tests cover email/password, Google OAuth, GitHub OAuth, refresh, token rotation, logout, revocation, expiry, CSRF, account isolation and explicit administrator exclusion from the Gemini text and voice runtimes.
 
 ## AI provider boundary
 
