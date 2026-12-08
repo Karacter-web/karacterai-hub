@@ -75,6 +75,7 @@ function getPasswordStrength(password: string) {
 
 export function AuthPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const passwordRecovery = useRef(false);
   const [mode, setMode] = useState<AuthMode>("sign-in");
   const [displayName, setDisplayName] = useState("");
@@ -202,7 +203,8 @@ export function AuthPage() {
       } else if (isRecovery) {
         const { error: updateError } = await supabase.auth.updateUser({ password });
         if (updateError) throw updateError;
-        await navigate({ to: await getAuthenticatedDestination(), replace: true });
+        queryClient.clear();
+      await navigate({ to: await getAuthenticatedDestination(), replace: true });
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email,
