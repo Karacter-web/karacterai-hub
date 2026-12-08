@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { formatMessageWithAttachments, useAssistantComposer } from "@/hooks/use-assistant-composer";
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 
 type ChatMessage={role:"user"|"assistant";text:string};
 type Agent={id:string;name:string;responsibility:string;enabled:boolean;defaultAccess:string};
