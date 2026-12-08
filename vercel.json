@@ -31,5 +31,6 @@
     }
   ],
   "installCommand": "npm install",
-  "fluid": true
+  "fluid": true,
+  "framework": "tanstack-start"
 }
