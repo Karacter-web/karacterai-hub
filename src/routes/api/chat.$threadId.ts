@@ -62,18 +62,9 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           return jsonError(404, "This conversation is not available.");
         }
 
-        const hostname = new URL(request.url).hostname.toLowerCase();
-        const productionChatHost =
-          process.env["VERCEL_ENV"] === "production" &&
-          [
-            "karacterhub.xyz",
-            "www.karacterhub.xyz",
-            "karacter-hub.vercel.app",
-          ].includes(hostname);
-
-        if (!productionChatHost) {
-          return jsonError(404, "Karacter AI is available on the production app only.");
-        }
+        // Availability is controlled by the server-side GEMINI_API_KEY. Do not
+        // hard-code Production-only host checks: Preview deployments may be used
+        // for validation when their environment is explicitly configured.
         if (!process.env["GEMINI_API_KEY"]?.trim()) {
           return jsonError(503, "Karacter AI is not configured on this deployment.");
         }
