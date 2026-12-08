@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,6 +62,14 @@ function jsonResponse(payload: unknown): Response {
   } as Response;
 }
 
+function renderAuthPage() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthPage />
+    </QueryClientProvider>,
+  );
+}
+
 function getAuthForm() {
   return screen.getByLabelText("Email").closest("form") as HTMLFormElement;
 }
@@ -97,7 +106,7 @@ describe("authentication CAPTCHA flows", () => {
   });
 
   it("requires a fresh CAPTCHA token for password sign-in and clears it when the email changes", async () => {
-    render(<AuthPage />);
+    renderAuthPage();
     const form = getAuthForm();
 
     fireEvent.change(screen.getByLabelText("Email"), {
@@ -134,7 +143,7 @@ describe("authentication CAPTCHA flows", () => {
   });
 
   it("toggles password visibility and shows password strength on sign-up", async () => {
-    render(<AuthPage />);
+    renderAuthPage();
     const createAccountButton = screen.getAllByRole("button", { name: "Create account" }).at(0);
     if (!createAccountButton) throw new Error("The create-account mode button was not found.");
     fireEvent.click(createAccountButton);
@@ -151,7 +160,7 @@ describe("authentication CAPTCHA flows", () => {
   });
 
   it("renders policy links and branded OAuth marks", () => {
-    render(<AuthPage />);
+    renderAuthPage();
     expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/resources.html?topic=terms-of-service");
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/resources.html?topic=privacy-policy");
     expect(document.querySelector(".provider-google-mark")).toBeInTheDocument();
@@ -159,7 +168,7 @@ describe("authentication CAPTCHA flows", () => {
   });
 
   it("sends a CAPTCHA token with password reset requests", async () => {
-    render(<AuthPage />);
+    renderAuthPage();
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "person@example.com" },
     });
