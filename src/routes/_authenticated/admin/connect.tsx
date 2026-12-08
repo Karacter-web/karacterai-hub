@@ -104,7 +104,7 @@ function integrationIcon(integration: ConnectIntegration) {
   if (integration.id.includes("supabase")) return Database;
   if (integration.id.includes("oauth")) return ShieldCheck;
   if (integration.id === "hcaptcha" || integration.id === "1password") return LockKeyhole;
-  if (integration.id === "lovable-ai-gateway") return KeyRound;
+  if (integration.id === "karacter-gemini-api") return KeyRound;
   if (integration.id === "n8n") return Workflow;
   return Plug;
 }
