@@ -30,6 +30,6 @@
       ]
     }
   ],
-  "installCommand": "npm install",
+  "installCommand": "npm ci",
   "fluid": true
 }
