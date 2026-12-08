@@ -46,7 +46,7 @@ The sanitation branch now implements an opaque-cookie BFF, encrypted server-side
 
 ## AI provider boundary
 
-The global Karacter AI assistant calls Google's Gemini Developer API directly from server-only code. `GEMINI_API_KEY` must never enter browser code, public configuration, client-visible responses or logs. The Lovable AI Gateway, Vercel AI Gateway and separate Admin AI/Guardian gateway are not part of the approved global assistant architecture.
+The global-user Karacter AI assistant calls Google's Gemini Developer API directly from server-only code. `GEMINI_API_KEY` must never enter browser code, public configuration, client-visible responses or logs. Administrator accounts are denied at text-chat and voice-session creation, with an independent role check in the privileged voice WebSocket runtime. Role-check failures fail closed. The Lovable AI Gateway, Vercel AI Gateway and separate Admin AI/Guardian gateway are not part of the approved global assistant architecture.
 
 ## Admin subsystem boundary
 
