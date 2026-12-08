@@ -191,7 +191,10 @@ export default defineWebSocketHandler({
         return;
       }
 
-      if (adminRole) {
+      // Match public.is_admin()'s sovereign-primary-admin invariant as well
+      // as the user_roles table check; service-role queries have no auth.uid().
+      const isSovereignAdmin = voiceSession.user_id === "4e6f2c54-eff3-445c-9739-5e3a240fece1";
+      if (adminRole || isSovereignAdmin) {
         await supabaseAdmin
           .from("voice_sessions")
           .update({
@@ -201,6 +204,11 @@ export default defineWebSocketHandler({
           })
           .eq("id", voiceSession.id)
           .eq("user_id", voiceSession.user_id);
+        try {
+          await releaseVoiceSessionLease(voiceSession.user_id, voiceSession.id);
+        } catch (releaseError) {
+          console.error("[voice] Could not release the administrator voice lease.", releaseError);
+        }
         peer.close(1008, "Administrator access to the assistant is restricted");
         return;
       }
@@ -351,17 +359,15 @@ export default defineWebSocketHandler({
       });
     }
   },
-  async close(peer) {
+  close(peer) {
     const controller = peer.context.abortController as AbortController | null;
     controller?.abort();
     const userId = peer.context.rateLimitUserId as string | null;
     const sessionId = peer.context.rateLimitSessionId as string | null;
     if (userId && sessionId) {
-      try {
-        await releaseVoiceSessionLease(userId, sessionId);
-      } catch (releaseError) {
+      void releaseVoiceSessionLease(userId, sessionId).catch((releaseError) => {
         console.error("[voice] Could not release the rate-limit session lease.", releaseError);
-      }
+      });
     }
   },
   error(peer, error) {
