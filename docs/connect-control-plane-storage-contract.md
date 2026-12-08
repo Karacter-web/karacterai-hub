@@ -1,10 +1,12 @@
 # Connect control-plane storage contract
 
-This document is the implementation contract for the next Connect phase. The repository is Lovable-managed: database schema/functions must be created and deployed through the connected Lovable project, not by hand-editing Supabase migrations here.
+This document defines the storage contract for the independent Karacter Hub Connect capability. The user's external Supabase project is authoritative. Schema and function changes must be represented by reviewed migrations in this repository and applied only after explicit approval; Lovable.dev is not the database deployment authority.
 
-## Why durable storage is required
+## Current status
 
-The current external Supabase project has application tables for profiles, conversations, messages, user roles, and admin audit logs. It does not currently have an integration connection registry or tool-permission registry. OAuth tokens, API keys, refresh tokens, and webhook secrets must not be placed in those user-facing tables or in browser storage.
+The connected Supabase project has application tables for profiles, conversations, messages, user roles and admin audit logs. The complete integration connection registry and tool-permission registry described below have not been verified as deployed. The existing credential-provider adapter references Vault RPC wrappers that are not present in the tracked migrations/live schema audit. Do not report the credential lifecycle as operational until those functions are implemented, reviewed and tested.
+
+This Connect contract is separate from the retired Admin AI / Guardian gateway. Do not introduce a Render service, external agent gateway or Lovable Cloud dependency to implement it.
 
 ## Required server-side data model
 
@@ -25,34 +27,29 @@ Enable RLS on both tables. Only administrators should be able to view/manage con
 
 ## Vault operations required
 
-Expose these narrowly scoped database functions for trusted server use:
+The intended server-only adapter contract includes:
 
-- karacter_vault_create_secret(p_provider, p_connection_id, p_secret) returns a Vault secret UUID.
-- karacter_vault_update_secret(p_secret_id, p_secret) returns no secret material.
-- karacter_vault_read_secret(p_secret_id) returns the decrypted value only to the trusted server caller.
-- karacter_vault_delete_secret(p_secret_id) revokes/removes the Vault entry.
+- `karacter_vault_create_secret(p_provider, p_connection_id, p_secret)` returns a Vault secret UUID.
+- `karacter_vault_update_secret(p_secret_id, p_secret)` returns no secret material.
+- `karacter_vault_read_secret(p_secret_id)` returns the decrypted value only to the trusted server caller.
+- `karacter_vault_delete_secret(p_secret_id)` revokes/removes the Vault entry.
 
-1. Create a Vault secret and return only its secret ID.
-2. Replace/update a secret for rotation and return only its secret ID.
-3. Retrieve a decrypted secret for a trusted server request only.
-4. Delete/revoke a secret when a connection is disconnected.
+These functions must have a fixed search path, validate provider/secret inputs, avoid logging secret values, and revoke execution from PUBLIC, anon and authenticated. Grant execution only to the intended trusted server credential. Do not expose a credential-returning RPC to ordinary authenticated browser sessions.
 
-These functions must have a fixed search path, validate provider/secret inputs, avoid logging secret values, and revoke execution from PUBLIC, anon, and authenticated. Grant execution only to the server's service-role credential. Do not expose a credential-returning RPC to ordinary authenticated browser sessions.
-
-The server must first validate the user's access token and is_admin() using the user-scoped client. Only then may it call a server-only Vault adapter. The service-role key must never be included in client bundles or returned by an API.
+The server must first validate the user's session and admin role using a user-scoped client. Only then may it call a server-only Vault adapter. The service-role key must never be included in client bundles or returned by an API.
 
 ## OAuth lifecycle requirements
 
-- Provider-specific authorization URLs, scopes, token exchange, and refresh behavior.
+- Provider-specific authorization URLs, scopes, token exchange and refresh behavior.
 - One-time OAuth state with expiry and CSRF protection; PKCE where supported.
 - Callback validates state and exact redirect URI before exchanging the code.
 - Access and refresh tokens are stored in Vault; only the Vault secret ID and sanitized metadata are persisted.
-- Disconnect revokes provider tokens when supported, removes the Vault secret, and marks the registry entry revoked.
+- Disconnect revokes provider tokens when supported, removes the Vault secret and marks the registry entry revoked.
 - Credential replacement is transactional from the application's perspective: test the new credential first, then replace the active secret; retain no plaintext backup.
 
 ## MCP and n8n requirements
 
-- MCP registration validates HTTPS endpoints and blocks loopback, private-network, and cloud-metadata destinations to prevent SSRF.
+- MCP registration validates HTTPS endpoints and blocks loopback, private-network and cloud-metadata destinations to prevent SSRF.
 - Discover tools without granting them; all tool permissions begin disabled.
 - MCP execution is server-side, bounded by timeout/response-size limits, and uses only the selected connection's Vault credential.
 - n8n connection verification uses its authenticated API, not environment-variable presence. Workflow selection and execution permissions are separate from the API connection.
@@ -60,6 +57,6 @@ The server must first validate the user's access token and is_admin() using the 
 
 ## Audit and operational checks
 
-Use the existing public.admin_audit_logs table for connect, disconnect, verification, credential replacement/rotation, MCP permission changes, and n8n workflow selection. Audit metadata must contain provider/connection IDs and result codes only—never tokens, API keys, authorization codes, request headers, or secret-bearing response bodies.
+Use the existing `public.admin_audit_logs` table for Connect, disconnect, verification, credential replacement/rotation, MCP permission changes and n8n workflow selection. Audit metadata must contain provider/connection IDs and result codes only—never tokens, API keys, authorization codes, request headers or secret-bearing response bodies.
 
-After Lovable deploys the schema/functions, regenerate the database types and complete the provider OAuth and credential lifecycle handlers against this contract.
+Do not apply any schema migration remotely as part of this contract without the user's explicit approval.
