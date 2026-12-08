@@ -212,7 +212,8 @@ export const Route = createFileRoute("/api/auth/$action")({
           const redirectTo = new URL("/api/auth/callback", request.url);
           redirectTo.searchParams.set("state", state);
           redirectTo.searchParams.set("flow", "signup");
-          const { client, cookieHeaders } = createPkceAuthClient(request);
+          const emailFlowTtl = 24 * 60 * 60;
+          const { client, cookieHeaders } = createPkceAuthClient(request, emailFlowTtl);
           const { data, error } = await client.auth.signUp({
             email: email.trim(),
             password,
@@ -239,7 +240,7 @@ export const Route = createFileRoute("/api/auth/$action")({
           return json(
             { authenticated: false, requiresEmailConfirmation: true },
             200,
-            [createOAuthStateCookie(request, state), ...cookieHeaders(request)],
+            [createOAuthStateCookie(request, state, emailFlowTtl), ...cookieHeaders(request)],
           );
         }
 
@@ -262,7 +263,7 @@ export const Route = createFileRoute("/api/auth/$action")({
           return json(
             { url: data.url },
             200,
-            [createOAuthStateCookie(request, state), ...cookieHeaders(request)],
+            [createOAuthStateCookie(request, state, emailFlowTtl), ...cookieHeaders(request)],
           );
         }
 
@@ -278,7 +279,8 @@ export const Route = createFileRoute("/api/auth/$action")({
           const redirectTo = new URL("/api/auth/callback", request.url);
           redirectTo.searchParams.set("state", state);
           redirectTo.searchParams.set("flow", "recovery");
-          const { client, cookieHeaders } = createPkceAuthClient(request);
+          const emailFlowTtl = 24 * 60 * 60;
+          const { client, cookieHeaders } = createPkceAuthClient(request, emailFlowTtl);
           const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
             redirectTo: redirectTo.toString(),
             captchaToken,
