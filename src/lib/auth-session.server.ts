@@ -254,7 +254,6 @@ async function revokeSessionHash(sessionHash: string): Promise<void> {
 
 async function refreshSessionBundle(
   sessionHash: string,
-  row: SessionRow,
   current: SessionTokenBundle,
 ): Promise<SessionTokenBundle | null> {
   const { data: claimed, error: claimError } = await sessionStore.rpc(
@@ -363,7 +362,7 @@ export async function getServerManagedAuthentication(
 
   if (tokenBundle.accessTokenExpiresAt <= Math.floor(Date.now() / 1000) + ACCESS_TOKEN_REFRESH_WINDOW_SECONDS) {
     try {
-      const refreshed = await refreshSessionBundle(sessionHash, row, tokenBundle);
+      const refreshed = await refreshSessionBundle(sessionHash, tokenBundle);
       if (!refreshed) {
         await revokeSessionHash(sessionHash);
         return { ok: false, status: 401, message: "Your sign-in expired. Sign in again to continue." };
