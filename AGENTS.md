@@ -24,7 +24,7 @@
 
 - The approved target is a server-managed BFF: opaque, random, HttpOnly session cookies; Supabase access/refresh tokens retained only in an encrypted server-side session store; refresh and rotation; logout/revocation; expiry; OAuth state and PKCE; CSRF and origin validation.
 - The browser must not receive or persist Supabase access/refresh tokens once the BFF migration is complete.
-- The current repository still contains a legacy browser-persisted Supabase session and bearer-token API architecture. Do not document or represent the BFF as implemented until code, schema, tests and runtime behavior verify it.
+- The sanitation branch now contains the BFF implementation and server-side API data paths. The session-store migration is not applied to the hosted project, the encryption key is not configured in Vercel, and provider callback allowlists have not been updated. Do not deploy or claim production readiness until those prerequisites and end-to-end tests are completed. The default production branch remains on its pre-BFF architecture until an approved merge and rollout.
 - Migrate every authenticated route, API endpoint, OAuth callback, voice flow, admin operation and data client consistently. Do not introduce a partial cookie flow alongside old browser bearer-token paths.
 - Use user-scoped Supabase JWTs for RLS. Do not use the service-role key as a shortcut for user-scoped operations.
 - Any session-store schema or migration must be reviewed and tested locally first. No remote migration, data rewrite, reset, or production auth-setting change without explicit approval.
