@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Languages, LogOut, Menu, MessageSquare, Plus } from "lucide-react";
+import { Languages, LogOut, Menu, MessageSquare, Plus, Settings } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -223,15 +223,23 @@ function WorkspaceNavigation({
 
         <ThemeToggle />
 
-        <div className="workspace-profile">
-          <span className="workspace-avatar" aria-hidden="true">
-            {(name.trim().charAt(0) || email.trim().charAt(0) || "K").toUpperCase()}
-          </span>
-          <span className="workspace-profile-copy">
-            <strong>{name}</strong>
-            <span>{email || "Karacter Hub account"}</span>
-          </span>
-        </div>
+        <Link
+          to="/settings"
+          className="workspace-profile-link"
+          onClick={onNavigate}
+          aria-label="Open account settings"
+        >
+          <div className="workspace-profile">
+            <span className="workspace-avatar" aria-hidden="true">
+              {(name.trim().charAt(0) || email.trim().charAt(0) || "K").toUpperCase()}
+            </span>
+            <span className="workspace-profile-copy">
+              <strong>{name}</strong>
+              <span>{email || "Karacter Hub account"}</span>
+            </span>
+            <Settings className="workspace-profile-settings" aria-hidden="true" />
+          </div>
+        </Link>
         {accountError && <p className="workspace-action-error" role="alert">{accountError}</p>}
         <Button className="workspace-signout" variant="ghost" onClick={() => void handleSignOut()} disabled={signingOut}>
           <LogOut aria-hidden="true" />
