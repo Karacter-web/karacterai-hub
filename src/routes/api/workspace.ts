@@ -1,0 +1,126 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+import { authenticateRequest } from "@/lib/supabase-auth.server";
+import { isLanguageCode } from "@/lib/languages";
+
+function json(body: unknown, status = 200): Response {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store, max-age=0", Pragma: "no-cache" },
+  });
+}
+
+export const Route = createFileRoute("/api/workspace")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const authentication = await authenticateRequest(request);
+        if (!authentication.ok) return authentication.response;
+        const url = new URL(request.url);
+        const resource = url.searchParams.get("resource");
+        const { supabase, user } = authentication;
+
+        if (resource === "profile") {
+          const { data, error } = await supabase
+            .from("profiles")
+            .select("user_id, display_name, preferred_language, avatar_url")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (error) return json({ error: "Your profile could not be loaded." }, 500);
+          return json({ profile: data });
+        }
+
+        if (resource === "conversations") {
+          const { data, error } = await supabase
+            .from("conversations")
+            .select("id, user_id, title, created_at, updated_at")
+            .eq("user_id", user.id)
+            .order("updated_at", { ascending: false });
+          if (error) return json({ error: "Your conversation list could not be loaded." }, 500);
+          return json({ conversations: data });
+        }
+
+        if (resource === "thread") {
+          const threadId = url.searchParams.get("id");
+          if (!z.string().uuid().safeParse(threadId).success) {
+            return json({ error: "The conversation identifier is invalid." }, 400);
+          }
+          const { data: conversation, error: conversationError } = await supabase
+            .from("conversations")
+            .select("id, user_id, title, created_at, updated_at")
+            .eq("id", threadId)
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (conversationError) return json({ error: "This conversation could not be loaded." }, 500);
+          if (!conversation) return json({ conversation: null, messages: [] });
+          const { data: messages, error: messagesError } = await supabase
+            .from("messages")
+            .select("payload")
+            .eq("conversation_id", threadId)
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: true });
+          if (messagesError) return json({ error: "Messages in this conversation could not be loaded." }, 500);
+          return json({ conversation, messages: messages.map((row) => row.payload) });
+        }
+
+        return json({ error: "Unknown workspace resource." }, 404);
+      },
+
+      POST: async ({ request }) => {
+        const authentication = await authenticateRequest(request);
+        if (!authentication.ok) return authentication.response;
+        const body: unknown = await request.json().catch(() => null);
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+          return json({ error: "A valid workspace action is required." }, 400);
+        }
+        const action = "action" in body ? body.action : undefined;
+        const { supabase, user } = authentication;
+
+        if (action === "create-conversation") {
+          const { data, error } = await supabase
+            .from("conversations")
+            .insert({ user_id: user.id, title: "New conversation" })
+            .select("id")
+            .single();
+          if (error || !data) return json({ error: "A new conversation could not be opened." }, 500);
+          return json({ id: data.id }, 201);
+        }
+
+        if (action === "update-language") {
+          const language = "language" in body ? body.language : undefined;
+          if (typeof language !== "string" || !isLanguageCode(language)) {
+            return json({ error: "Choose a supported assistant language." }, 400);
+          }
+          const { error } = await supabase
+            .from("profiles")
+            .upsert({ user_id: user.id, preferred_language: language }, { onConflict: "user_id" });
+          if (error) return json({ error: "Your language preference could not be saved." }, 500);
+          return json({ updated: true });
+        }
+
+        return json({ error: "Unknown workspace action." }, 404);
+      },
+
+      DELETE: async ({ request }) => {
+        const authentication = await authenticateRequest(request);
+        if (!authentication.ok) return authentication.response;
+        const url = new URL(request.url);
+        if (url.searchParams.get("resource") !== "conversation") {
+          return json({ error: "Unknown workspace resource." }, 404);
+        }
+        const threadId = url.searchParams.get("id");
+        if (!z.string().uuid().safeParse(threadId).success) {
+          return json({ error: "The conversation identifier is invalid." }, 400);
+        }
+        const { error } = await authentication.supabase
+          .from("conversations")
+          .delete()
+          .eq("id", threadId)
+          .eq("user_id", authentication.user.id);
+        if (error) return json({ error: "This conversation could not be deleted." }, 500);
+        return json({ deleted: true });
+      },
+    },
+  },
+});
