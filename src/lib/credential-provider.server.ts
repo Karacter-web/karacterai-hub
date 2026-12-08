@@ -64,7 +64,7 @@ function validateSecretId(secretId: string): void {
 
 function unwrapVaultError(error: VaultRpcError | null): never {
   if (error) {
-    // Missing wrapper functions mean the Lovable-managed database contract has
+    // Missing wrapper functions mean the external Supabase database contract has
     // not been deployed yet. Keep the raw PostgREST error out of the response.
     if (error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42883") {
       throw new CredentialProviderError(
@@ -81,7 +81,7 @@ function unwrapVaultError(error: VaultRpcError | null): never {
 }
 
 /**
- * Server-only adapter for the Lovable-managed, service-role-only Vault RPC
+ * Server-only adapter for the external Supabase, service-role-only Vault RPC
  * contract. The browser must never instantiate this provider.
  */
 export class SupabaseVaultCredentialProvider implements CredentialProvider {
