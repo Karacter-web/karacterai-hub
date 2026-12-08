@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { authenticateRequest } from "@/lib/supabase-auth.server";
+import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
 import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
@@ -52,10 +53,11 @@ export const Route = createFileRoute("/api/chat/$threadId")({
         const authentication = await authenticateRequest(request);
         if (!authentication.ok) return authentication.response;
 
-        const { data: isAdmin, error: roleError } = await authentication.supabase.rpc("is_admin");
-        if (roleError) return jsonError(503, "Your account role could not be verified.");
-        if (isAdmin === true) {
-          return jsonError(403, "Administrator accounts use the administration console, not global chat.");
+        const assistantAccess = await assertGlobalAssistantAccess(
+          () => authentication.supabase.rpc("is_admin"),
+        );
+        if (!assistantAccess.allowed) {
+          return jsonError(assistantAccess.status, assistantAccess.message);
         }
 
         if (!z.string().uuid().safeParse(params.threadId).success) {
