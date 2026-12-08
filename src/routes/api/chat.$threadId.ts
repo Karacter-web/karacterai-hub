@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { authenticateRequest } from "@/lib/supabase-auth.server";
 import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
+import { enforceTextRequestLimits, maybeCleanupRateLimitData, RateLimitExceededError } from "@/lib/ai-rate-limit.server";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
 import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
@@ -146,6 +147,26 @@ export const Route = createFileRoute("/api/chat/$threadId")({
             return jsonError(409, "This message could not be retried safely.");
           }
         } else {
+          try {
+            await enforceTextRequestLimits(user.id);
+            void maybeCleanupRateLimitData();
+          } catch (error) {
+            if (error instanceof RateLimitExceededError) {
+              return Response.json(
+                { error: error.message },
+                {
+                  status: 429,
+                  headers: {
+                    "Cache-Control": "no-store",
+                    "Retry-After": String(Math.max(1, error.retryAfterSeconds)),
+                  },
+                },
+              );
+            }
+            console.error("[ai-rate-limit] Text request enforcement failed.", error);
+            return jsonError(503, "Karacter AI is temporarily unavailable. Please try again.");
+          }
+
           const { error: insertError } = await supabase.from("messages").insert({
             conversation_id: conversation.id,
             user_id: user.id,
