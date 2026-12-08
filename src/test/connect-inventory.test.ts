@@ -10,10 +10,10 @@ describe("Connect inventory", () => {
       SUPABASE_SERVICE_ROLE_KEY: "server-secret-placeholder",
       GEMINI_API_KEY: "gemini-secret-placeholder",
       VITE_HCAPTCHA_SITE_KEY: "sitekey-placeholder",
-      VERCEL_ENV: "production",
+      VERCEL_ENV: "preview",
     });
 
-    expect(inventory.environment).toBe("production");
+    expect(inventory.environment).toBe("preview");
     expect(inventory.source).toBe("server_runtime");
     expect(inventory.integrations.find((item) => item.id === "supabase-database")?.status)
       .toBe("configured");
