@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Languages, LogOut, Menu, MessageSquare, Plus, Settings } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/karacter/theme-preference";
@@ -88,6 +88,22 @@ function WorkspaceNavigation({
   const isSettingsPage = pathname.startsWith("/settings");
   const { data: conversations = [] } = useQuery({ ...conversationsQueryOptions(userId), retry: 1, enabled: !isSettingsPage });
   const { data: profile } = useQuery({ ...profileQueryOptions(userId), retry: 1, enabled: !isSettingsPage });
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+
+    const channel = new BroadcastChannel("karacter-auth");
+    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type !== "signed-out") return;
+      void queryClient.cancelQueries().finally(() => {
+        queryClient.clear();
+        onNavigate?.();
+        void navigate({ to: "/auth", replace: true });
+      });
+    };
+
+    return () => channel.close();
+  }, [navigate, onNavigate, queryClient]);
   const [languageError, setLanguageError] = useState("");
   const [accountError, setAccountError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -141,6 +157,11 @@ function WorkspaceNavigation({
     try {
       const response = await karacterFetch("/api/auth/sign-out", { method: "POST" });
       if (!response.ok) throw new Error("Sign out failed.");
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("karacter-auth");
+        channel.postMessage({ type: "signed-out" });
+        channel.close();
+      }
       onNavigate?.();
       await navigate({ to: "/auth", replace: true });
     } catch {
