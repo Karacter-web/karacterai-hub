@@ -43,8 +43,9 @@ export const Route = createFileRoute("/api/admin/data")({
             .range(start, end);
           if (error) return json({ error: "The user directory could not be loaded." }, 500);
 
-          const userIds = profiles.map((profile) => profile.user_id);
-          if (userIds.length === 0) return json({ profiles, rolesByUser: {}, totalCount: count ?? 0 });
+          const profileRows = profiles ?? [];
+          const userIds = profileRows.map((profile) => profile.user_id);
+          if (userIds.length === 0) return json({ profiles: profileRows, rolesByUser: {}, totalCount: count ?? 0 });
 
           const { data: roleRows, error: rolesError } = await authentication.supabase
             .from("user_roles")
@@ -53,10 +54,10 @@ export const Route = createFileRoute("/api/admin/data")({
           if (rolesError) return json({ error: "Account roles could not be loaded." }, 500);
 
           const rolesByUser: Record<string, string[]> = {};
-          for (const row of roleRows) {
+          for (const row of roleRows ?? []) {
             (rolesByUser[row.user_id] ??= []).push(row.role);
           }
-          return json({ profiles, rolesByUser, totalCount: count ?? 0 });
+          return json({ profiles: profileRows, rolesByUser, totalCount: count ?? 0 });
         }
 
         if (resource === "audit") {
