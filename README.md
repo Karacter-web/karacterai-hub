@@ -54,9 +54,9 @@ Use local migrations only after confirming they accurately represent the intende
 
 ## Authentication
 
-The current code still uses a legacy browser-persisted Supabase session and bearer tokens on API requests. This is a transitional implementation, not the approved target.
+The architecture-sanitation branch contains the server-managed BFF and moves workspace/admin data access behind authenticated server routes. The BFF uses an opaque HttpOnly cookie, AES-256-GCM encrypted server-side Supabase tokens, refresh coordination, revocation, OAuth PKCE/state and Origin/CSRF validation. The production branch remains on the previous architecture until an approved merge and rollout.
 
-The approved target is a server-managed BFF using opaque HttpOnly cookies, encrypted server-side Supabase tokens, refresh/rotation, expiry, revocation, OAuth state/PKCE and CSRF/origin protection. Do not claim this target is implemented until the complete flow, schema and tests are in place. Do not mix the new cookie flow with old browser-held bearer-token paths.
+**Deployment gate:** the new session-store migration is prepared but has not been applied to the hosted Supabase project; `KARACTERHUB_SESSION_ENCRYPTION_KEY` has not been configured in Vercel; and the new `/api/auth/callback` URL has not been added to the Supabase Auth redirect allowlist. Do not deploy this branch to Production until these prerequisites, OAuth tests and full auth/data-access integration tests are verified. Do not mix browser-held Supabase tokens with the BFF.
 
 ## Global Karacter AI
 
