@@ -79,13 +79,14 @@ export const Route = createFileRoute("/api/admin/secrets")({
           return jsonError(400, "Provide a valid name and secret within the allowed length.");
         }
 
+        const description =
+          typeof body["description"] === "string" && body["description"].trim().length > 0
+            ? body["description"].trim()
+            : undefined;
         const { data, error } = await access.authentication.supabase.rpc("admin_create_vault_secret", {
           p_name: (body["name"] as string).trim(),
           p_secret: body["secret"] as string,
-          p_description:
-            typeof body["description"] === "string" && body["description"].trim().length > 0
-              ? body["description"].trim()
-              : undefined,
+          ...(description ? { p_description: description } : {}),
         });
         if (error || typeof data !== "string") {
           return jsonError(503, "Vault could not save this secret.");
@@ -107,14 +108,15 @@ export const Route = createFileRoute("/api/admin/secrets")({
           return jsonError(400, "Provide a valid secret ID, name and replacement value.");
         }
 
+        const description =
+          typeof body["description"] === "string" && body["description"].trim().length > 0
+            ? body["description"].trim()
+            : undefined;
         const { error } = await access.authentication.supabase.rpc("admin_update_vault_secret", {
           p_id: body["id"],
           p_name: (body["name"] as string).trim(),
           p_secret: body["secret"] as string,
-          p_description:
-            typeof body["description"] === "string" && body["description"].trim().length > 0
-              ? body["description"].trim()
-              : undefined,
+          ...(description ? { p_description: description } : {}),
         });
         if (error) return jsonError(503, "Vault could not rotate this secret.");
         return jsonResponse({ updated: true });
