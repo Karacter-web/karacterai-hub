@@ -42,10 +42,11 @@ export const Route = createFileRoute("/api/workspace")({
         }
 
         if (resource === "thread") {
-          const threadId = url.searchParams.get("id");
-          if (!z.string().uuid().safeParse(threadId).success) {
+          const parsedThreadId = z.string().uuid().safeParse(url.searchParams.get("id"));
+          if (!parsedThreadId.success) {
             return json({ error: "The conversation identifier is invalid." }, 400);
           }
+          const threadId = parsedThreadId.data;
           const { data: conversation, error: conversationError } = await supabase
             .from("conversations")
             .select("id, user_id, title, created_at, updated_at")
@@ -109,10 +110,11 @@ export const Route = createFileRoute("/api/workspace")({
         if (url.searchParams.get("resource") !== "conversation") {
           return json({ error: "Unknown workspace resource." }, 404);
         }
-        const threadId = url.searchParams.get("id");
-        if (!z.string().uuid().safeParse(threadId).success) {
+        const parsedThreadId = z.string().uuid().safeParse(url.searchParams.get("id"));
+        if (!parsedThreadId.success) {
           return json({ error: "The conversation identifier is invalid." }, 400);
         }
+        const threadId = parsedThreadId.data;
         const { error } = await authentication.supabase
           .from("conversations")
           .delete()
