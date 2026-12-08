@@ -153,6 +153,36 @@ export default defineWebSocketHandler({
       }
 
       const voiceSession = sessions[0];
+
+      // The upstream is a privileged server runtime. Re-check the owner's role
+      // here instead of trusting that a browser-side route already enforced it.
+      const { data: adminRole, error: adminRoleError } = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .eq("user_id", voiceSession.user_id)
+        .eq("role", "admin")
+        .maybeSingle();
+
+      if (adminRoleError) {
+        console.error("[voice] Could not verify assistant access for the session owner.");
+        peer.close(1011, "Assistant authorization unavailable");
+        return;
+      }
+
+      if (adminRole) {
+        await supabaseAdmin
+          .from("voice_sessions")
+          .update({
+            status: "interrupted",
+            ended_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", voiceSession.id)
+          .eq("user_id", voiceSession.user_id);
+        peer.close(1008, "Administrator access to the assistant is restricted");
+        return;
+      }
+
       const { data: conversation, error: conversationError } = await supabaseAdmin
         .from("conversations")
         .select("id")
