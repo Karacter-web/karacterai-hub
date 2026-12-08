@@ -23,10 +23,9 @@ describe("request-scoped SSR error capture", () => {
       return consumeRequestCapturedError();
     });
 
-    await expect(Promise.all([firstRequest, secondRequest])).resolves.toEqual([
-      firstError,
-      secondError,
-    ]);
+    const [firstCaptured, secondCaptured] = await Promise.all([firstRequest, secondRequest]);
+    expect(firstCaptured).toBe(firstError);
+    expect(secondCaptured).toBe(secondError);
   });
 
   it("does not retain errors outside an active request context", () => {
