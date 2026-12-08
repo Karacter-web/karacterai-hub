@@ -18,7 +18,7 @@ export function runWithRequestErrorContext<T>(callback: () => T): T {
   return requestErrorContext.run({}, callback);
 }
 
-function record(error: unknown) {
+export function captureRequestError(error: unknown) {
   const context = requestErrorContext.getStore();
   if (context) context.capturedError = { error, at: Date.now() };
 }
@@ -68,7 +68,7 @@ const originalConsoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
   const expanded = args.map((arg) => {
     if (!isErrorLike(arg)) return arg;
-    record(arg);
+    captureRequestError(arg);
     return describeError(arg);
   });
   originalConsoleError(...expanded);
