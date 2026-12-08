@@ -41,7 +41,6 @@ type AdminNavigationProps = {
 
 const navigationItems = [
   { label: "Overview", to: "/admin", icon: LayoutDashboard },
-  { label: "Guardian", to: "/admin/assistant", icon: Bot },
   { label: "Users", to: "/admin/users", icon: Users },
   { label: "Languages", to: "/admin/languages", icon: Languages },
   { label: "Audit log", to: "/admin/audit", icon: ClipboardList },
