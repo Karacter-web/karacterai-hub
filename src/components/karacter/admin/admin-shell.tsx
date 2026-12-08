@@ -138,9 +138,9 @@ function AdminNavigation({ displayName, email, onNavigate }: AdminNavigationProp
 
       <div className="admin-sidebar-bottom">
         <ThemeToggle />
-        <Link className="admin-workspace-link" to="/chat" onClick={onNavigate}>
+        <Link className="admin-workspace-link" to="/" onClick={onNavigate}>
           <ArrowLeft aria-hidden="true" />
-          <span>Return to workspace</span>
+          <span>View public site</span>
         </Link>
         <div className="admin-profile">
           <span className="admin-avatar" aria-hidden="true">
