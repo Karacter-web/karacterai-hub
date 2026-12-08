@@ -353,13 +353,20 @@ export async function getServerManagedAuthentication(
     }
   }
 
+  let encryptionKey: Buffer;
+  try {
+    encryptionKey = getEncryptionKey();
+  } catch {
+    return { ok: false, status: 503, message: "The account session service is not configured correctly." };
+  }
+
   let tokenBundle: SessionTokenBundle;
   try {
     tokenBundle = decryptSessionTokens({
       ciphertext: row.session_ciphertext,
       iv: row.session_iv,
       tag: row.session_tag,
-    }, getEncryptionKey());
+    }, encryptionKey);
   } catch {
     await revokeSessionHash(sessionHash);
     return { ok: false, status: 401, message: "Your sign-in session is no longer valid. Sign in again." };
