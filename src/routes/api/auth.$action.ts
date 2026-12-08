@@ -10,7 +10,6 @@ import {
   createPkceAuthClient,
   createServerManagedSession,
   getServerManagedAuthentication,
-  readRequestCookie,
   revokeServerManagedSession,
   validateOAuthState,
 } from "@/lib/auth-session.server";
