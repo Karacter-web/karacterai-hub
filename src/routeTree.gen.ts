@@ -23,6 +23,9 @@ import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedChatIndexRouteImport } from './routes/_authenticated/chat.index'
 import { Route as AuthenticatedChatThreadIdRouteImport } from './routes/_authenticated/chat.$threadId'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as ApiAuthActionRouteImport } from './routes/api/auth.$action'
+import { Route as ApiAdminDataRouteImport } from './routes/api/admin/data'
+import { Route as ApiWorkspaceRouteImport } from './routes/api/workspace'
 import { Route as ApiAdminAssistantRouteImport } from './routes/api/admin/assistant'
 import { Route as ApiAdminConnectRouteImport } from './routes/api/admin/connect'
 import { Route as ApiAdminPlatformRouteImport } from './routes/api/admin/platform'
@@ -140,6 +143,21 @@ const ApiVoiceSessionRoute = ApiVoiceSessionRouteImport.update({
   path: '/api/voice/session',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthActionRoute = ApiAuthActionRouteImport.update({
+  id: '/api/auth/$action',
+  path: '/api/auth/$action',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminDataRoute = ApiAdminDataRouteImport.update({
+  id: '/api/admin/data',
+  path: '/api/admin/data',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWorkspaceRoute = ApiWorkspaceRouteImport.update({
+  id: '/api/workspace',
+  path: '/api/workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -160,6 +178,9 @@ export interface FileRoutesByFullPath {
   '/api/admin/voice-setup': typeof ApiAdminVoiceSetupRoute
   '/api/chat/$threadId': typeof ApiChatThreadIdRoute
   '/api/voice/session': typeof ApiVoiceSessionRoute
+  '/api/auth/$action': typeof ApiAuthActionRoute
+  '/api/admin/data': typeof ApiAdminDataRoute
+  '/api/workspace': typeof ApiWorkspaceRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
 }
@@ -229,6 +250,9 @@ export interface FileRouteTypes {
     | '/api/admin/voice-setup'
     | '/api/chat/$threadId'
     | '/api/voice/session'
+    | '/api/auth/$action'
+    | '/api/admin/data'
+    | '/api/workspace'
     | '/admin/'
     | '/chat/'
   fileRoutesByTo: FileRoutesByTo
@@ -288,6 +312,12 @@ export interface RootRouteChildren {
   ApiAdminVoiceSetupRoute: typeof ApiAdminVoiceSetupRoute
   ApiChatThreadIdRoute: typeof ApiChatThreadIdRoute
   ApiVoiceSessionRoute: typeof ApiVoiceSessionRoute
+  ApiAuthActionRoute: typeof ApiAuthActionRoute
+  ApiAdminDataRoute: typeof ApiAdminDataRoute
+  ApiWorkspaceRoute: typeof ApiWorkspaceRoute
+  ApiAuthActionRoute: typeof ApiAuthActionRoute
+  ApiAdminDataRoute: typeof ApiAdminDataRoute
+  ApiWorkspaceRoute: typeof ApiWorkspaceRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -439,6 +469,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$action': {
+      id: '/api/auth/$action'
+      path: '/api/auth/$action'
+      fullPath: '/api/auth/$action'
+      preLoaderRoute: typeof ApiAuthActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/data': {
+      id: '/api/admin/data'
+      path: '/api/admin/data'
+      fullPath: '/api/admin/data'
+      preLoaderRoute: typeof ApiAdminDataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/workspace': {
+      id: '/api/workspace'
+      path: '/api/workspace'
+      fullPath: '/api/workspace'
+      preLoaderRoute: typeof ApiWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -496,6 +547,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminVoiceSetupRoute: ApiAdminVoiceSetupRoute,
   ApiChatThreadIdRoute: ApiChatThreadIdRoute,
   ApiVoiceSessionRoute: ApiVoiceSessionRoute,
+  ApiAuthActionRoute: ApiAuthActionRoute,
+  ApiAdminDataRoute: ApiAdminDataRoute,
+  ApiWorkspaceRoute: ApiWorkspaceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
