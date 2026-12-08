@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 import type { ConnectInventory, ConnectIntegration, ConnectStatus } from "@/lib/connect-inventory";
 
 type ConnectVerificationView = {
@@ -44,18 +44,9 @@ export const Route = createFileRoute("/_authenticated/admin/connect")({
 });
 
 async function fetchConnectInventory(): Promise<ConnectInventory> {
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session?.access_token) {
-    throw new Error("Your admin session has expired. Sign in again.");
-  }
-
-  const response = await fetch("/api/admin/connect", {
+  const response = await karacterFetch("/api/admin/connect", {
     method: "GET",
-    headers: {
-      Authorization: `Bearer ${sessionData.session.access_token}`,
-      Accept: "application/json",
-    },
-    cache: "no-store",
+    headers: { Accept: "application/json" },
   });
 
   if (!response.ok) {
@@ -175,9 +166,11 @@ function AdminConnectPage() {
   const [voiceSetupResult, setVoiceSetupResult] = useState<{ engineId: string; created: boolean; nextStep: string } | null>(null);
 
   async function githubRequest(path: string, init?: RequestInit) {
-    const { data, error } = await supabase.auth.getSession();
-    if (error || !data.session?.access_token) throw new Error("Your admin session has expired. Sign in again.");
-    const response = await fetch(path, { ...init, headers: { Authorization: `Bearer ${data.session.access_token}`, Accept: "application/json", ...init?.headers }, cache: "no-store" });
+    const response = await karacterFetch(path, {
+      ...init,
+      headers: { Accept: "application/json", ...init?.headers },
+      cache: "no-store",
+    });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(typeof payload?.error === "string" ? payload.error : "GitHub App request failed.");
     return payload as Record<string, unknown>;
@@ -249,19 +242,12 @@ function AdminConnectPage() {
   async function verifyIntegration(integrationId: "supabase-database" | "n8n") {
     setVerifyingId(integrationId);
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !sessionData.session?.access_token) {
-        throw new Error("Your admin session has expired. Sign in again.");
-      }
-
-      const response = await fetch("/api/admin/connect", {
+      const response = await karacterFetch("/api/admin/connect", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${sessionData.session.access_token}`,
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        cache: "no-store",
         body: JSON.stringify({ integrationId }),
       });
 
