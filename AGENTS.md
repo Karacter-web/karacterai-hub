@@ -40,7 +40,7 @@
 
 ## Supabase and migration workflow
 
-- Use the repository-pinned Supabase CLI through npm for local schema work, type generation and approved remote workflows.
+- Verify the Supabase CLI version with `npx supabase --version` before schema work. Generate migration filenames with `npx supabase migration new <name>`; never invent or hand-number migration filenames. Use the CLI for local schema validation and type generation. Remote workflows require explicit approval.
 - Verify the external project reference before any remote operation; never rely on an implicit platform/editor link.
 - Inspect actual live schema and migration history before designing changes. The current migration chain is known not to reproduce the full hosted schema; do not reset or push blindly.
 - Keep schema changes in reviewed, version-controlled files under `supabase/migrations/`. Never delete or rewrite migration history to hide conflicts.
