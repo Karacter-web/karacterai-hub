@@ -2609,3 +2609,31 @@
     gap: 5px;
   }
 }
+
+
+/* Account shortcut in the workspace sidebar */
+.workspace-profile-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 12px;
+  outline-offset: 3px;
+}
+
+.workspace-profile-link:hover {
+  background: var(--sidebar-accent);
+}
+
+.workspace-profile-settings {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  opacity: 0.72;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.workspace-profile-link:hover .workspace-profile-settings {
+  opacity: 1;
+  transform: rotate(18deg);
+}
