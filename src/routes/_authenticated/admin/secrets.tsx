@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 
 type CredentialGrant = { id: string; vault_secret_id: string; agent_id: string; purpose: string; enabled: boolean };
 
@@ -39,18 +39,9 @@ export const Route = createFileRoute("/_authenticated/admin/secrets")({
 });
 
 async function adminRequest(path: string, init?: RequestInit): Promise<Response> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session?.access_token) {
-    throw new Error("Your admin session has expired. Sign in again.");
-  }
-
-  return fetch(path, {
+  return karacterFetch(path, {
     ...init,
-    headers: {
-      Authorization: `Bearer ${data.session.access_token}`,
-      Accept: "application/json",
-      ...init?.headers,
-    },
+    headers: { Accept: "application/json", ...init?.headers },
     cache: "no-store",
   });
 }
