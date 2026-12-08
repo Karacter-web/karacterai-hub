@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
+  rpc: vi.fn(),
   auth: {
     onAuthStateChange: vi.fn(),
     getUser: vi.fn(),
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: mocks.auth } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: mocks.auth, rpc: mocks.rpc } }));
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -72,6 +73,7 @@ describe("authentication CAPTCHA flows", () => {
   beforeEach(() => {
     vi.stubEnv("VITE_HCAPTCHA_SITE_KEY", "public-site-key");
     mocks.navigate.mockResolvedValue(undefined);
+    mocks.rpc.mockResolvedValue({ data: false, error: null });
     mocks.auth.onAuthStateChange.mockReturnValue({
       data: { subscription: { unsubscribe: vi.fn() } },
     });
