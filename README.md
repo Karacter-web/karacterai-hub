@@ -1,24 +1,24 @@
 # Karacter Hub
 
-Karacter Hub is a multilingual conversational workspace built with TanStack Start, React, Vercel, Supabase Auth/Postgres, and the Lovable AI Gateway.
+Karacter Hub is a multilingual personal AI assistant and conversational workspace built with React, TanStack Start, Vite, Nitro, Vercel, and an independently managed Supabase project. Global AI inference uses the Google Gemini Developer API directly from trusted server-side code.
 
 ## Requirements
 
-- Node.js 22 or newer
-- Bun
-- A Supabase project connected to this app
-- A Lovable AI Gateway key for chat inference
+- Node.js 22 (the CI runtime; keep local and deployment versions aligned)
+- npm
+- The independently managed Supabase project identified in `supabase/config.toml`
+- A server-side `GEMINI_API_KEY` for the global assistant
 
 ## Local development
 
 ```sh
-bun install
+npm ci
 cp .env.example .env
-bun run dev
+npm run dev
 ```
 
 Set the environment values in `.env` before opening the app. `VITE_` variables are public and must contain only public values such as the Supabase project URL, publishable key, project ID, and hCaptcha sitekey. Never put a Supabase secret/service-role key, hCaptcha secret, or `GEMINI_API_KEY` in a `VITE_` variable.
-The project reference in `supabase/config.toml` identifies the CLI target; it does not configure the app runtime. Set the external project's URL and publishable key in the local environment and the matching deployment environment.
+The project reference in `supabase/config.toml` identifies the independently managed Supabase CLI target; it does not configure the app runtime. Set the external project's URL and publishable key in the appropriate application environment. Keep production credentials isolated from editor previews and untrusted development sandboxes.
 
 ## Supabase setup
 
@@ -32,7 +32,7 @@ npx supabase --version
 npx supabase config validate
 ```
 
-The Supabase CLI is a project dev dependency and requires Node.js 20 or later. This repository also has a `bun.lock` for its existing app workflow; use npm for the documented Supabase CLI setup and do not replace either lockfile.
+The Supabase CLI is a project dev dependency. npm is the package manager for this repository; `package-lock.json` is authoritative. The legacy Bun lockfile will be reconciled during the package-manager cleanup.
 
 This checkout already has a root workspace with `supabase/config.toml` and `supabase/migrations/`. Verify those exist; do not run `supabase init` over this workspace. Only run `npx supabase init` in a checkout that does not yet have a Supabase workspace. Initialization creates local configuration; it does not authenticate or link a hosted project.
 
@@ -127,7 +127,7 @@ For command details, see the official [CLI workflows](https://supabase.com/docs/
    - `https://karacter-hub.vercel.app/auth`
    - `http://localhost:5173/auth` for local development
 4. Add the project URL and publishable key as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the project ID in the corresponding `*_SUPABASE_PROJECT_ID` variables.
-5. Enable CAPTCHA protection in Supabase Auth and select hCaptcha. Store the hCaptcha secret in the Supabase dashboard, then set the matching public sitekey as `VITE_HCAPTCHA_SITE_KEY` in local development and Vercel. Allowlist each app hostname in the hCaptcha site settings. Email sign-in, sign-up, and password-reset requests require a completed challenge; the app fails closed if the sitekey is missing.
+5. hCaptcha is intentionally configured for Production only. Preserve the existing production-only sitekey, secret, hostname allowlist, and fail-closed verification behaviour. Do not add hCaptcha credentials or enable the challenge in Lovable preview, local development, Codespaces, or Vercel Preview. Do not modify this policy without explicit authorization.
 
 The admin Secrets page stores values with `vault.create_secret()` through admin-only database functions. Apply the tracked Vault migration only after verifying the external project's schema and migration history and reviewing the migration; do not apply remote migrations without explicit approval. The page lists metadata only and never reads decrypted Vault values.
 
@@ -135,14 +135,14 @@ Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `sign
 
 ## Global Karacter AI chat runtime
 
-The authenticated global-user chat uses Google's Gemini Developer API directly as its primary inference provider. Configure `GEMINI_API_KEY` as a server-only Vercel Production environment secret. The chat endpoint is explicitly restricted to the production hosts `karacterhub.xyz`, `www.karacterhub.xyz`, and `karacter-hub.vercel.app`; local and preview deployments cannot invoke this runtime. The runtime calls `gemini-3.8-flash` through Google's `streamGenerateContent` endpoint. It sets Gemini thinking to `LOW` for latency-sensitive conversational replies. The API key is never sent to the browser. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
+The authenticated global-user chat uses Google's Gemini Developer API directly. Configure `GEMINI_API_KEY` as a server-only secret in the intended Vercel environments. The chat endpoint currently restricts inference to the production hosts `karacterhub.xyz`, `www.karacterhub.xyz`, and `karacter-hub.vercel.app`; preserve this restriction unless explicitly changed. The runtime calls the configured Gemini model through Google's streaming API. The API key is never sent to the browser. Administrators are authenticated users and must also be permitted to use global chat. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
 
 The chat endpoint preserves authenticated, user-scoped Supabase conversation history and persists the final assistant response to the existing `messages` table. The server emits a terminal `done` event only after the assistant message has been saved. The browser clears its sending/thinking state as soon as that event arrives; conversation-list refreshes run independently and cannot keep the composer in a thinking state.
 
 ## Vercel deployment
 
 1. Import the repository into Vercel and select the connected Git branch. Both `https://karacterhub.xyz` and `https://karacter-hub.vercel.app` are configured as production domains in the Vercel dashboard.
-2. Use Bun to install from the committed `bun.lock` and run `bun run build`. Nitro is configured with the Vercel preset.
+2. Use npm (`npm ci`) and run `npm run build`. Nitro is configured with the Vercel preset. Keep Node.js versions aligned across CI, local development and Vercel.
 3. Add the Supabase public/runtime variables and the server-only `GEMINI_API_KEY` in Vercel Project Settings for the environments where global-user chat is enabled.
 4. Add each Vercel deployment domain to Supabase Auth's site URL and redirect allowlist, then redeploy.
 5. Confirm the production build and test email/OAuth sign-in, a streamed reply, conversation deletion, and RLS account isolation.
@@ -152,11 +152,11 @@ The chat endpoint preserves authenticated, user-scoped Supabase conversation his
 ## Scripts
 
 ```sh
-bun run dev
-bun run test
-bun run test:rls
-bun run lint
-bun run build
+npm run dev
+npm test
+npm run test:rls
+npm run lint
+npm run build
 ```
 
 `bun run test:rls` runs the two-account Supabase row-level-security integration tests. Use two dedicated test accounts in the connected Supabase project and set these local environment variables before running it:
@@ -171,6 +171,6 @@ SUPABASE_TEST_USER_B_PASSWORD=
 The test creates a temporary conversation and message as account A, verifies account B cannot read or add messages to them, and deletes the test conversation afterward. It is intentionally not part of the default test run, so ordinary tests do not require live Supabase accounts. Never use real user accounts or production data for this test.
 
 
-## Admin AI integration
+## Retired infrastructure
 
-The administrator interface proxies Guardian, task monitoring, approvals, credential grants, GitHub App controls and artifact downloads through the server-only Admin Bridge. Configure ADMIN_AI_GATEWAY_URL and the matching ADMIN_BRIDGE_JWT_SECRET in the application server environment after the separate Render Gateway has been provisioned. Do not expose either variable with a VITE_ prefix.
+The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL/Gateway dependency are not part of the approved Karacter Hub architecture and are scheduled for removal. Preserve independent administration features that do not depend on that subsystem. Global Karacter AI is a single Gemini-backed assistant available to all authenticated users, including administrators. Lovable editor/preview integrations are not application infrastructure and must not be required for production builds, authentication, database access or AI inference.
