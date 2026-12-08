@@ -3,7 +3,6 @@ import { queryOptions } from "@tanstack/react-query";
 import { karacterFetch } from "@/lib/karacter-fetch";
 import type { Database, Json } from "@/integrations/supabase/types";
 
-const ADMIN_USER_PAGE_SIZE = 50;
 const ADMIN_AUDIT_PAGE_SIZE = 100;
 
 export type AdminRole = Database["public"]["Enums"]["app_role"];
