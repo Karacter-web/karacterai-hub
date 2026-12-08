@@ -47,7 +47,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
   SELECT (
     -- Direct invariant check for the sovereign primary admin
     auth.uid() = '4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid
