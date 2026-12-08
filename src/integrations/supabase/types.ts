@@ -254,7 +254,7 @@ export type Database = {
     }
     Functions: {
       admin_create_vault_secret: {
-        Args: { p_description?: string; p_name: string; p_secret: string }
+        Args: { p_description?: string | null; p_name: string; p_secret: string }
         Returns: string
       }
       admin_delete_vault_secret: { Args: { p_id: string }; Returns: undefined }
@@ -270,7 +270,7 @@ export type Database = {
       }
       admin_update_vault_secret: {
         Args: {
-          p_description?: string
+          p_description?: string | null
           p_id: string
           p_name: string
           p_secret: string
