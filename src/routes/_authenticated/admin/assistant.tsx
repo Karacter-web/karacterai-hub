@@ -26,33 +26,14 @@ export const Route=createFileRoute("/_authenticated/admin/assistant")({
   component:AdminAssistantPage
 });
 
-async function adminFetch(path:string,init?:RequestInit){
-  const {data,error}=await supabase.auth.getSession();
-  if(error||!data.session?.access_token)throw new Error("Your admin session has expired. Sign in again.");
-  return fetch(path,{...init,headers:{Authorization:"Bearer "+data.session.access_token,Accept:"application/json",...init?.headers},cache:"no-store"});
+async function adminFetch(path: string, init?: RequestInit) {
+  const response = await karacterFetch(path, {
+    ...init,
+    headers: { Accept: "application/json", ...init?.headers },
+    cache: "no-store",
+  });
+  return response;
 }
-async function readPayload(response:Response){
-  const payload:unknown=await response.json().catch(()=>null);
-  if(!response.ok){
-    const message=typeof payload==="object"&&payload!==null&&"error" in payload&&typeof payload.error==="string"?payload.error:"Admin AI request failed.";
-    throw new Error(message);
-  }
-  return payload as Record<string,unknown>|null;
-}
-function AdminAssistantPage(){
-  const [messages,setMessages]=useState<ChatMessage[]>([]);
-  const [draft,setDraft]=useState("");
-  const [isSending,setIsSending]=useState(false);
-  const [errorMessage,setErrorMessage]=useState("");
-  const [agents,setAgents]=useState<Agent[]>([]);
-  const [tasks,setTasks]=useState<Task[]>([]);
-  const [approvals,setApprovals]=useState<Approval[]>([]);
-  const [reviewingId,setReviewingId]=useState("");
-  const [reviewError,setReviewError]=useState("");
-  const [platformError,setPlatformError]=useState("");
-  const scrollContainerRef=useRef<HTMLDivElement>(null);
-  const textareaRef=useRef<HTMLTextAreaElement>(null);
-  const composer=useAssistantComposer();
 
   async function refreshPlatform(){
     try{
