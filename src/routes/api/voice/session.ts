@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
 import { authenticateRequest } from "@/lib/supabase-auth.server";
+import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
 
 const POLICY_VERSION = "voice-v1";
 const requestSchema = z.discriminatedUnion("action", [
@@ -89,10 +90,11 @@ export const Route = createFileRoute("/api/voice/session")({
 
         // Administrator accounts are excluded from every Gemini-backed assistant
         // entry point, including voice session creation.
-        const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
-        if (roleError) return failure(503, "Your account role could not be verified.");
-        if (isAdmin === true) {
-          return failure(403, "Administrator accounts cannot access the global AI assistant.");
+        const assistantAccess = await assertGlobalAssistantAccess(
+          () => supabase.rpc("is_admin"),
+        );
+        if (!assistantAccess.allowed) {
+          return failure(assistantAccess.status, assistantAccess.message);
         }
 
         const apiKey = process.env["ELEVENLABS_API_KEY"]?.trim();
