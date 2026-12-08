@@ -5,6 +5,12 @@ import { defineWebSocketHandler } from "nitro";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
 import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
+import {
+  enforceVoiceTurnLimit,
+  releaseVoiceSessionLease,
+  renewVoiceSessionLease,
+  RateLimitExceededError,
+} from "@/lib/ai-rate-limit.server";
 
 type TranscriptEntry = { role: "user" | "agent"; content: string };
 type UpstreamMessage =
@@ -78,6 +84,8 @@ export default defineWebSocketHandler({
     peer.context.abortController = null;
     peer.context.lastEventId = -1;
     peer.context.cleanClose = false;
+    peer.context.rateLimitUserId = null;
+    peer.context.rateLimitSessionId = null;
   },
   async message(peer, message) {
     let incoming: UpstreamMessage;
@@ -99,10 +107,22 @@ export default defineWebSocketHandler({
       const conversationId = peer.context.conversationId as string | null;
       if (conversationId) {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: closingSession } = await supabaseAdmin.from("voice_sessions")
+          .select("id, user_id")
+          .contains("metadata", { elevenlabs_conversation_id: conversationId })
+          .in("status", ["created", "active"])
+          .maybeSingle();
         await supabaseAdmin.from("voice_sessions")
           .update({ status: "completed", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
           .contains("metadata", { elevenlabs_conversation_id: conversationId })
           .in("status", ["created", "active"]);
+        if (closingSession) {
+          try {
+            await releaseVoiceSessionLease(closingSession.user_id, closingSession.id);
+          } catch (releaseError) {
+            console.error("[voice] Could not release the rate-limit session lease.", releaseError);
+          }
+        }
       }
       return;
     }
@@ -153,6 +173,8 @@ export default defineWebSocketHandler({
       }
 
       const voiceSession = sessions[0];
+      peer.context.rateLimitUserId = voiceSession.user_id;
+      peer.context.rateLimitSessionId = voiceSession.id;
 
       // The upstream is a privileged server runtime. Re-check the owner's role
       // here instead of trusting that a browser-side route already enforced it.
@@ -197,6 +219,24 @@ export default defineWebSocketHandler({
       const transcript = incoming.user_transcript;
       const latestUser = [...transcript].reverse().find((entry) => entry.role === "user");
       if (!latestUser?.content.trim()) return;
+
+      try {
+        const leaseValid = await renewVoiceSessionLease(voiceSession.user_id, voiceSession.id);
+        if (!leaseValid) {
+          peer.close(1008, "Voice session lease expired");
+          return;
+        }
+        await enforceVoiceTurnLimit(voiceSession.user_id);
+      } catch (error) {
+        if (error instanceof RateLimitExceededError) {
+          send(peer, { type: "error", message: error.message });
+          peer.close(1013, "Voice rate limit exceeded");
+          return;
+        }
+        console.error("[voice] Voice rate-limit enforcement failed.", error);
+        peer.close(1011, "Voice rate-limit service unavailable");
+        return;
+      }
 
       const { data: savedMessages, error: historyError } = await supabaseAdmin
         .from("messages")
@@ -311,9 +351,18 @@ export default defineWebSocketHandler({
       });
     }
   },
-  close(peer) {
+  async close(peer) {
     const controller = peer.context.abortController as AbortController | null;
     controller?.abort();
+    const userId = peer.context.rateLimitUserId as string | null;
+    const sessionId = peer.context.rateLimitSessionId as string | null;
+    if (userId && sessionId) {
+      try {
+        await releaseVoiceSessionLease(userId, sessionId);
+      } catch (releaseError) {
+        console.error("[voice] Could not release the rate-limit session lease.", releaseError);
+      }
+    }
   },
   error(peer, error) {
     console.error("[voice] Speech Engine WebSocket error.", error);
