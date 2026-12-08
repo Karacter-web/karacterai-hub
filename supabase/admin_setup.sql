@@ -46,8 +46,8 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
-AS $$
+SET search_path = ''
+AS $
   SELECT (
     -- Direct invariant check for the sovereign primary admin
     auth.uid() = '4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid
@@ -81,8 +81,9 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.has_role(uuid, public.app_role) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.has_role(uuid, public.app_role) TO authenticated, service_role;
+-- No current application code or RLS policy uses this arbitrary-user role lookup.
+-- Keep the function for controlled maintenance, but do not expose it through the Data API.
+REVOKE ALL ON FUNCTION public.has_role(uuid, public.app_role) FROM PUBLIC, anon, authenticated, service_role;
 
 -- 4. Protection Trigger: Prevent Demoting or Deleting the Sovereign Primary Admin
 CREATE OR REPLACE FUNCTION public.protect_primary_admin()
@@ -121,23 +122,23 @@ ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can read their own roles" ON public.user_roles;
 CREATE POLICY "Users can read their own roles"
   ON public.user_roles FOR SELECT TO authenticated
-  USING (auth.uid() = user_id OR public.is_admin());
+  USING ((select auth.uid()) = user_id OR (select public.is_admin()));
 
 DROP POLICY IF EXISTS "Only sovereign admins can insert roles" ON public.user_roles;
 CREATE POLICY "Only sovereign admins can insert roles"
   ON public.user_roles FOR INSERT TO authenticated
-  WITH CHECK (public.is_admin());
+  WITH CHECK ((select public.is_admin()));
 
 DROP POLICY IF EXISTS "Only sovereign admins can update roles" ON public.user_roles;
 CREATE POLICY "Only sovereign admins can update roles"
   ON public.user_roles FOR UPDATE TO authenticated
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
+  USING ((select public.is_admin()))
+  WITH CHECK ((select public.is_admin()));
 
 DROP POLICY IF EXISTS "Only sovereign admins can delete roles" ON public.user_roles;
 CREATE POLICY "Only sovereign admins can delete roles"
   ON public.user_roles FOR DELETE TO authenticated
-  USING (public.is_admin());
+  USING ((select public.is_admin()));
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles TO authenticated;
 GRANT ALL ON public.user_roles TO service_role;
@@ -155,6 +156,8 @@ CREATE TABLE IF NOT EXISTS public.admin_audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created_at
   ON public.admin_audit_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_admin_user_id
+  ON public.admin_audit_logs (admin_user_id);
 CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_action
   ON public.admin_audit_logs (action);
 
@@ -163,12 +166,12 @@ ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Admins can view audit logs" ON public.admin_audit_logs;
 CREATE POLICY "Admins can view audit logs"
   ON public.admin_audit_logs FOR SELECT TO authenticated
-  USING (public.is_admin());
+  USING ((select public.is_admin()));
 
 DROP POLICY IF EXISTS "Admins can append to audit logs" ON public.admin_audit_logs;
 CREATE POLICY "Admins can append to audit logs"
   ON public.admin_audit_logs FOR INSERT TO authenticated
-  WITH CHECK (public.is_admin() AND auth.uid() = admin_user_id);
+  WITH CHECK ((select public.is_admin()) AND (select auth.uid()) = admin_user_id);
 
 -- Explicitly disallow UPDATE and DELETE to keep audit logs immutable
 GRANT SELECT, INSERT ON public.admin_audit_logs TO authenticated;
@@ -176,10 +179,11 @@ GRANT ALL ON public.admin_audit_logs TO service_role;
 
 -- 8. Admin Oversight Policy on public.profiles
 -- Allows administrators to view user profiles (display name, language preference, registration date)
+DROP POLICY IF EXISTS "Profile owners can read their own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Admins can inspect all profiles" ON public.profiles;
-CREATE POLICY "Admins can inspect all profiles"
+CREATE POLICY "Users and admins can read profiles"
   ON public.profiles FOR SELECT TO authenticated
-  USING (auth.uid() = user_id OR public.is_admin());
+  USING ((select auth.uid()) = user_id OR (select public.is_admin()));
 
 -- 9. Privacy-Preserving Admin Telemetry Function
 -- Computes system aggregates without exposing private chat messages to the dashboard
