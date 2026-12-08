@@ -25,7 +25,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 
 type AdminShellProps = {
   children: ReactNode;
@@ -101,8 +101,8 @@ function AdminNavigation({ displayName, email, onNavigate }: AdminNavigationProp
     queryClient.clear();
 
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
+      const response = await karacterFetch("/api/auth/sign-out", { method: "POST" });
+      if (!response.ok) throw new Error("Sign out failed.");
       onNavigate();
       await navigate({ to: "/auth", replace: true });
     } catch {
