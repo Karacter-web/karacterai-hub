@@ -99,8 +99,8 @@ export const Route = createFileRoute("/api/voice/session")({
           return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
         }
 
-        // Administrator accounts are excluded from every Gemini-backed assistant
-        // entry point, including voice session creation.
+        // All authenticated accounts, including administrators, may use global
+        // Gemini. Fail closed if the account-role service cannot be verified.
         const assistantAccess = await assertGlobalAssistantAccess(
           () => supabase.rpc("is_admin"),
         );
