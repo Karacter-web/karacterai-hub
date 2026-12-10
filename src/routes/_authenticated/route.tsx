@@ -20,7 +20,8 @@ export const Route = createFileRoute("/_authenticated")({
     }
 
     const isAdminRoute = location.pathname.startsWith("/admin");
-    if (session.isAdmin === true && !isAdminRoute) throw redirect({ to: "/admin" });
+    // Administrators retain their Admin workspace but may also use the same
+    // global chat workspace as every other authenticated account.
     if (session.isAdmin !== true && isAdminRoute) throw redirect({ to: "/chat" });
 
     return {
