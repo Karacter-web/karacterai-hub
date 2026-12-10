@@ -176,42 +176,8 @@ export default defineWebSocketHandler({
       peer.context.rateLimitUserId = voiceSession.user_id;
       peer.context.rateLimitSessionId = voiceSession.id;
 
-      // The upstream is a privileged server runtime. Re-check the owner's role
-      // here instead of trusting that a browser-side route already enforced it.
-      const { data: adminRole, error: adminRoleError } = await supabaseAdmin
-        .from("user_roles")
-        .select("user_id")
-        .eq("user_id", voiceSession.user_id)
-        .eq("role", "admin")
-        .maybeSingle();
-
-      if (adminRoleError) {
-        console.error("[voice] Could not verify assistant access for the session owner.");
-        peer.close(1011, "Assistant authorization unavailable");
-        return;
-      }
-
-      // Match public.is_admin()'s sovereign-primary-admin invariant as well
-      // as the user_roles table check; service-role queries have no auth.uid().
-      const isSovereignAdmin = voiceSession.user_id === "4e6f2c54-eff3-445c-9739-5e3a240fece1";
-      if (adminRole || isSovereignAdmin) {
-        await supabaseAdmin
-          .from("voice_sessions")
-          .update({
-            status: "interrupted",
-            ended_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", voiceSession.id)
-          .eq("user_id", voiceSession.user_id);
-        try {
-          await releaseVoiceSessionLease(voiceSession.user_id, voiceSession.id);
-        } catch (releaseError) {
-          console.error("[voice] Could not release the administrator voice lease.", releaseError);
-        }
-        peer.close(1008, "Administrator access to the assistant is restricted");
-        return;
-      }
+      // Session ownership is verified against the server-side voice session
+      // before any conversation history is read or Gemini inference is invoked.
 
       const { data: conversation, error: conversationError } = await supabaseAdmin
         .from("conversations")
