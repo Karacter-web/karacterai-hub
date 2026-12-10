@@ -1,5 +1,6 @@
 name: Dependency security and hygiene audit
 
+# Re-run by pushing to this audit branch or using the Actions UI.
 on:
   push:
     branches:
