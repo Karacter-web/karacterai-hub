@@ -42,11 +42,11 @@ The sanitation branch now implements an opaque-cookie BFF, encrypted server-side
 7. CSRF and Origin/Referer validation protect cookie-authenticated mutations. API authorization is checked on every request.
 8. User-scoped Supabase clients use the user's current JWT so existing RLS ownership remains effective. Service-role access is not used for normal user data.
 9. Every existing auth-dependent route, API, voice operation, admin action and query path is migrated before browser token persistence is removed.
-10. The BFF is not complete until integration tests cover email/password, Google OAuth, GitHub OAuth, refresh, token rotation, logout, revocation, expiry, CSRF, account isolation and explicit administrator exclusion from the Gemini text and voice runtimes.
+10. The BFF is not complete until integration tests cover email/password, each enabled OAuth provider, refresh, token rotation, logout, revocation, expiry, CSRF, account isolation and access to global Gemini from both ordinary and administrator accounts.
 
 ## AI provider boundary
 
-The global-user Karacter AI assistant calls Google's Gemini Developer API directly from server-only code. `GEMINI_API_KEY` must never enter browser code, public configuration, client-visible responses or logs. Administrator accounts are denied at text-chat and voice-session creation, with an independent role check in the privileged voice WebSocket runtime. Role-check failures fail closed. The Lovable AI Gateway, Vercel AI Gateway and separate Admin AI/Guardian gateway are not part of the approved global assistant architecture.
+The global Karacter AI assistant calls Google's Gemini Developer API directly from server-only code and is available to every authenticated account, including administrators. `GEMINI_API_KEY` must never enter browser code, public configuration, client-visible responses or logs. Authentication and required role-service health checks fail closed. The Lovable AI Gateway, Vercel AI Gateway and separate Admin AI/Guardian gateway are not part of the approved global assistant architecture.
 
 ## Admin subsystem boundary
 
