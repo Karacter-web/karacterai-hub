@@ -62,7 +62,7 @@ The architecture-sanitation branch contains the server-managed BFF and moves wor
 
 Global-user chat uses Google's Gemini Developer API directly. `GEMINI_API_KEY` is server-only. The text-chat API and voice-session API reject administrator accounts, and the privileged voice WebSocket runtime independently verifies the session owner's role before calling Gemini. Role-check failures deny access. Do not add Lovable AI Gateway or Vercel AI Gateway dependencies.
 
-Administrator accounts are intentionally excluded from the global Gemini assistant runtime, including text and voice. Preserve the separate Admin workspace and its independent administrative capabilities.
+Administrator accounts can use the same global Gemini assistant as other authenticated users. Preserve their independent Admin workspace and administrative capabilities.
 
 ## Vercel deployment
 
