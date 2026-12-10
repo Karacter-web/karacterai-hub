@@ -14,6 +14,7 @@ create table public.karacterhub_auth_sessions (
   access_token_expires_at timestamptz not null,
   expires_at timestamptz not null,
   refresh_lock_until timestamptz,
+  refresh_lock_id uuid,
   user_agent_hash text
     check (user_agent_hash is null or user_agent_hash ~ '^[0-9a-f]{64}$'),
   created_at timestamptz not null default now(),
@@ -43,32 +44,34 @@ create or replace function public.karacterhub_claim_auth_session_refresh(
   p_session_hash text,
   p_lock_seconds integer default 30
 )
-returns boolean
+returns uuid
 language plpgsql
 security invoker
 set search_path = pg_catalog, public, pg_temp
 as $$
 declare
-  claimed_count integer;
+  claimed_lock_id uuid;
 begin
   if p_session_hash is null or p_session_hash !~ '^[0-9a-f]{64}$' then
-    return false;
+    return null;
   end if;
 
   update public.karacterhub_auth_sessions
-  set refresh_lock_until = now() + make_interval(secs => greatest(5, least(coalesce(p_lock_seconds, 30), 60)))
+  set refresh_lock_until = now() + make_interval(secs => greatest(5, least(coalesce(p_lock_seconds, 30), 60))),
+      refresh_lock_id = gen_random_uuid()
   where session_hash = p_session_hash
     and revoked_at is null
     and expires_at > now()
-    and (refresh_lock_until is null or refresh_lock_until < now());
+    and (refresh_lock_until is null or refresh_lock_until < now())
+  returning refresh_lock_id into claimed_lock_id;
 
-  get diagnostics claimed_count = row_count;
-  return claimed_count = 1;
+  return claimed_lock_id;
 end;
 $$;
 
 create or replace function public.karacterhub_release_auth_session_refresh(
-  p_session_hash text
+  p_session_hash text,
+  p_lock_id uuid
 )
 returns void
 language sql
@@ -76,12 +79,14 @@ security invoker
 set search_path = pg_catalog, public, pg_temp
 as $$
   update public.karacterhub_auth_sessions
-  set refresh_lock_until = null
+  set refresh_lock_until = null,
+      refresh_lock_id = null
   where session_hash = p_session_hash
+    and refresh_lock_id = p_lock_id
     and revoked_at is null;
 $$;
 
 revoke all on function public.karacterhub_claim_auth_session_refresh(text, integer) from public, anon, authenticated;
-revoke all on function public.karacterhub_release_auth_session_refresh(text) from public, anon, authenticated;
+revoke all on function public.karacterhub_release_auth_session_refresh(text, uuid) from public, anon, authenticated;
 grant execute on function public.karacterhub_claim_auth_session_refresh(text, integer) to service_role;
 grant execute on function public.karacterhub_release_auth_session_refresh(text) to service_role;
