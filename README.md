@@ -130,7 +130,7 @@ For command details, see the official [CLI workflows](https://supabase.com/docs/
    - `https://www.karacterhub.xyz/api/auth/callback`
    - `https://karacter-hub.vercel.app/api/auth/callback`
    - `http://localhost:5173/api/auth/callback` for local BFF development
-   The `/api/auth/callback` URLs are required by the server-managed BFF. Keep existing entries until rollout is complete; verify the live dashboard allowlist before rollout.
+   The `/api/auth/callback` URLs are required by the server-managed BFF. These are the repository's documented previous redirects and proposed BFF redirects, not a live readout of the dashboard. Confirm the actual allowlist in Supabase Auth → URL Configuration before rollout.
 4. Add the project URL and publishable key as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the project ID in the corresponding `*_SUPABASE_PROJECT_ID` variables.
 5. hCaptcha is intentionally configured for Production only. Preserve the existing production-only sitekey, secret, hostname allowlist, and fail-closed verification behaviour. Do not add hCaptcha credentials or enable the challenge in Lovable preview, local development, Codespaces, or Vercel Preview. Do not modify this policy without explicit authorization.
 
@@ -142,7 +142,7 @@ Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `sign
 
 The repair branch moves browser authentication to an opaque `HttpOnly` session cookie. The cookie contains a random identifier only; the server hashes that identifier and stores the Supabase access/refresh-token bundle encrypted with AES-256-GCM in `public.karacterhub_auth_sessions`. Supabase Auth continues to own user identity and refresh-token validity; this application table is the server-side storage needed by the BFF. It is not a replacement for Supabase Auth.
 
-Configure `KARACTERHUB_SESSION_ENCRYPTION_KEY` as a server-only Vercel environment variable. Generate a 32-byte key using `openssl rand -base64 32`; the application expects Base64 that decodes to exactly 32 bytes. Do not use a `VITE_` prefix, commit the value, or reuse it in untrusted preview/editor environments. Also configure the server-only Supabase secret/service-role key used by the session store. The BFF session migration is a review draft and has not been applied to the hosted database; production rollout requires the migration, key, callback allowlist and end-to-end tests.
+Configure `KARACTERHUB_SESSION_ENCRYPTION_KEY` as a server-only Vercel environment variable. Generate a 32-byte key using `openssl rand -base64 32`; the application expects Base64 that decodes to exactly 32 bytes. Verify the exact variable name, Base64 format, Production environment scope and latest deployment before assuming it is active. Do not use a `VITE_` prefix, commit the value, or reuse it in untrusted preview/editor environments. Also configure the server-only Supabase secret/service-role key used by the session store. The BFF session migration is a review draft and has not been applied to the hosted database; production rollout requires the migration, key, callback allowlist and end-to-end tests.
 
 The live Supabase project currently has no `public.karacterhub_auth_sessions` table. Do not apply the migration without separate explicit approval.
 
