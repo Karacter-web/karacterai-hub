@@ -1,6 +1,6 @@
 # Karacter Hub architecture: current state and approved target
 
-Updated 2026-12-08. This document describes the repository state observed during the architecture sanitation branch and the target explicitly approved by the project owner.
+Updated 2026-12-10. This document describes the repository state observed during the architecture sanitation branch and the target explicitly approved by the project owner.
 
 ## Authority and ownership
 
@@ -29,7 +29,7 @@ TanStack Start does not require Supabase, provision a database, or require Supab
 
 ## Current authentication state
 
-The sanitation branch now implements an opaque-cookie BFF, encrypted server-side token storage and server API routes for workspace/admin data. The production branch remains on the legacy browser-session architecture until the approved branch is merged and deployed. The BFF migration SQL is prepared but not applied remotely, its encryption key is not configured in Vercel, and the Supabase Auth redirect allowlist still needs the new callback URL.
+The sanitation branch now implements an opaque-cookie BFF, encrypted server-side token storage and server API routes for workspace/admin data. The production branch remains on the legacy browser-session architecture until the approved branch is merged and deployed. The BFF migration SQL is prepared but not applied remotely. The owner has reported adding the session-encryption secret to Vercel, but its exact variable name, value format (32 decoded bytes), and environment scope have not been independently verified. Supabase Auth callback allowlist entries also remain unverified.
 
 ## Approved BFF target
 
