@@ -11,13 +11,11 @@ describe("global Gemini assistant authorization", () => {
     });
   });
 
-  it("rejects an administrator before entering the Gemini runtime", async () => {
+  it("allows an administrator to use the global Gemini assistant", async () => {
     const checkAdminRole = vi.fn().mockResolvedValue({ data: true, error: null });
 
     await expect(assertGlobalAssistantAccess(checkAdminRole)).resolves.toEqual({
-      allowed: false,
-      status: 403,
-      message: "Administrator accounts cannot access the global AI assistant.",
+      allowed: true,
     });
   });
 
