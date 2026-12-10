@@ -89,4 +89,4 @@ $$;
 revoke all on function public.karacterhub_claim_auth_session_refresh(text, integer) from public, anon, authenticated;
 revoke all on function public.karacterhub_release_auth_session_refresh(text, uuid) from public, anon, authenticated;
 grant execute on function public.karacterhub_claim_auth_session_refresh(text, integer) to service_role;
-grant execute on function public.karacterhub_release_auth_session_refresh(text) to service_role;
+grant execute on function public.karacterhub_release_auth_session_refresh(text, uuid) to service_role;
