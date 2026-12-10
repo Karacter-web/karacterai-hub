@@ -1,7 +1,9 @@
--- Server-managed BFF sessions. This migration is prepared for review only;
--- do not apply it to the hosted project without explicit approval.
+-- Server-managed opaque BFF sessions.
+-- Supabase access/refresh tokens are encrypted by the application with AES-256-GCM.
+-- Review copy of the versioned migration. The migration file is authoritative.
+-- Do not apply to the hosted project without explicit approval.
 
-create table if not exists public.karacterhub_auth_sessions (
+create table public.karacterhub_auth_sessions (
   session_hash text primary key
     check (session_hash ~ '^[0-9a-f]{64}$'),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -13,7 +15,9 @@ create table if not exists public.karacterhub_auth_sessions (
   access_token_expires_at timestamptz not null,
   expires_at timestamptz not null,
   refresh_lock_until timestamptz,
-  user_agent_hash text,
+  refresh_lock_id uuid,
+  user_agent_hash text
+    check (user_agent_hash is null or user_agent_hash ~ '^[0-9a-f]{64}$'),
   created_at timestamptz not null default now(),
   last_seen_at timestamptz not null default now(),
   revoked_at timestamptz,
@@ -21,18 +25,18 @@ create table if not exists public.karacterhub_auth_sessions (
     check (expires_at > created_at)
 );
 
-create index if not exists karacterhub_auth_sessions_user_active_idx
+create index karacterhub_auth_sessions_user_active_idx
   on public.karacterhub_auth_sessions (user_id, expires_at desc)
   where revoked_at is null;
 
-create index if not exists karacterhub_auth_sessions_expiry_idx
+create index karacterhub_auth_sessions_expiry_idx
   on public.karacterhub_auth_sessions (expires_at)
   where revoked_at is null;
 
 alter table public.karacterhub_auth_sessions enable row level security;
 
 revoke all on table public.karacterhub_auth_sessions from public, anon, authenticated;
-grant all on table public.karacterhub_auth_sessions to service_role;
+grant select, insert, update on table public.karacterhub_auth_sessions to service_role;
 
 comment on table public.karacterhub_auth_sessions is
   'Server-only opaque BFF sessions. Supabase access and refresh tokens are AES-256-GCM encrypted; browser receives only a random session cookie.';
@@ -41,45 +45,49 @@ create or replace function public.karacterhub_claim_auth_session_refresh(
   p_session_hash text,
   p_lock_seconds integer default 30
 )
-returns boolean
+returns uuid
 language plpgsql
 security invoker
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
-  claimed_count integer;
+  claimed_lock_id uuid;
 begin
-  if p_session_hash !~ '^[0-9a-f]{64}$' then
-    return false;
+  if p_session_hash is null or p_session_hash !~ '^[0-9a-f]{64}$' then
+    return null;
   end if;
 
   update public.karacterhub_auth_sessions
-  set refresh_lock_until = now() + make_interval(secs => greatest(5, least(p_lock_seconds, 60)))
+  set refresh_lock_until = now() + make_interval(secs => greatest(5, least(coalesce(p_lock_seconds, 30), 60))),
+      refresh_lock_id = gen_random_uuid()
   where session_hash = p_session_hash
     and revoked_at is null
     and expires_at > now()
-    and (refresh_lock_until is null or refresh_lock_until < now());
+    and (refresh_lock_until is null or refresh_lock_until < now())
+  returning refresh_lock_id into claimed_lock_id;
 
-  get diagnostics claimed_count = row_count;
-  return claimed_count = 1;
+  return claimed_lock_id;
 end;
 $$;
 
 create or replace function public.karacterhub_release_auth_session_refresh(
-  p_session_hash text
+  p_session_hash text,
+  p_lock_id uuid
 )
 returns void
 language sql
 security invoker
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
   update public.karacterhub_auth_sessions
-  set refresh_lock_until = null
+  set refresh_lock_until = null,
+      refresh_lock_id = null
   where session_hash = p_session_hash
+    and refresh_lock_id = p_lock_id
     and revoked_at is null;
 $$;
 
 revoke all on function public.karacterhub_claim_auth_session_refresh(text, integer) from public, anon, authenticated;
-revoke all on function public.karacterhub_release_auth_session_refresh(text) from public, anon, authenticated;
+revoke all on function public.karacterhub_release_auth_session_refresh(text, uuid) from public, anon, authenticated;
 grant execute on function public.karacterhub_claim_auth_session_refresh(text, integer) to service_role;
-grant execute on function public.karacterhub_release_auth_session_refresh(text) to service_role;
+grant execute on function public.karacterhub_release_auth_session_refresh(text, uuid) to service_role;
