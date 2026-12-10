@@ -5,8 +5,8 @@ export type GlobalAssistantAccessResult =
 type AdminRoleCheck = () => PromiseLike<{ data: boolean | null; error: unknown }>;
 
 /**
- * Fail-closed authorization gate shared by every Gemini-backed user entry point.
- * Only a verified non-admin account is allowed to enter the global assistant.
+ * Fail-closed role-service health check shared by Gemini-backed entry points.
+ * Every authenticated account, including administrators, may use global Gemini.
  */
 export async function assertGlobalAssistantAccess(
   checkAdminRole: AdminRoleCheck,
@@ -20,14 +20,7 @@ export async function assertGlobalAssistantAccess(
         message: "Your account role could not be verified.",
       };
     }
-    if (isAdmin === true) {
-      return {
-        allowed: false,
-        status: 403,
-        message: "Administrator accounts cannot access the global AI assistant.",
-      };
-    }
-    if (isAdmin !== false) {
+    if (typeof isAdmin !== "boolean") {
       return {
         allowed: false,
         status: 503,
