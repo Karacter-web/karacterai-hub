@@ -1,5 +1,6 @@
 name: OSV dependency vulnerability scan
 
+# Re-run by pushing to this audit branch or using the Actions UI.
 on:
   push:
     branches:
