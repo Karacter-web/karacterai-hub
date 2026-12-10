@@ -23,11 +23,13 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
-// Authentication currently has two explicit boundaries:
-// - the browser Supabase session guards the client-rendered authenticated route tree;
-// - API handlers call authenticateRequest(request) to validate the supplied bearer token.
-// Do not add a global bearer-token middleware: it would not replace either boundary
-// and would incorrectly assume every request is a server-function invocation.
+// Authentication is managed by the Karacter Hub BFF:
+// - the browser receives an opaque HttpOnly session cookie, never Supabase tokens;
+// - API handlers call authenticateRequest(request), which loads/decrypts the server-side
+//   session and creates a user-scoped Supabase client for RLS-protected operations;
+// - unsafe API requests enforce same-origin and double-submit CSRF checks in the BFF.
+// This Start middleware's CSRF helper applies to server functions only; it is not the
+// authentication or CSRF boundary for file-route API handlers.
 export const startInstance = createStart(() => ({
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

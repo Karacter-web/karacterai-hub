@@ -4,6 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
 import { authenticateRequest } from "@/lib/supabase-auth.server";
+import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
+import {
+  acquireVoiceSessionLease,
+  enforceVoiceSessionStartLimit,
+  releaseVoiceSessionLease,
+  RateLimitExceededError,
+} from "@/lib/ai-rate-limit.server";
 
 const POLICY_VERSION = "voice-v1";
 const requestSchema = z.discriminatedUnion("action", [
@@ -84,7 +91,21 @@ export const Route = createFileRoute("/api/voice/session")({
             .in("status", ["created", "active"]);
 
           if (error) return failure(500, "The voice session could not be closed.");
+          try {
+            await releaseVoiceSessionLease(user.id, body.data.sessionId);
+          } catch (releaseError) {
+            console.error("[voice] Could not release the rate-limit session lease.", releaseError);
+          }
           return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+        }
+
+        // All authenticated accounts, including administrators, may use global
+        // Gemini. Fail closed if the account-role service cannot be verified.
+        const assistantAccess = await assertGlobalAssistantAccess(
+          () => supabase.rpc("is_admin"),
+        );
+        if (!assistantAccess.allowed) {
+          return failure(assistantAccess.status, assistantAccess.message);
         }
 
         const apiKey = process.env["ELEVENLABS_API_KEY"]?.trim();
@@ -121,6 +142,39 @@ export const Route = createFileRoute("/api/voice/session")({
           return failure(403, "Review and accept the voice privacy notice before starting.");
         }
 
+        const sessionId = crypto.randomUUID();
+        let leaseAcquired = false;
+        const releaseLease = async () => {
+          if (!leaseAcquired) return;
+          try {
+            await releaseVoiceSessionLease(user.id, sessionId);
+          } catch (releaseError) {
+            console.error("[voice] Could not release the rate-limit session lease.", releaseError);
+          }
+          leaseAcquired = false;
+        };
+
+        try {
+          await enforceVoiceSessionStartLimit(user.id);
+          leaseAcquired = await acquireVoiceSessionLease(user.id, sessionId);
+          if (!leaseAcquired) {
+            return failure(409, "You already have an active voice session. End it before starting another.");
+          }
+        } catch (error) {
+          if (error instanceof RateLimitExceededError) {
+            return new Response(JSON.stringify({ error: error.message }), {
+              status: 429,
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-store",
+                "Retry-After": String(Math.max(1, error.retryAfterSeconds)),
+              },
+            });
+          }
+          console.error("[voice] Rate-limit enforcement failed.", error);
+          return failure(503, "Live voice is temporarily unavailable. Please try again.");
+        }
+
         const tokenUrl = new URL("https://api.elevenlabs.io/v1/convai/conversation/token");
         tokenUrl.searchParams.set("agent_id", engineId);
 
@@ -130,6 +184,7 @@ export const Route = createFileRoute("/api/voice/session")({
         });
         if (!tokenResponse.ok) {
           console.error("[voice] ElevenLabs token request failed.", tokenResponse.status);
+          await releaseLease();
           return failure(502, "The voice provider could not start a session. Please try again.");
         }
 
@@ -141,6 +196,7 @@ export const Route = createFileRoute("/api/voice/session")({
           typeof tokenPayload.conversation_id !== "string" ||
           !tokenPayload.conversation_id.startsWith("conv_")
         ) {
+          await releaseLease();
           return failure(502, "The voice provider returned an invalid session.");
         }
 
@@ -148,6 +204,7 @@ export const Route = createFileRoute("/api/voice/session")({
         const { data: session, error: sessionError } = await supabaseAdmin
           .from("voice_sessions")
           .insert({
+            id: sessionId,
             user_id: user.id,
             conversation_id: conversation.id,
             consent_event_id: latestConsent.id,
@@ -160,6 +217,7 @@ export const Route = createFileRoute("/api/voice/session")({
 
         if (sessionError || !session) {
           console.error("[voice] Could not create the owned voice session.", sessionError);
+          await releaseLease();
           return failure(500, "Your voice session could not be saved.");
         }
 

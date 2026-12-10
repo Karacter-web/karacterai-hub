@@ -1,12 +1,13 @@
 # Karacter Hub — Agent Development Rules
 
-## Project authority and infrastructure
+## Project authority
 
-- This repository is the source of truth for application code and database change history.
-- Use the user's independently managed external Supabase project as the authoritative backend. Do not substitute, provision, migrate to, or depend on Lovable Cloud Supabase or a Lovable-managed database unless the user explicitly directs it.
-- Lovable is an optional development/editor integration, not the owner or authority for this repository's database, schema, credentials, or deployment architecture.
-- Do not call Lovable connectors, Lovable Secrets, or Lovable AI Gateway as a required infrastructure dependency unless the current implementation and the user's explicit architecture decision require it.
-- When a project instruction conflicts with the user's explicit architecture or a more recent decision, follow the user's decision and update this file to remove the stale instruction.
+- This repository is the source of truth for application code and reviewed database migrations.
+- The independently managed Supabase project identified by `supabase/config.toml` is the authoritative backend for Auth, PostgreSQL and Storage. TanStack Start does not provision or require a database provider.
+- Lovable.dev is an optional editor/development collaborator only. It is not the project owner, production runtime, database authority, secrets manager, AI provider, or deployment authority.
+- Never provision, connect to, or migrate to Lovable Cloud. Never treat editor preview state, editor telemetry, injected environment values, or preview credentials as production truth.
+- Never send production secrets to Lovable.dev, a preview iframe, Codespaces, or any development agent. Do not copy production environment variables into Preview or Development environments unless the user explicitly authorizes a specific public/non-sensitive variable.
+- The hCaptcha production-only configuration is intentional and user-controlled. Do not change its code, sitekey/secret handling, environment targeting, verification behavior, Supabase Auth settings, or related Vercel settings without a separate explicit instruction. Do not add hCaptcha credentials to development or editor-preview environments.
 
 ## Mandatory research-first development protocol
 
@@ -33,58 +34,69 @@
 - Maintain a documented exception when a provider requires its own domain, hostname, callback, or resource naming scheme. Keep the provider's identity visible in internal configuration and diagnostics while presenting a consistent Karacter Hub experience to end users.
 - Karacter Hub must remain the primary product identity in operational interfaces and user-facing workflows. Do not make unsupported claims that Karacter Hub owns or operates underlying third-party infrastructure.
 
-## Supabase CLI and database workflow
+## Approved application architecture
 
-- Use the Supabase CLI for database schema management, migrations, local development, type generation, and approved deployment workflows.
-- The CLI is a development tool. Keep it in `devDependencies`, pin it through the repository's selected package manager and lockfile, and use the repository-pinned CLI (for example, through the documented package script or package-manager execution command) so contributors and agents use the repository's version.
-- Use the external Supabase project ID configured for this repository. Verify the project reference before any remote operation; never rely on a project selected implicitly by another platform.
-- Before proposing database changes, inspect the current schema and migration history when authorized; never assume the external database is empty. Represent changes as reviewed, version-controlled migrations under `supabase/migrations/` rather than silently editing the live database.
-- Safe local commands include `npx supabase init` (only if not already initialized), `npx supabase start`, `npx supabase migration new <name>`, `npx supabase db diff`, and `npx supabase gen types`, provided they invoke the repository-pinned CLI and match the package-manager setup.
-- Treat remote database operations as production-impacting. Verify the configured project reference and obtain explicit user approval before applying remote migrations or running destructive SQL. Review the migration and preview, and confirm backup/rollback strategy. Never assume a dry run detects all live-schema drift.
-- Never delete or rewrite existing migrations to hide a conflict; investigate first and add a forward corrective migration when needed. Never switch this project to Lovable Cloud.
-- Generate and commit database types from the validated local schema after its migrations represent the complete intended schema. Generate types from the external project only after the schema change is approved and applied to the intended environment.
+- Frontend and application server: TanStack Start, React, Vite and Nitro.
+- Hosting/deployment: Vercel.
+- Database and authentication provider: the user's external Supabase project.
+- Global Karacter AI inference: direct Google Gemini Developer API from trusted server-side code, using the existing `GEMINI_API_KEY`. Do not route global chat through Lovable AI Gateway or Vercel AI Gateway.
+- Voice: preserve the existing approved ElevenLabs integration.
+- Do not add Express, Render, a second application backend, a second database host, or a separate AI gateway.
+- Supabase Edge Functions are optional, not a TanStack Start requirement. Use TanStack Start server routes for application backend operations unless a separately justified Supabase-hosted function is required.
+- Keep provider calls and privileged operations server-side. Use user-scoped Supabase clients and RLS for normal user data access.
 
-## AI provider and administration boundaries
+## Authentication target and transition rules
 
-- The global Karacter AI assistant uses the Google Gemini Developer API directly from trusted server-side code. Gemini is the only approved inference provider for the global assistant unless the user explicitly changes this decision.
-- Keep `GEMINI_API_KEY` server-side only. Never expose it to browser code, client bundles, public configuration, logs, or client-visible responses.
-- Do not route global-user inference through Lovable AI Gateway, Vercel AI Gateway, an external Admin AI gateway, Render, or another provider.
-- The global assistant must be available to all authenticated users, including administrators, subject to the same user-scoped data ownership and authorization rules.
-- The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL dependency are retired targets for removal. Do not extend, recreate, or add dependencies to that subsystem.
-- Preserve independent administrative capabilities such as user/role management, audit logs, Supabase administration, and other explicitly retained controls. Inspect shared routes before removing code; do not delete unrelated admin functionality.
-- Do not create a second assistant, gateway, agent runtime, or duplicate Gemini credential as part of routine feature work.
-- Keep all provider calls and credentials server-side. Validate the authenticated user and required role on every protected server operation.
-- Monitoring and operational diagnostics are separate from the retired Admin AI subsystem. They must not depend on Guardian, Render, or an external agent gateway.
+- The approved target is a server-managed BFF: opaque, random, HttpOnly session cookies; Supabase access/refresh tokens retained only in an encrypted server-side session store; refresh and rotation; logout/revocation; expiry; OAuth state and PKCE; CSRF and origin validation.
+- The browser must not receive or persist Supabase access/refresh tokens once the BFF migration is complete.
+- The sanitation branch now contains the BFF implementation and server-side API data paths. The session-store migration is not applied to the hosted project. The owner has reported adding the session-encryption secret to Vercel, but its exact variable name, value format (32 decoded bytes), and environment scope have not been independently verified. Supabase Auth callback allowlist entries also remain unverified. Do not deploy or claim production readiness until the schema prerequisite, environment configuration, callback allowlists, and end-to-end tests are verified. The default production branch remains on its pre-BFF architecture until an approved merge and rollout.
+- Migrate every authenticated route, API endpoint, OAuth callback, voice flow, admin operation and data client consistently. Do not introduce a partial cookie flow alongside old browser bearer-token paths.
+- Use user-scoped Supabase JWTs for RLS. Do not use the service-role key as a shortcut for user-scoped operations.
+- Any session-store schema or migration must be reviewed and tested locally first. No remote migration, data rewrite, reset, or production auth-setting change without explicit approval.
+- Use official, version-compatible documentation for TanStack Start, Nitro, Supabase Auth and all libraries involved. Do not assume Next.js middleware examples apply to TanStack Start.
 
-## Security, sensitive operations, and error handling
+## Admin and AI boundaries
 
-- Never commit API keys, service-role/secret keys, OAuth tokens, webhook secrets, database passwords, or production environment files.
-- Keep privileged credentials server-side only. Never expose Supabase service-role/secret keys in browser bundles or client-visible API responses.
-- Prefer authenticated user JWTs and RLS for normal application operations. Use service-role access only in narrowly scoped trusted server code when required.
-- Do not store decrypted credentials in application tables, browser storage, logs, telemetry, or audit metadata. Store only secret references and non-sensitive metadata in the database.
-- Verify provider credentials before replacing an active credential. Do not return secret values from connection-verification APIs.
-- Apply least privilege to OAuth scopes, MCP tools, n8n workflow permissions, database grants, and service accounts. Default new tool permissions to denied.
-- Treat user-facing error responses as a security boundary. Return stable Karacter Hub error identifiers and safe, actionable messages; do not expose stack traces, raw SQL errors, internal file paths, environment values, access tokens, database hostnames, provider secrets, or implementation details to unauthorised clients.
-- Preserve detailed diagnostic information in access-controlled server-side logs and monitoring, with appropriate redaction of credentials and personal data. Sanitising a client response must not mean suppressing internal diagnostics.
-- Do not misrepresent provider failures or conceal information required for consent, legal attribution, security notices, or informed user decisions. Distinguish internal diagnostics from user-facing error presentation.
-- Validate inputs, enforce authorization at the server boundary, rate-limit sensitive endpoints where appropriate, verify webhook signatures, and audit privileged actions. Naming prefixes and branded error messages are not substitutes for security controls.
+- The legacy Admin AI / Guardian gateway subsystem and its separate Render PostgreSQL service are retired. Do not extend, repair, provision, or reintroduce that subsystem.
+- Preserve independent Admin capabilities that do not depend on the removed gateway: user/account management, role checks, audit logs, and independently working Connect/Secrets functionality. Audit each dependency before removal; do not delete a shared route or module wholesale if it also serves these features.
+- Global Gemini chat is available to every authenticated account, including administrators. Verify the BFF session and fail closed if authentication or required role-service health checks fail.
+- Keep `GEMINI_API_KEY` server-only. Never expose it in browser bundles, client responses, logs, documentation, or VITE-prefixed variables.
+- Remove stale Guardian/Render instructions, gateway configuration, generated gateway types and unused packages only after checking all imports, routes, tests, workflows and deployment references.
 
-## Application architecture
+## Supabase and migration workflow
 
-- Keep the app on the TanStack Start / React / Vite / Vercel path unless the user explicitly approves a stack change.
-- Use the external Supabase project for authentication and user data.
-- Keep privileged server operations in server-only modules and routes. Validate the user's session and admin role before administrative operations.
-- Admin pages stay inside the authenticated route tree, verify access with Supabase `is_admin()`, and rely on database RLS for data access.
-- The authenticated workspace shell lives in `src/components/karacter/workspace-shell.tsx` so conversation navigation and account controls remain consistent across protected pages.
-- Keep the AI provider and gateway choice aligned with the user's latest explicit decision. Do not silently switch providers, route inference through Lovable, or add another gateway.
-- Keep existing packages and working build configuration in place unless a documented audit demonstrates that a change is necessary and the user has approved the relevant scope. Do not perform opportunistic dependency upgrades, package removals, or broad cleanup as part of an unrelated feature request.
-- Prefer incremental, evidence-based refactoring: preserve verified working behavior, change only what the requirement needs, avoid duplicate implementations, and remove obsolete code only after checking all imports, call sites, scripts, runtime paths, tests, and deployment references.
+- Verify the Supabase CLI version with `npx supabase --version` before schema work. Generate migration filenames with `npx supabase migration new <name>`; never invent or hand-number migration filenames. Use the CLI for local schema validation and type generation. Remote workflows require explicit approval.
+- Verify the external project reference before any remote operation; never rely on an implicit platform/editor link.
+- Inspect actual live schema and migration history before designing changes. The current migration chain is known not to reproduce the full hosted schema; do not reset or push blindly.
+- Keep schema changes in reviewed, version-controlled files under `supabase/migrations/`. Never delete or rewrite migration history to hide conflicts.
+- No remote migration, migration repair, destructive SQL, database reset, or production data rewrite without explicit user approval for that operation.
+- Generate database types only from a validated schema baseline and review the diff before committing.
+- Preserve RLS and least-privilege grants. Prefer authenticated user JWTs for user-owned data. Service-role use must be narrowly scoped to trusted server operations.
 
-## Git and delivery
+## Secrets, security and privacy
 
-- Work directly on `main` when the user explicitly asks for direct-main development. Otherwise use a focused branch.
-- Do not create a new branch when the user has explicitly requested work on `main`.
-- Do not force-push, rebase, amend, or squash commits already published to the shared repository.
-- Make small, reviewable commits with clear messages. Read back changed files and verify the resulting commit before reporting completion.
-- Run the relevant lint, type-check, and test commands when the environment supports them. Clearly distinguish checks that passed from checks that were not run.
-- Do not claim a feature is complete based only on a successful build. Verify its runtime behavior or clearly report what remains untested.
+- Never commit API keys, service-role/secret keys, OAuth tokens, webhook secrets, database passwords, production environment files, or decrypted credentials.
+- Never log passwords, cookies, access/refresh tokens, OAuth codes, API keys, hCaptcha secrets, raw authorization headers, or decrypted Vault values.
+- Redact personal data and provider payloads from operational logs. Keep diagnostic detail access-controlled.
+- Validate authorization on every server operation; hidden UI controls are not access control.
+- Verify webhook signatures, enforce request size/time limits, rate-limit sensitive endpoints where appropriate, and audit privileged actions.
+- Do not expose raw stack traces, SQL errors, internal paths, environment values, or provider secrets to unauthorised clients.
+
+## Development and package management
+
+- Use npm as the single package manager. Keep `package-lock.json` authoritative; remove alternative lockfiles only after a valid npm install/lockfile update and CI verification.
+- Align local, CI and Vercel Node.js versions to the repository's explicitly selected supported version.
+- Keep the app on TanStack Start / React / Vite / Nitro / Vercel unless the user approves a stack change.
+- Replace Lovable-specific build/runtime integrations with standard supported Tanstack/Vite/Nitro configuration only after verifying the installed package versions and deployment output.
+- Remove editor preview auth brokers and editor telemetry from the application runtime. Do not remove ordinary application error handling or create a telemetry dependency on the editor.
+- Do not make opportunistic dependency upgrades. Remove only dependencies proven obsolete after checking imports, package scripts, generated code, tests and lockfiles.
+- Preserve the existing Karacter Hub UI, routing, branding and working features. Prefer small, reviewable changes.
+
+## Validation and Git delivery
+
+- Work on a focused feature branch unless the user explicitly directs work on `main`. Never merge or deploy without approval.
+- Keep production Vercel configuration and the live Supabase database unchanged during branch development.
+- Run relevant type checks, tests, lint and production builds where the available environment supports them. Report precisely what ran and what was not run.
+- Do not claim completion based only on a successful build; verify runtime behavior or state the limitation.
+- Do not force-push, rebase, amend or squash commits already published to the shared repository.
+- Read back every changed file and verify the resulting commit.
