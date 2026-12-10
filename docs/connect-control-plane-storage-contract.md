@@ -2,6 +2,27 @@
 
 This document defines the storage contract for the independent Karacter Hub Connect capability. The user's external Supabase project is authoritative. Schema and function changes must be represented by reviewed migrations in this repository and applied only after explicit approval; Lovable.dev is not the database deployment authority.
 
+## Why durable storage is required
+
+The current external Supabase project has application tables for profiles, conversations, messages, user roles, and admin audit logs. It does not currently have an integration connection registry or tool-permission registry. OAuth tokens, API keys, refresh tokens, and webhook secrets must not be placed in those user-facing tables or in browser storage.
+
+## Required server-side data model
+
+Create an admin-managed connection registry with these fields:
+
+- Connection ID (UUID primary key)
+- Provider identifier from a server-side allowlist
+- Connection kind (oauth, api_key, or webhook)
+- Display name and non-secret provider metadata
+- Connection status and timestamps (connected_at, last_verified_at, revoked_at)
+- Vault secret ID only; never the credential itself
+- OAuth scopes granted, when applicable
+- Creator/updater user IDs and a sanitized last-error code
+
+Create a separate MCP tool-permission registry keyed by connection and tool identifier. Permissions must default to denied; an administrator must explicitly enable each tool. Do not infer permissions from the provider connection being active.
+
+Enable RLS on both tables. Only administrators should be able to view/manage connection metadata. Credential values must be accessed only by trusted server code, not by direct browser table access.
+
 ## Current status
 
 The connected Supabase project has application tables for profiles, conversations, messages, user roles and admin audit logs. The complete integration connection registry and tool-permission registry described below have not been verified as deployed. The unused credential-provider adapter that referenced non-existent Vault RPC wrappers has been removed with the legacy Admin AI subsystem. No agent credential-grant lifecycle is currently implemented; do not report one as operational.
