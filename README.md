@@ -32,7 +32,7 @@ npx supabase --version
 npx supabase config validate
 ```
 
-The Supabase CLI is a project dev dependency. npm is the package manager for this repository; `package-lock.json` is authoritative. The legacy Bun lockfile will be reconciled during the package-manager cleanup.
+The Supabase CLI is a project dev dependency. npm is the package manager for this repository; `package-lock.json` is authoritative. `package-lock.json` is authoritative. This repository uses npm only.
 
 This checkout already has a root workspace with `supabase/config.toml` and `supabase/migrations/`. Verify those exist; do not run `supabase init` over this workspace. Only run `npx supabase init` in a checkout that does not yet have a Supabase workspace. Initialization creates local configuration; it does not authenticate or link a hosted project.
 
@@ -74,7 +74,7 @@ npx supabase stop
 
 ### Supabase TypeScript types
 
-The authoritative generated database type file is `src/integrations/supabase/types.ts`. The browser client, server client, auth middleware, and admin data code import its `Database` type. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
+The authoritative generated database type file is `src/integrations/supabase/types.ts`. The server-side Supabase clients, BFF session code, and admin data code import its `Database` type. Browser-side token persistence is being removed as part of the BFF rollout. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
 
 Generate TypeScript types from the **local** database after the local stack is running and its migrations represent the complete intended schema:
 
@@ -123,15 +123,28 @@ For command details, see the official [CLI workflows](https://supabase.com/docs/
 1. Use the connected external Supabase project for authentication and user data.
 2. Enable email/password authentication and configure Google and GitHub OAuth providers and callback URLs in the Supabase dashboard.
 3. Configure the Supabase Auth site URL as `https://karacterhub.xyz`. Add the following redirect URLs and any needed preview URL explicitly; avoid broad production wildcards:
-   - `https://karacterhub.xyz/auth`
-   - `https://karacter-hub.vercel.app/auth`
+   - `https://karacterhub.xyz/auth` (application auth page / legacy redirect)
+   - `https://karacter-hub.vercel.app/auth` (application auth page / legacy redirect)
    - `http://localhost:5173/auth` for local development
+   - `https://karacterhub.xyz/api/auth/callback`
+   - `https://www.karacterhub.xyz/api/auth/callback`
+   - `https://karacter-hub.vercel.app/api/auth/callback`
+   - `http://localhost:5173/api/auth/callback` for local BFF development
+   The `/api/auth/callback` URLs are required by the server-managed BFF. Keep existing entries until rollout is complete; verify the live dashboard allowlist before rollout.
 4. Add the project URL and publishable key as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the project ID in the corresponding `*_SUPABASE_PROJECT_ID` variables.
 5. hCaptcha is intentionally configured for Production only. Preserve the existing production-only sitekey, secret, hostname allowlist, and fail-closed verification behaviour. Do not add hCaptcha credentials or enable the challenge in Lovable preview, local development, Codespaces, or Vercel Preview. Do not modify this policy without explicit authorization.
 
-The admin Secrets page stores values with `vault.create_secret()` through admin-only database functions. Apply the tracked Vault migration only after verifying the external project's schema and migration history and reviewing the migration; do not apply remote migrations without explicit approval. The page lists metadata only and never reads decrypted Vault values.
+The admin Secrets page stores values in Supabase Vault (`vault.secrets`) through admin-only database functions. Vault stores secret ciphertext on disk and exposes decrypted values only through the privileged `vault.decrypted_secrets` view; the page lists metadata only and never reads decrypted values. The live project inspection found `vault.secrets` but reported zero rows at inspection time. Do not grant browser roles access to decrypted Vault values.
 
 Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `signInWithOAuth`, so the Google and GitHub OAuth start flow is not covered by Supabase's built-in CAPTCHA integration. Do not treat the visible hCaptcha widget as protection for OAuth; evaluate a supported server-side mitigation with Supabase before promising OAuth CAPTCHA enforcement.
+
+## Server-managed authentication (BFF)
+
+The repair branch moves browser authentication to an opaque `HttpOnly` session cookie. The cookie contains a random identifier only; the server hashes that identifier and stores the Supabase access/refresh-token bundle encrypted with AES-256-GCM in `public.karacterhub_auth_sessions`. Supabase Auth continues to own user identity and refresh-token validity; this application table is the server-side storage needed by the BFF. It is not a replacement for Supabase Auth.
+
+Configure `KARACTERHUB_SESSION_ENCRYPTION_KEY` as a server-only Vercel environment variable. Generate a 32-byte key using `openssl rand -base64 32`; the application expects Base64 that decodes to exactly 32 bytes. Do not use a `VITE_` prefix, commit the value, or reuse it in untrusted preview/editor environments. Also configure the server-only Supabase secret/service-role key used by the session store. The BFF session migration is a review draft and has not been applied to the hosted database; production rollout requires the migration, key, callback allowlist and end-to-end tests.
+
+The live Supabase project currently has no `public.karacterhub_auth_sessions` table. Do not apply the migration without separate explicit approval.
 
 ## Global Karacter AI chat runtime
 
@@ -159,7 +172,7 @@ npm run lint
 npm run build
 ```
 
-`bun run test:rls` runs the two-account Supabase row-level-security integration tests. Use two dedicated test accounts in the connected Supabase project and set these local environment variables before running it:
+`npm run test:rls` runs the two-account Supabase row-level-security integration tests. Use two dedicated test accounts in the connected Supabase project and set these local environment variables before running it:
 
 ```sh
 SUPABASE_TEST_USER_A_EMAIL=
@@ -173,4 +186,18 @@ The test creates a temporary conversation and message as account A, verifies acc
 
 ## Retired infrastructure
 
-The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL/Gateway dependency are not part of the approved Karacter Hub architecture and are scheduled for removal. Preserve independent administration features that do not depend on that subsystem. Global Karacter AI is a single Gemini-backed assistant available to all authenticated users, including administrators. Lovable editor/preview integrations are not application infrastructure and must not be required for production builds, authentication, database access or AI inference.
+The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL/Gateway dependency have been removed from the sanitation branch. The production `main` branch retains its prior implementation until the repair branch is reconciled and rolled out. Preserve independent administration features that do not depend on that subsystem. Global Karacter AI is a single Gemini-backed assistant available to all authenticated users, including administrators. Lovable editor/preview integrations are not application infrastructure and must not be required for production builds, authentication, database access or AI inference.
+
+## AI rate limiting
+
+The application server enforces the initial per-user limits through the existing Supabase PostgreSQL project:
+
+- Text: 10 requests/minute and 100 requests/hour.
+- Voice: 5 transcript turns/minute and 3 new sessions/hour.
+- Voice concurrency: one active session per user, maintained by a renewable 15-minute lease.
+
+The rate-limit tables live in the non-exposed `private` schema. Privileged RPC functions are exposed through `public` with execution granted only to `service_role`; browser roles have no direct table or RPC access. Server-generated HMAC identifiers are used instead of storing raw user IDs in rate-limit counters.
+
+Configure `KARACTERHUB_RATE_LIMIT_HMAC_SECRET` as a server-only secret (at least 32 bytes; generate with `openssl rand -hex 32`). Do not add it to any `VITE_*` variable or editor-preview environment. Missing/invalid configuration causes AI rate-limit checks to fail closed. Token-budget policies remain disabled until Gemini usage accounting and reservation/reconciliation are implemented.
+
+The SQL foundation was manually applied to the external Supabase project by the project owner. The corresponding version-controlled migration and database migration-history reconciliation remain separate work; do not run remote migration commands automatically.

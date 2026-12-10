@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { authenticateRequest } from "@/lib/supabase-auth.server";
+import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
+import { enforceTextRequestLimits, maybeCleanupRateLimitData, RateLimitExceededError } from "@/lib/ai-rate-limit.server";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
 import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
@@ -52,28 +54,20 @@ export const Route = createFileRoute("/api/chat/$threadId")({
         const authentication = await authenticateRequest(request);
         if (!authentication.ok) return authentication.response;
 
-        const { data: isAdmin, error: roleError } = await authentication.supabase.rpc("is_admin");
-        if (roleError) return jsonError(503, "Your account role could not be verified.");
-        if (isAdmin === true) {
-          return jsonError(403, "Administrator accounts use the administration console, not global chat.");
+        const assistantAccess = await assertGlobalAssistantAccess(
+          () => authentication.supabase.rpc("is_admin"),
+        );
+        if (!assistantAccess.allowed) {
+          return jsonError(assistantAccess.status, assistantAccess.message);
         }
 
         if (!z.string().uuid().safeParse(params.threadId).success) {
           return jsonError(404, "This conversation is not available.");
         }
 
-        const hostname = new URL(request.url).hostname.toLowerCase();
-        const productionChatHost =
-          process.env["VERCEL_ENV"] === "production" &&
-          [
-            "karacterhub.xyz",
-            "www.karacterhub.xyz",
-            "karacter-hub.vercel.app",
-          ].includes(hostname);
-
-        if (!productionChatHost) {
-          return jsonError(404, "Karacter AI is available on the production app only.");
-        }
+        // Availability is controlled by the server-side GEMINI_API_KEY. Do not
+        // hard-code Production-only host checks: Preview deployments may be used
+        // for validation when their environment is explicitly configured.
         if (!process.env["GEMINI_API_KEY"]?.trim()) {
           return jsonError(503, "Karacter AI is not configured on this deployment.");
         }
@@ -152,7 +146,31 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           ) {
             return jsonError(409, "This message could not be retried safely.");
           }
-        } else {
+        }
+
+        // Every actual generation attempt is charged, including an explicit retry
+        // using an already-persisted message ID. This prevents replay bypasses.
+        try {
+          await enforceTextRequestLimits(user.id);
+          void maybeCleanupRateLimitData();
+        } catch (error) {
+          if (error instanceof RateLimitExceededError) {
+            return Response.json(
+              { error: error.message },
+              {
+                status: 429,
+                headers: {
+                  "Cache-Control": "no-store",
+                  "Retry-After": String(Math.max(1, error.retryAfterSeconds)),
+                },
+              },
+            );
+          }
+          console.error("[ai-rate-limit] Text request enforcement failed.", error);
+          return jsonError(503, "Karacter AI is temporarily unavailable. Please try again.");
+        }
+
+        if (!existingMessage) {
           const { error: insertError } = await supabase.from("messages").insert({
             conversation_id: conversation.id,
             user_id: user.id,

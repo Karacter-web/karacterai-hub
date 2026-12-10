@@ -3,7 +3,7 @@ import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 
 type VoiceConversationProps = {
   conversationId: string;
@@ -17,19 +17,10 @@ type VoiceSessionResponse = {
 };
 
 async function voiceRequest<T>(body: Record<string, string>): Promise<T> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session?.access_token) {
-    throw new Error("Your sign-in has expired. Sign in again to use voice.");
-  }
-
-  const response = await fetch("/api/voice/session", {
+  const response = await karacterFetch("/api/voice/session", {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${data.session.access_token}`,
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    cache: "no-store",
   });
 
   const payload = await response.json().catch(() => null) as (T & { error?: string }) | null;

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Languages, LogOut, Menu, MessageSquare, Plus, Settings } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/karacter/theme-preference";
@@ -20,8 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
-import { karacterSupabase } from "@/integrations/supabase/karacter-client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 import {
   conversationsQueryOptions,
   profileQueryOptions,
@@ -89,23 +88,38 @@ function WorkspaceNavigation({
   const isSettingsPage = pathname.startsWith("/settings");
   const { data: conversations = [] } = useQuery({ ...conversationsQueryOptions(userId), retry: 1, enabled: !isSettingsPage });
   const { data: profile } = useQuery({ ...profileQueryOptions(userId), retry: 1, enabled: !isSettingsPage });
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+
+    const channel = new BroadcastChannel("karacter-auth");
+    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type !== "signed-out") return;
+      void queryClient.cancelQueries().finally(() => {
+        queryClient.clear();
+        onNavigate?.();
+        void navigate({ to: "/auth", replace: true });
+      });
+    };
+
+    return () => channel.close();
+  }, [navigate, onNavigate, queryClient]);
   const [languageError, setLanguageError] = useState("");
   const [accountError, setAccountError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
 
   const createConversation = useMutation({
     mutationFn: async () => {
-      const { data, error } = await karacterSupabase
-        .from("conversations")
-        .insert({ title: "New conversation" })
-        .select("id")
-        .single();
-
-      if (error || !data) {
-        throw new Error("A new conversation could not be opened.");
+      const response = await karacterFetch("/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create-conversation" }),
+      });
+      const result = await response.json().catch(() => null) as { id?: string; error?: string } | null;
+      if (!response.ok || !result?.id) {
+        throw new Error(result?.error ?? "A new conversation could not be opened.");
       }
-
-      return data.id;
+      return result.id;
     },
     onSuccess: async (threadId) => {
       await queryClient.invalidateQueries({ queryKey: conversationsQueryOptions(userId).queryKey });
@@ -116,12 +130,14 @@ function WorkspaceNavigation({
 
   const updateLanguage = useMutation({
     mutationFn: async (language: string) => {
-      const { error } = await karacterSupabase
-        .from("profiles")
-        .upsert({ user_id: userId, preferred_language: language }, { onConflict: "user_id" });
-
-      if (error) {
-        throw new Error("Your language preference could not be saved.");
+      const response = await karacterFetch("/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update-language", language }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(result?.error ?? "Your language preference could not be saved.");
       }
     },
     onSuccess: async () => {
@@ -139,8 +155,13 @@ function WorkspaceNavigation({
     await queryClient.cancelQueries();
     queryClient.clear();
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
+      const response = await karacterFetch("/api/auth/sign-out", { method: "POST" });
+      if (!response.ok) throw new Error("Sign out failed.");
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("karacter-auth");
+        channel.postMessage({ type: "signed-out" });
+        channel.close();
+      }
       onNavigate?.();
       await navigate({ to: "/auth", replace: true });
     } catch {

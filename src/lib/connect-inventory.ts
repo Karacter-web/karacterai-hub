@@ -41,7 +41,7 @@ function isPresent(env: RuntimeEnvironment, name: string): boolean {
 export function buildConnectInventory(env: RuntimeEnvironment): ConnectInventory {
   const supabaseReady = isPresent(env, "SUPABASE_URL") && isPresent(env, "SUPABASE_PUBLISHABLE_KEY");
   const captchaSiteKeyPresent = isPresent(env, "VITE_HCAPTCHA_SITE_KEY");
-  const lovableGatewayPresent = isPresent(env, "LOVABLE_API_KEY");
+  const geminiKeyPresent = isPresent(env, "GEMINI_API_KEY");
   const n8nConfigured = isPresent(env, "N8N_BASE_URL") && isPresent(env, "N8N_API_KEY");
   const vercelEnvironment = env["VERCEL_ENV"];
   const environment: ConnectInventory["environment"] =
@@ -133,16 +133,16 @@ export function buildConnectInventory(env: RuntimeEnvironment): ConnectInventory
         credentialLabel: "Secret managed in Supabase Auth",
       },
       {
-        id: "lovable-ai-gateway",
-        name: "Lovable AI Gateway",
+        id: "karacter-gemini-api",
+        name: "Google Gemini API",
         category: "ai",
-        connectionType: "Gateway API credential",
-        status: lovableGatewayPresent ? "configured" : "missing",
-        summary: "Current server-side AI inference integration.",
+        connectionType: "Server-side API key",
+        status: geminiKeyPresent ? "configured" : "missing",
+        summary: "Direct Gemini inference for the global Karacter AI assistant.",
         configurationSource: "Server runtime environment",
-        detail: "The chat API currently imports the Lovable AI Gateway. This checks only whether LOVABLE_API_KEY exists in this runtime; it does not test inference or expose the key.",
-        credentialStatus: lovableGatewayPresent ? "configured" : "missing",
-        credentialLabel: "Server-only gateway credential",
+        detail: "Presence only. GEMINI_API_KEY is never returned or exposed to browser code. This check does not perform a live model request.",
+        credentialStatus: geminiKeyPresent ? "configured" : "missing",
+        credentialLabel: "Server-only Gemini API key",
       },
       {
         id: "supabase-vault",
@@ -152,7 +152,7 @@ export function buildConnectInventory(env: RuntimeEnvironment): ConnectInventory
         status: "available",
         summary: "Vault extension is installed in the connected Supabase project.",
         configurationSource: "Supabase database extension",
-        detail: "Vault is available at the database level and a server-only credential-provider adapter has been added. It depends on service-role-only RPC wrappers that must still be deployed through Lovable. This page does not read decrypted Vault secrets.",
+        detail: "Vault is available at the database level. The application Vault API uses reviewed server-only RPC wrappers; their deployment and grants must be verified against the tracked migration history before this capability is considered operational. This page does not read decrypted Vault secrets.",
         manageUrl: "https://supabase.com/dashboard/project/rhcxjcklfbiyqtvkxmjt/integrations/vault",
       },
       {

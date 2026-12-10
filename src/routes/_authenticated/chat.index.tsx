@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { karacterSupabase } from "@/integrations/supabase/karacter-client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 import { conversationsQueryOptions } from "@/lib/karacter-queries";
 import { setPendingChatDraft } from "@/lib/pending-chat-draft";
 
@@ -32,16 +32,16 @@ function ChatIndex() {
 
   const createConversation = useMutation({
     mutationFn: async () => {
-      const { data, error: createError } = await karacterSupabase
-        .from("conversations")
-        .insert({ title: "New conversation" })
-        .select("id")
-        .single();
-
-      if (createError || !data) {
-        throw new Error("A new conversation could not be opened. Please try again.");
+      const response = await karacterFetch("/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create-conversation" }),
+      });
+      const result = await response.json().catch(() => null) as { id?: string; error?: string } | null;
+      if (!response.ok || !result?.id) {
+        throw new Error(result?.error ?? "A new conversation could not be opened. Please try again.");
       }
-      return data.id;
+      return result.id;
     },
     onSuccess: async (threadId) => {
       setPendingChatDraft(draft.trim());

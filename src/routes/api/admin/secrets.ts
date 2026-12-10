@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { authenticateRequest } from "@/lib/supabase-auth.server";
@@ -9,6 +8,7 @@ function jsonResponse(body: unknown, status = 200): Response {
     headers: { "Cache-Control": "no-store, max-age=0", Pragma: "no-cache" },
   });
 }
+
 function jsonError(status: number, message: string): Response {
   return jsonResponse({ error: message }, status);
 }
@@ -23,17 +23,6 @@ async function authenticateAdmin(request: Request) {
   }
 
   return { authentication };
-}
-
-function createVaultServiceClient() {
-  const supabaseUrl = process.env["SUPABASE_URL"];
-  const serviceRoleKey = process.env["SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (!supabaseUrl || !serviceRoleKey) return null;
-
-  return createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { "X-Client-Info": "karacter-admin-vault-api" } },
-  });
 }
 
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -63,22 +52,12 @@ function validNameAndSecret(body: Record<string, unknown>) {
   );
 }
 
-async function writeAudit(
-  service: NonNullable<ReturnType<typeof createVaultServiceClient>>,
-  adminUserId: string,
-  action: string,
-  targetId: string,
-) {
-  // Audit metadata only: secret values are deliberately never written to logs.
-  const { error } = await service.from("admin_audit_logs").insert({
-    admin_user_id: adminUserId,
-    action,
-    target_id: targetId,
-    details: { subsystem: "supabase_vault" },
-  });
-  return !error;
-}
-
+/**
+ * Vault functions deliberately execute with the authenticated administrator's JWT.
+ * Their SECURITY DEFINER bodies independently require auth.uid() and is_admin().
+ * Do not replace this user-scoped client with the service-role client: that would
+ * remove auth.uid() and cause the database-side authorization guard to reject calls.
+ */
 export const Route = createFileRoute("/api/admin/secrets")({
   server: {
     handlers: {
@@ -86,10 +65,7 @@ export const Route = createFileRoute("/api/admin/secrets")({
         const access = await authenticateAdmin(request);
         if ("response" in access) return access.response;
 
-        const service = createVaultServiceClient();
-        if (!service) return jsonError(503, "Server-side Vault credentials are not configured.");
-
-        const { data, error } = await service.rpc("admin_list_vault_secrets");
+        const { data, error } = await access.authentication.supabase.rpc("admin_list_vault_secrets");
         if (error) return jsonError(503, "Vault secrets could not be loaded.");
         return jsonResponse({ secrets: data ?? [] });
       },
@@ -103,23 +79,18 @@ export const Route = createFileRoute("/api/admin/secrets")({
           return jsonError(400, "Provide a valid name and secret within the allowed length.");
         }
 
-        const service = createVaultServiceClient();
-        if (!service) return jsonError(503, "Server-side Vault credentials are not configured.");
-
-        const { data, error } = await service.rpc("admin_create_vault_secret", {
+        const description =
+          typeof body["description"] === "string" && body["description"].trim().length > 0
+            ? body["description"].trim()
+            : undefined;
+        const { data, error } = await access.authentication.supabase.rpc("admin_create_vault_secret", {
           p_name: (body["name"] as string).trim(),
           p_secret: body["secret"] as string,
-          p_description:
-            typeof body["description"] === "string"
-              ? body["description"].trim() || null
-              : null,
+          ...(description ? { p_description: description } : {}),
         });
         if (error || typeof data !== "string") {
           return jsonError(503, "Vault could not save this secret.");
         }
-
-        const audited = await writeAudit(service, access.authentication.user.id, "vault.secret.created", data);
-        if (!audited) return jsonError(500, "Secret was saved, but its audit record could not be written. Contact an administrator.");
         return jsonResponse({ id: data });
       },
 
@@ -137,22 +108,17 @@ export const Route = createFileRoute("/api/admin/secrets")({
           return jsonError(400, "Provide a valid secret ID, name and replacement value.");
         }
 
-        const service = createVaultServiceClient();
-        if (!service) return jsonError(503, "Server-side Vault credentials are not configured.");
-
-        const { error } = await service.rpc("admin_update_vault_secret", {
+        const description =
+          typeof body["description"] === "string" && body["description"].trim().length > 0
+            ? body["description"].trim()
+            : undefined;
+        const { error } = await access.authentication.supabase.rpc("admin_update_vault_secret", {
           p_id: body["id"],
           p_name: (body["name"] as string).trim(),
           p_secret: body["secret"] as string,
-          p_description:
-            typeof body["description"] === "string"
-              ? body["description"].trim() || null
-              : null,
+          ...(description ? { p_description: description } : {}),
         });
         if (error) return jsonError(503, "Vault could not rotate this secret.");
-
-        const audited = await writeAudit(service, access.authentication.user.id, "vault.secret.rotated", body["id"]);
-        if (!audited) return jsonError(500, "Secret was rotated, but its audit record could not be written. Contact an administrator.");
         return jsonResponse({ updated: true });
       },
 
@@ -165,14 +131,10 @@ export const Route = createFileRoute("/api/admin/secrets")({
           return jsonError(400, "Provide a valid secret ID.");
         }
 
-        const service = createVaultServiceClient();
-        if (!service) return jsonError(503, "Server-side Vault credentials are not configured.");
-
-        const { error } = await service.rpc("admin_delete_vault_secret", { p_id: body["id"] });
+        const { error } = await access.authentication.supabase.rpc("admin_delete_vault_secret", {
+          p_id: body["id"],
+        });
         if (error) return jsonError(503, "Vault could not delete this secret.");
-
-        const audited = await writeAudit(service, access.authentication.user.id, "vault.secret.deleted", body["id"]);
-        if (!audited) return jsonError(500, "Secret was deleted, but its audit record could not be written. Contact an administrator.");
         return jsonResponse({ deleted: true });
       },
     },

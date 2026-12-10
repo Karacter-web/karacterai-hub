@@ -19,9 +19,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { karacterSupabase } from "@/integrations/supabase/karacter-client";
 import { formatMessageWithAttachments, useAssistantComposer } from "@/hooks/use-assistant-composer";
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 import { threadQueryOptions } from "@/lib/karacter-queries";
 import { parseStoredMessage } from "@/lib/stored-message";
 import { takePendingChatDraft } from "@/lib/pending-chat-draft";
@@ -117,18 +116,9 @@ function ConversationRoute() {
     ]);
 
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError)
-        throw new Error("Your session could not be verified. Please sign in again.");
-      const accessToken = sessionData.session?.access_token;
-      if (!accessToken) throw new Error("Your session has expired. Please sign in again.");
-
-      const response = await fetch(`/api/chat/${encodeURIComponent(threadId)}`, {
+      const response = await karacterFetch(`/api/chat/${encodeURIComponent(threadId)}`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, messageId }),
       });
 
@@ -238,19 +228,17 @@ function ConversationRoute() {
 
   async function handleDelete() {
     setDeleteError("");
-    const { error } = await karacterSupabase
-      .from("conversations")
-      .delete()
-      .eq("id", threadId)
-      .eq("user_id", userId);
-
-    if (error) {
-      setDeleteError("This conversation could not be deleted. Please try again.");
+    const response = await karacterFetch(
+      `/api/workspace?resource=conversation&id=${encodeURIComponent(threadId)}`,
+      { method: "DELETE" },
+    );
+    const result = await response.json().catch(() => null) as { error?: string } | null;
+    if (!response.ok) {
+      setDeleteError(result?.error ?? "This conversation could not be deleted. Please try again.");
       return;
     }
 
     setDeleteOpen(false);
-    queryClient.removeQueries({ queryKey: threadQueryOptions(userId, threadId).queryKey });
     await queryClient.invalidateQueries({ queryKey: ["karacter-conversations", userId] });
     await navigate({ to: "/chat" });
   }

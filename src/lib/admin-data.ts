@@ -1,9 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
+import { karacterFetch } from "@/lib/karacter-fetch";
 import type { Database, Json } from "@/integrations/supabase/types";
 
-const ADMIN_USER_PAGE_SIZE = 50;
 const ADMIN_AUDIT_PAGE_SIZE = 100;
 
 export type AdminRole = Database["public"]["Enums"]["app_role"];
@@ -21,12 +20,23 @@ export function isAdminAccessGranted(data: boolean | null, error: unknown): bool
   return error === null && data === true;
 }
 
+async function readAdminData<T>(resource: string): Promise<T> {
+  const response = await karacterFetch(`/api/admin/data?resource=${encodeURIComponent(resource)}`);
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = typeof payload === "object" && payload !== null && "error" in payload &&
+      typeof payload.error === "string" ? payload.error : "Administrator data could not be loaded.";
+    throw new Error(message);
+  }
+  return payload as T;
+}
+
 export function adminAccessQueryOptions(userId: string) {
   return queryOptions({
     queryKey: ["karacter-admin-access", userId],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("is_admin");
-      return isAdminAccessGranted(data, error);
+      const result = await readAdminData<{ isAdmin: boolean }>("access");
+      return isAdminAccessGranted(result.isAdmin, null);
     },
     staleTime: 30_000,
   });
@@ -55,7 +65,6 @@ function parseOverviewMetrics(value: Json): AdminOverviewMetrics {
   }
 
   const generatedAt = record["generated_at"];
-
   return {
     totalUsers: readCount(record["total_users"]),
     totalConversations: readCount(record["total_conversations"]),
@@ -70,12 +79,8 @@ export function adminOverviewQueryOptions() {
   return queryOptions({
     queryKey: ["karacter-admin-overview"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_admin_system_metrics");
-      if (error || data === null) {
-        throw new Error("Platform overview data could not be loaded.");
-      }
-
-      return parseOverviewMetrics(data);
+      const result = await readAdminData<{ metrics: Json }>("overview");
+      return parseOverviewMetrics(result.metrics);
     },
     staleTime: 60_000,
   });
@@ -83,46 +88,32 @@ export function adminOverviewQueryOptions() {
 
 export function adminUsersQueryOptions(pageIndex: number) {
   const page = Math.max(0, Math.floor(pageIndex));
-
   return queryOptions({
     queryKey: ["karacter-admin-users", page],
     queryFn: async () => {
-      const start = page * ADMIN_USER_PAGE_SIZE;
-      const end = start + ADMIN_USER_PAGE_SIZE - 1;
-      const { data: profiles, count, error } = await supabase
-        .from("profiles")
-        .select("user_id, display_name, preferred_language, avatar_url, created_at", {
-          count: "exact",
-        })
-        .order("created_at", { ascending: false })
-        .range(start, end);
-
-      if (error) {
-        throw new Error("The user directory could not be loaded.");
+      const response = await karacterFetch(`/api/admin/data?resource=users&page=${page}`);
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok || !payload || typeof payload !== "object" || !("profiles" in payload)) {
+        const message = payload && typeof payload === "object" && "error" in payload &&
+          typeof payload.error === "string" ? payload.error : "The user directory could not be loaded.";
+        throw new Error(message);
       }
-
-      const userIds = profiles.map((profile) => profile.user_id);
-      if (userIds.length === 0) {
-        return { profiles, rolesByUser: new Map<string, AdminRole[]>(), totalCount: count ?? 0 };
-      }
-
-      const { data: roleRows, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("user_id, role")
-        .in("user_id", userIds);
-
-      if (rolesError) {
-        throw new Error("Account roles could not be loaded.");
-      }
-
-      const rolesByUser = new Map<string, AdminRole[]>();
-      for (const row of roleRows) {
-        const currentRoles = rolesByUser.get(row.user_id) ?? [];
-        currentRoles.push(row.role);
-        rolesByUser.set(row.user_id, currentRoles);
-      }
-
-      return { profiles, rolesByUser, totalCount: count ?? 0 };
+      const result = payload as {
+        profiles: Array<{
+          user_id: string;
+          display_name: string;
+          preferred_language: string;
+          avatar_url: string | null;
+          created_at: string;
+        }>;
+        rolesByUser: Record<string, AdminRole[]>;
+        totalCount: number;
+      };
+      return {
+        profiles: result.profiles,
+        rolesByUser: new Map(Object.entries(result.rolesByUser ?? {})),
+        totalCount: result.totalCount,
+      };
     },
     staleTime: 30_000,
   });
@@ -132,17 +123,15 @@ export function adminAuditQueryOptions() {
   return queryOptions({
     queryKey: ["karacter-admin-audit", ADMIN_AUDIT_PAGE_SIZE],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("admin_audit_logs")
-        .select("id, admin_user_id, action, target_id, details, created_at")
-        .order("created_at", { ascending: false })
-        .limit(ADMIN_AUDIT_PAGE_SIZE);
-
-      if (error) {
-        throw new Error("The audit history could not be loaded.");
-      }
-
-      return data;
+      const result = await readAdminData<{ logs: Array<{
+        id: string;
+        admin_user_id: string;
+        action: string;
+        target_id: string | null;
+        details: Json;
+        created_at: string;
+      }> }>("audit");
+      return result.logs;
     },
     staleTime: 30_000,
   });
