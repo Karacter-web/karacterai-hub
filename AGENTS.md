@@ -9,6 +9,31 @@
 - Never send production secrets to Lovable.dev, a preview iframe, Codespaces, or any development agent. Do not copy production environment variables into Preview or Development environments unless the user explicitly authorizes a specific public/non-sensitive variable.
 - The hCaptcha production-only configuration is intentional and user-controlled. Do not change its code, sitekey/secret handling, environment targeting, verification behavior, Supabase Auth settings, or related Vercel settings without a separate explicit instruction. Do not add hCaptcha credentials to development or editor-preview environments.
 
+## Mandatory research-first development protocol
+
+- Before changing any code, configuration, dependency, database schema, infrastructure definition, or deployment workflow for a development request, first understand the requested outcome and inspect the relevant existing implementation in this repository.
+- Research the latest applicable official documentation for every material framework, library, API, provider, runtime, and platform involved. Prefer the provider's official documentation and release notes; use reputable secondary sources only where official documentation does not answer the question.
+- Verify the documentation applies to the versions actually installed or configured in this repository. Do not assume that an API, configuration option, code example, or feature from a newer release is compatible with the project's installed version.
+- Establish feasibility against the current architecture before implementation. Identify required capabilities, version constraints, provider limitations, security implications, operational costs or constraints where material, and dependencies on existing services.
+- Inspect relevant source files, package scripts, lockfiles, configuration, tests, migrations, and call sites. Search for existing implementations before adding a new package, service, abstraction, endpoint, schema object, or duplicated feature.
+- Determine whether existing code should be extended, refactored, replaced, or retained. Do not refactor or remove working code merely for stylistic preference; justify changes with concrete evidence and assess downstream dependencies.
+- Before substantial work, provide an implementation plan that identifies intended files/resources, changes, reuse strategy, risks, validation steps, and any user decisions still required. Obtain explicit user approval before material architecture changes, destructive operations, production-impacting changes, new paid services, or changes to authentication, authorization, secrets, data ownership, or deployment topology.
+- Do not begin implementation while feasibility, required documentation, existing behavior, or a material architectural decision remains unresolved. Ask one focused clarification when necessary.
+- Record material documentation sources and the versions or release dates checked in the implementation notes or pull request summary. Do not claim documentation research was completed unless it was actually performed.
+- After implementation, run relevant tests, linting, type checks, and builds where supported. Report exactly what ran, what passed, what failed, and what was not run.
+
+## Karacter Hub identity, branding, and naming standard
+
+- Karacter Hub is the primary product identity. Preserve the approved Karacter Hub / Karacter Ai branding, visual language, naming conventions, and established user experience in all new and modified product surfaces.
+- Do not introduce template, scaffold, editor, hosting-provider, or third-party branding into Karacter Hub product interfaces unless explicitly required for a truthful provider attribution, legal notice, consent flow, or user-requested integration.
+- All newly created Karacter Hub-owned code modules, services, workers, jobs, queues, database objects, schemas, storage resources, runtime processes, telemetry service names, secrets references, and other named resources must use a clear `karacterhub` or `KARACTERHUB` identity prefix wherever the underlying platform permits it.
+- Prefer descriptive names such as `karacterhub-agent-worker`, `karacterhub-execution-queue`, `karacterhub-artifacts`, `karacterhub_agent_platform`, and `KARACTERHUB_*`. Follow provider naming restrictions, length limits, reserved names, and existing compatibility requirements; document any necessary exception.
+- Do not rename existing resources blindly. Before renaming, inspect references, integrations, DNS, permissions, deployment configuration, data dependencies, and rollback requirements. Obtain approval for production-impacting renames.
+- Use `karacterhub.xyz` as the primary production domain identity. For Karacter Hub-owned production-facing hosts, prefer subdomains beneath that domain, such as `api.karacterhub.xyz`, `admin.karacterhub.xyz`, `auth.karacterhub.xyz`, `hooks.karacterhub.xyz`, and `preview.karacterhub.xyz`, where the relevant platform and DNS configuration support them.
+- For third-party integrations, use Karacter Hub-owned API endpoints, callback URLs, custom domains, or reverse proxies where supported and architecturally appropriate. Do not pretend that a third party's infrastructure is hosted by Karacter Hub, or break required provider endpoints, OAuth flows, webhook verification, or service-to-service authentication merely to force a Karacter Hub hostname.
+- Maintain a documented exception when a provider requires its own domain, hostname, callback, or resource naming scheme. Keep the provider's identity visible in internal configuration and diagnostics while presenting a consistent Karacter Hub experience to end users.
+- Karacter Hub must remain the primary product identity in operational interfaces and user-facing workflows. Do not make unsupported claims that Karacter Hub owns or operates underlying third-party infrastructure.
+
 ## Approved application architecture
 
 - Frontend and application server: TanStack Start, React, Vite and Nitro.
@@ -73,4 +98,5 @@
 - Keep production Vercel configuration and the live Supabase database unchanged during branch development.
 - Run relevant type checks, tests, lint and production builds where the available environment supports them. Report precisely what ran and what was not run.
 - Do not claim completion based only on a successful build; verify runtime behavior or state the limitation.
+- Do not force-push, rebase, amend or squash commits already published to the shared repository.
 - Read back every changed file and verify the resulting commit.
