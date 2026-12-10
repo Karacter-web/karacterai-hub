@@ -252,7 +252,7 @@ async function readSessionRow(sessionHash: string): Promise<SessionRow | null> {
 async function revokeSessionHash(sessionHash: string): Promise<void> {
   const { error } = await sessionStore
     .from(SESSION_TABLE)
-    .update({ revoked_at: new Date().toISOString(), refresh_lock_until: null })
+    .update({ revoked_at: new Date().toISOString(), refresh_lock_until: null, refresh_lock_id: null })
     .eq("session_hash", sessionHash)
     .is("revoked_at", null);
   if (error) {
@@ -286,13 +286,13 @@ async function refreshSessionBundle(
   sessionHash: string,
   current: SessionTokenBundle,
 ): Promise<SessionTokenBundle> {
-  const { data: claimed, error: claimError } = await sessionStore.rpc(
+  const { data: lockId, error: claimError } = await sessionStore.rpc(
     "karacterhub_claim_auth_session_refresh",
     { p_session_hash: sessionHash, p_lock_seconds: 30 },
   );
   if (claimError) throw new Error("The server could not coordinate session refresh.");
 
-  if (claimed !== true) {
+  if (typeof lockId !== "string" || !lockId) {
     // Another request owns the refresh lock. Wait for its rotated token, but never
     // invalidate a session just because the concurrent refresh is taking longer.
     for (let attempt = 0; attempt < 20; attempt++) {
@@ -340,18 +340,35 @@ async function refreshSessionBundle(
         session_tag: encrypted.tag,
         access_token_expires_at: new Date(nextBundle.accessTokenExpiresAt * 1000).toISOString(),
         refresh_lock_until: null,
+        refresh_lock_id: null,
         last_seen_at: new Date().toISOString(),
       })
       .eq("session_hash", sessionHash)
+      .eq("refresh_lock_id", lockId)
       .is("revoked_at", null)
       .select("session_hash")
       .maybeSingle();
     if (updateError) throw new Error("The server could not persist refreshed session tokens.");
-    if (!updatedRow) throw new InvalidSessionCredentialsError();
+    if (!updatedRow) {
+      // The lease may have expired and another request may have completed the
+      // refresh. Never let a stale worker overwrite that request's rotated tokens.
+      const latest = await readSessionRow(sessionHash);
+      if (!latest) throw new InvalidSessionCredentialsError();
+      const latestBundle = decryptSessionTokens({
+        ciphertext: latest.session_ciphertext,
+        iv: latest.session_iv,
+        tag: latest.session_tag,
+      }, getEncryptionKey());
+      if (latestBundle.accessTokenExpiresAt > Math.floor(Date.now() / 1000) + 10) {
+        return latestBundle;
+      }
+      throw new Error("The session refresh lease was lost before tokens could be persisted.");
+    }
     return nextBundle;
   } finally {
     await sessionStore.rpc("karacterhub_release_auth_session_refresh", {
       p_session_hash: sessionHash,
+      p_lock_id: lockId,
     });
   }
 }
