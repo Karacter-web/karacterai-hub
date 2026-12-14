@@ -1,0 +1,61 @@
+name: Dependency security and hygiene audit
+
+# Re-run by pushing to this audit branch or using the Actions UI.
+on:
+  push:
+    branches:
+      - chore/docker-dependency-audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: npm security, signatures, freshness and unused dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install exact lockfile without lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Create report directory
+        run: mkdir -p audit-reports
+
+      - name: npm vulnerability audit
+        continue-on-error: true
+        run: npm audit --json > audit-reports/npm-audit.json
+
+      - name: npm registry signature and provenance verification
+        continue-on-error: true
+        run: npm audit signatures > audit-reports/npm-signatures.txt 2>&1
+
+      - name: Check outdated direct dependencies
+        continue-on-error: true
+        run: npm outdated --json > audit-reports/npm-outdated.json
+
+      - name: Detect unused dependencies and exports
+        continue-on-error: true
+        run: npx --yes knip@latest --reporter json > audit-reports/knip.json
+
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: karacter-hub-dependency-audit
+          path: audit-reports/
+          if-no-files-found: warn
+          retention-days: 14
