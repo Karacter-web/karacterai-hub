@@ -39,7 +39,7 @@ jobs:
           node <<'NODE'
           const lock = require('./package-lock.json');
           const entries = Object.entries(lock.packages || {})
-            .filter(([path]) => /(^|\\/)node_modules\\/katex$/.test(path))
+            .filter(([path]) => path === 'node_modules/katex' || path.endsWith('/node_modules/katex'))
             .map(([path, value]) => ({ path, version: value.version }));
           console.log(JSON.stringify(entries, null, 2));
           if (entries.length === 0 || entries.some((entry) => entry.version !== '0.19.1')) {
