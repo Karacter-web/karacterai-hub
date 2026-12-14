@@ -18,10 +18,10 @@
     "rolldown": "1.2.1",
     "shell-quote": ">=1.11.0",
     "@streamdown/mermaid": {
-      "mermaid": "12.4.1"
-    },
-    "mermaid": {
-      "katex": "0.19.1"
+      "mermaid": {
+        ".": "12.4.1",
+        "katex": "0.19.1"
+      }
     }
   },
   "dependencies": {
