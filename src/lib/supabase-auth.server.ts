@@ -24,6 +24,12 @@ function jsonFailure(status: number, message: string): AuthenticationFailure {
   };
 }
 
+function isTransientAuthError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("status" in error)) return false;
+  const status = error.status;
+  return typeof status === "number" && (status === 0 || status === 429 || status >= 500);
+}
+
 function isSameOriginMutation(request: Request): boolean {
   if (["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase())) return true;
   const origin = request.headers.get("origin");
@@ -47,9 +53,15 @@ export async function authenticateRequest(
     const supabase = createSupabaseServerClient();
     const { data: { user }, error } = await supabase.auth.getUser();
 
-    if (error || !user) {
-      return jsonFailure(401, "Sign in to use Karacter Hub.");
+    if (error) {
+      return jsonFailure(
+        isTransientAuthError(error) ? 503 : 401,
+        isTransientAuthError(error)
+          ? "The account service is temporarily unavailable."
+          : "Sign in to use Karacter Hub.",
+      );
     }
+    if (!user) return jsonFailure(401, "Sign in to use Karacter Hub.");
 
     return { ok: true, supabase, user };
   } catch (error) {
