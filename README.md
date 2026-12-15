@@ -185,7 +185,7 @@ The tests create a temporary conversation and message as account A, verify accou
 
 ## Retired infrastructure
 
-The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL/Gateway dependency have been removed from the sanitation branch. The production `main` branch retains its prior implementation until the repair branch is reconciled and rolled out. Preserve independent administration features that do not depend on that subsystem. Global Karacter AI is a single Gemini-backed assistant available to all authenticated users, including administrators. Lovable editor/preview integrations are not application infrastructure and must not be required for production builds, authentication, database access or AI inference.
+The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL/Gateway dependency have been removed from the application architecture. Preserve independent administration features that do not depend on that subsystem. Global Karacter AI is a single Gemini-backed assistant available to all authenticated users, including administrators. Lovable editor/preview integrations are not application infrastructure and must not be required for production builds, authentication, database access or AI inference.
 
 ## AI rate limiting
 
