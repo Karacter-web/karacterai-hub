@@ -24,8 +24,7 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
 
 // Supabase SSR refreshes sessions in request middleware so any rotated tokens
 // can be written to the outgoing response before route rendering completes.
-// Only initialize the client when a native Supabase auth cookie is present;
-// the existing BFF cookie remains in use until the route migration is complete.
+// Initialize the client only when a native Supabase SSR auth cookie is present.
 const supabaseSessionMiddleware = createMiddleware().server(async ({ next }) => {
   if (hasSupabaseAuthCookie()) {
     try {
@@ -46,7 +45,7 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
-// Supabase SSR owns the browser session and refreshes it before route handlers run.
+// Supabase SSR owns session persistence and refreshes the request-scoped session before route handlers run.
 export const startInstance = createStart(() => ({
   requestMiddleware: [errorMiddleware, supabaseSessionMiddleware, csrfMiddleware],
 }));
