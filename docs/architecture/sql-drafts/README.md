@@ -27,8 +27,9 @@ Use the project-installed Supabase CLI from the repository root. The repository 
    npx supabase start
    npx supabase db reset
    npx supabase migration list
+   npx supabase test db
    ```
-   The local reset is destructive to local data only. It must never be run with a remote target.
+   The local reset is destructive to local data only. It must never be run with a remote target. The pgTAP suite verifies function grants, administrator RPC guards, RLS coverage, private-schema isolation and default privileges.
 
 4. Run application checks:
    ```sh
