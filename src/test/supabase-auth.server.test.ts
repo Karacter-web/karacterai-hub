@@ -1,31 +1,36 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const { getUser, supabase } = vi.hoisted(() => {
+  const getUser = vi.fn();
+  const supabase = { auth: { getUser } };
+  return { getUser, supabase };
+});
+
+vi.mock("@/lib/supabase/server", () => ({
+  createSupabaseServerClient: () => supabase,
+}));
+
 import { authenticateRequest } from "@/lib/supabase-auth.server";
 
-describe("server request authentication", () => {
+describe("native Supabase SSR request authentication", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    vi.clearAllMocks();
   });
 
-  it("rejects browser bearer tokens when no opaque BFF cookie is present", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+  it("rejects browser bearer tokens when no valid Supabase cookie session exists", async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: new Error("missing session") });
 
     const result = await authenticateRequest(
       new Request("https://karacterhub.xyz/api/chat/thread", {
-        headers: { Authorization: "Bearer browser-held-supabase-token" },
+        headers: { Authorization: "Bearer browser-held-token" },
       }),
     );
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.response.status).toBe(401);
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("rejects cross-origin mutations before attempting session lookup", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-
+  it("rejects cross-origin mutations before checking the session", async () => {
     const result = await authenticateRequest(
       new Request("https://karacterhub.xyz/api/workspace", {
         method: "POST",
@@ -35,6 +40,28 @@ describe("server request authentication", () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.response.status).toBe(403);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getUser).not.toHaveBeenCalled();
+  });
+
+  it("returns the request-scoped Supabase client and verified user", async () => {
+    const user = { id: "user-123", email: "person@example.com" };
+    getUser.mockResolvedValue({ data: { user }, error: null });
+
+    const result = await authenticateRequest(
+      new Request("https://karacterhub.xyz/api/workspace"),
+    );
+
+    expect(result).toEqual({ ok: true, supabase, user });
+  });
+
+  it("fails closed when Supabase authentication is unavailable", async () => {
+    getUser.mockRejectedValue(new Error("network unavailable"));
+
+    const result = await authenticateRequest(
+      new Request("https://karacterhub.xyz/api/workspace"),
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.response.status).toBe(503);
   });
 });
