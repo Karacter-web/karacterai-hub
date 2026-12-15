@@ -45,15 +45,19 @@
 - Supabase Edge Functions are optional, not a TanStack Start requirement. Use TanStack Start server routes for application backend operations unless a separately justified Supabase-hosted function is required.
 - Keep provider calls and privileged operations server-side. Use user-scoped Supabase clients and RLS for normal user data access.
 
-## Authentication target and transition rules
+## Authentication architecture and invariants
 
-- The approved target is a server-managed BFF: opaque, random, HttpOnly session cookies; Supabase access/refresh tokens retained only in an encrypted server-side session store; refresh and rotation; logout/revocation; expiry; OAuth state and PKCE; CSRF and origin validation.
-- The browser must not receive or persist Supabase access/refresh tokens once the BFF migration is complete.
-- The sanitation branch now contains the BFF implementation and server-side API data paths. The session-store migration is not applied to the hosted project. The owner has reported adding the session-encryption secret to Vercel, but its exact variable name, value format (32 decoded bytes), and environment scope have not been independently verified. Supabase Auth callback allowlist entries also remain unverified. Do not deploy or claim production readiness until the schema prerequisite, environment configuration, callback allowlists, and end-to-end tests are verified. The default production branch remains on its pre-BFF architecture until an approved merge and rollout.
-- Migrate every authenticated route, API endpoint, OAuth callback, voice flow, admin operation and data client consistently. Do not introduce a partial cookie flow alongside old browser bearer-token paths.
-- Use user-scoped Supabase JWTs for RLS. Do not use the service-role key as a shortcut for user-scoped operations.
-- Any session-store schema or migration must be reviewed and tested locally first. No remote migration, data rewrite, reset, or production auth-setting change without explicit approval.
-- Use official, version-compatible documentation for TanStack Start, Nitro, Supabase Auth and all libraries involved. Do not assume Next.js middleware examples apply to TanStack Start.
+- The current approved authentication architecture is **native Supabase Auth SSR using `@supabase/ssr`**, integrated with TanStack Start request/response cookies. The implementation lives in `src/lib/supabase/client.ts`, `src/lib/supabase/server.ts`, `src/lib/supabase-auth.server.ts`, and `src/routes/api/auth.$action.ts`.
+- The browser and server use the same Supabase Auth session through the cookie adapter provided by `@supabase/ssr`. The server creates a request-scoped Supabase client; the browser uses the singleton browser client. Supabase owns access-token refresh and session persistence through its supported SSR cookie mechanism.
+- **Do not introduce a custom opaque-cookie BFF session store, encrypted token table, custom refresh-rotation subsystem, or a second parallel session architecture.** The previous `karacterhub_auth_sessions` design is retired from application runtime. Its historical migration remains immutable; any later removal of unused database objects requires a separate reviewed migration and explicit approval.
+- Authenticate server requests with `supabase.auth.getUser()` (or another currently documented server-validated method appropriate to the call). Do not treat unverified cookie contents or `getSession()` alone as proof of identity.
+- Use request-scoped, user-authenticated Supabase clients for normal application reads/writes so PostgreSQL RLS evaluates the signed-in user's JWT. Do not use the service-role/secret key to bypass user authorization.
+- Keep service-role/secret-key clients in server-only modules and restrict them to narrowly justified trusted operations (for example, internal rate limiting or voice-session coordination). Never pass privileged clients or credentials to browser code.
+- Preserve OAuth authorization-code/PKCE handling, callback allowlists, origin/CSRF protections for mutations, secure cookie defaults supported by the installed `@supabase/ssr` version, and no-store handling for authentication responses. Do not weaken these controls while changing routes or server configuration.
+- Preserve the existing production-only hCaptcha configuration exactly. Do not move its keys into development/preview environments or change its production verification behavior without separate explicit authorization.
+- Keep all authenticated routes, API endpoints, OAuth callbacks, voice flows, admin operations and data clients consistent with native Supabase SSR. Do not reintroduce legacy browser bearer-token paths or custom BFF session state.
+- Any authentication, callback, cookie, authorization, or session change must be researched against the installed versions of Supabase Auth, `@supabase/ssr`, TanStack Start and Nitro; tested locally and in the relevant deployed environment. No remote migration, production Auth-setting change, or deployment without explicit approval.
+- Use official, version-compatible documentation for Tanstack Start, Nitro, Supabase Auth and all libraries involved. Do not assume Next.js middleware examples apply to TanStack Start.
 
 ## Admin and AI boundaries
 
