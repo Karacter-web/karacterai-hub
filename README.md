@@ -180,7 +180,7 @@ SUPABASE_TEST_USER_B_EMAIL=
 SUPABASE_TEST_USER_B_PASSWORD=
 ```
 
-The test creates a temporary conversation and message as account A, verifies account B cannot read or add messages to them, and deletes the test conversation afterward. It is intentionally not part of the default test run, so ordinary tests do not require live Supabase accounts. Never use real user accounts or production data for this test.
+The tests create a temporary conversation and message as account A, verify account B cannot read, insert, update or delete those records, verify ownership cannot be reassigned, and verify a non-admin cannot call admin RPCs or assign themselves an admin role. The test deletes the temporary conversation afterward. Both accounts must be dedicated non-admin test users. It is intentionally not part of the default test run, so ordinary tests do not require live Supabase accounts. Never use real user accounts or production data for this test.
 
 
 ## Retired infrastructure
