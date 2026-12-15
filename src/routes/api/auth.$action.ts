@@ -54,6 +54,12 @@ function authErrorMessage(error: unknown): string {
   return "Authentication could not be completed. Check your details and try again.";
 }
 
+function isTransientAuthError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("status" in error)) return false;
+  const status = error.status;
+  return typeof status === "number" && (status === 0 || status === 429 || status >= 500);
+}
+
 function displayName(user: { user_metadata?: Record<string, unknown>; email?: string }) {
   const metadata = user.user_metadata ?? {};
   const name = [metadata["display_name"], metadata["full_name"], metadata["name"]]
@@ -70,8 +76,19 @@ export const Route = createFileRoute("/api/auth/$action")({
         const supabase = createSupabaseServerClient();
 
         if (action === "session") {
-          const { data: { user }, error } = await supabase.auth.getUser();
-          if (error || !user) return json({ authenticated: false });
+          let user;
+          try {
+            const result = await supabase.auth.getUser();
+            if (result.error) {
+              return isTransientAuthError(result.error)
+                ? json({ error: "The account service is temporarily unavailable." }, 503)
+                : json({ authenticated: false });
+            }
+            user = result.data.user;
+          } catch {
+            return json({ error: "The account service is temporarily unavailable." }, 503);
+          }
+          if (!user) return json({ authenticated: false });
 
           const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
           if (roleError) return json({ error: "Your account role could not be verified." }, 503);
