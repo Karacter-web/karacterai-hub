@@ -1,19 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 
-import {
-  authCallbackDestination,
-  clearOAuthCookies,
-  clearServerManagedCookies,
-  createOAuthStateCookie,
-  createPasswordAuthClient,
-  createPkceAuthClient,
-  createServerManagedSession,
-  getServerManagedAuthentication,
-  revokeServerManagedSession,
-  validateOAuthState,
-} from "@/lib/auth-session.server";
-import type { KaracterDatabase } from "@/lib/karacter-database";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function actionFromRequest(request: Request): string {
   return new URL(request.url).pathname.split("/").filter(Boolean).at(-1) ?? "";
@@ -38,27 +25,24 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
   }
 }
 
-function json(
-  body: unknown,
-  status = 200,
-  cookies: string[] = [],
-): Response {
-  const headers = new Headers({
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store, max-age=0",
-    Pragma: "no-cache",
+function json(body: unknown, status = 200): Response {
+  return Response.json(body, {
+    status,
+    headers: {
+      "Cache-Control": "no-store, max-age=0",
+      Pragma: "no-cache",
+    },
   });
-  for (const cookie of cookies) headers.append("Set-Cookie", cookie);
-  return new Response(JSON.stringify(body), { status, headers });
 }
 
-function redirect(path: string, request: Request, cookies: string[] = []): Response {
-  const headers = new Headers({
-    Location: new URL(path, request.url).toString(),
-    "Cache-Control": "no-store",
+function redirect(path: string, request: Request): Response {
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: new URL(path, request.url).toString(),
+      "Cache-Control": "no-store",
+    },
   });
-  for (const cookie of cookies) headers.append("Set-Cookie", cookie);
-  return new Response(null, { status: 303, headers });
 }
 
 function authErrorMessage(error: unknown): string {
@@ -70,14 +54,12 @@ function authErrorMessage(error: unknown): string {
   return "Authentication could not be completed. Check your details and try again.";
 }
 
-function createUserClient(accessToken: string) {
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!url || !key) throw new Error("The external Supabase project is not configured.");
-  return createClient<KaracterDatabase>(url, key, {
-    global: { headers: { Authorization: `Bearer ${accessToken}` } },
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+function displayName(user: { user_metadata?: Record<string, unknown>; email?: string }) {
+  const metadata = user.user_metadata ?? {};
+  const name = [metadata["display_name"], metadata["full_name"], metadata["name"]]
+    .find((value): value is string => typeof value === "string" && value.trim().length > 0)
+    ?.trim();
+  return name ?? user.email?.split("@")[0] ?? "Karacter user";
 }
 
 export const Route = createFileRoute("/api/auth/$action")({
@@ -85,66 +67,40 @@ export const Route = createFileRoute("/api/auth/$action")({
     handlers: {
       GET: async ({ request }) => {
         const action = actionFromRequest(request);
+        const supabase = createSupabaseServerClient();
 
         if (action === "session") {
-          const authentication = await getServerManagedAuthentication(request);
-          if (!authentication.ok) {
-            if (authentication.status === 401) return json({ authenticated: false });
-            return json({ error: authentication.message }, authentication.status);
-          }
+          const { data: { user }, error } = await supabase.auth.getUser();
+          if (error || !user) return json({ authenticated: false });
 
-          const { data: isAdmin, error } = await authentication.supabase.rpc("is_admin");
-          if (error) return json({ error: "Your account role could not be verified." }, 503);
-
-          const metadata = authentication.user.user_metadata ?? {};
-          const displayName = [metadata["display_name"], metadata["full_name"], metadata["name"]]
-            .find((value): value is string => typeof value === "string" && value.trim().length > 0)
-            ?.trim();
+          const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
+          if (roleError) return json({ error: "Your account role could not be verified." }, 503);
 
           return json({
             authenticated: true,
             user: {
-              id: authentication.user.id,
-              email: authentication.user.email ?? "",
-              displayName: displayName ?? authentication.user.email?.split("@")[0] ?? "Karacter user",
+              id: user.id,
+              email: user.email ?? "",
+              displayName: displayName(user),
             },
             isAdmin: isAdmin === true,
           });
         }
 
         if (action === "callback") {
-          const clearCookies = clearOAuthCookies(request);
-          if (!validateOAuthState(request)) {
-            return redirect("/auth?error=oauth_state_invalid", request, clearCookies);
-          }
-
           const code = new URL(request.url).searchParams.get("code");
-          if (!code) return redirect("/auth?error=oauth_callback_invalid", request, clearCookies);
+          if (!code) return redirect("/auth?error=oauth_callback_invalid", request);
 
-          const { client } = createPkceAuthClient(request);
-          const { data, error } = await client.auth.exchangeCodeForSession(code);
-          if (error || !data.session) {
-            return redirect("/auth?error=oauth_exchange_failed", request, clearCookies);
-          }
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error || !data.user) return redirect("/auth?error=oauth_exchange_failed", request);
 
-          try {
-            const sessionCookies = await createServerManagedSession(data.session, request);
-            const roleClient = createUserClient(data.session.access_token);
-            const { data: isAdmin, error: roleError } = await roleClient.rpc("is_admin");
-            if (roleError) {
-              return redirect("/auth?error=role_check_failed", request, [
-                ...sessionCookies,
-                ...clearCookies,
-              ]);
-            }
-            const flow = new URL(request.url).searchParams.get("flow") ?? "oauth";
-            return redirect(authCallbackDestination(flow, isAdmin === true), request, [
-              ...sessionCookies,
-              ...clearCookies,
-            ]);
-          } catch {
-            return redirect("/auth?error=session_creation_failed", request, clearCookies);
-          }
+          const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
+          if (roleError) return redirect("/auth?error=role_check_failed", request);
+
+          const flow = new URL(request.url).searchParams.get("flow") ?? "oauth";
+          if (flow === "recovery") return redirect("/auth?type=recovery", request);
+          if (flow === "signup") return redirect("/auth?verified=true", request);
+          return redirect(isAdmin === true ? "/admin" : "/chat", request);
         }
 
         return json({ error: "Not found." }, 404);
@@ -156,17 +112,12 @@ export const Route = createFileRoute("/api/auth/$action")({
         }
 
         const action = actionFromRequest(request);
-        if (action === "sign-out") {
-          try {
-            // Sign-out only needs the opaque session cookie and session store.
-            // It must not depend on Supabase access-token refresh or user lookup.
-            await revokeServerManagedSession(request);
-          } catch {
-            // Do not claim sign-out succeeded while the server-side session may remain active.
-            return json({ error: "Your session could not be revoked. Please retry sign out." }, 503);
-          }
+        const supabase = createSupabaseServerClient();
 
-          return json({ signedOut: true }, 200, clearServerManagedCookies(request));
+        if (action === "sign-out") {
+          const { error } = await supabase.auth.signOut();
+          if (error) return json({ error: "Your session could not be ended. Please retry." }, 503);
+          return json({ signedOut: true });
         }
 
         const body = await readBody(request);
@@ -182,70 +133,45 @@ export const Route = createFileRoute("/api/auth/$action")({
             typeof captchaToken !== "string" || captchaToken.length === 0
           ) return json({ error: "Enter your email and password and complete the security check." }, 400);
 
-          const authClient = createPasswordAuthClient();
-          const { data, error } = await authClient.auth.signInWithPassword({
+          const { data, error } = await supabase.auth.signInWithPassword({
             email: email.trim(),
             password,
             options: { captchaToken },
           });
-          if (error || !data.session) return json({ error: authErrorMessage(error) }, 401);
-
-          try {
-            const cookies = await createServerManagedSession(data.session, request);
-            return json({ authenticated: true }, 200, cookies);
-          } catch {
-            return json({ error: "The server could not establish a secure sign-in session." }, 503);
-          }
+          if (error || !data.user) return json({ error: authErrorMessage(error) }, 401);
+          return json({ authenticated: true });
         }
 
         if (action === "sign-up") {
           const email = body["email"];
           const password = body["password"];
-          const displayName = body["displayName"];
+          const name = body["displayName"];
           const language = body["language"];
           const captchaToken = body["captchaToken"];
           if (
             typeof email !== "string" || !email.includes("@") ||
             typeof password !== "string" || password.length < 8 ||
-            typeof displayName !== "string" || displayName.trim().length === 0 ||
+            typeof name !== "string" || name.trim().length === 0 ||
             typeof language !== "string" ||
             typeof captchaToken !== "string" || captchaToken.length === 0
           ) return json({ error: "Complete all required fields and the security check." }, 400);
 
-          const state = randomState();
-          const redirectTo = new URL("/api/auth/callback", request.url);
-          redirectTo.searchParams.set("state", state);
-          redirectTo.searchParams.set("flow", "signup");
-          const emailFlowTtl = 24 * 60 * 60;
-          const { client, cookieHeaders } = createPkceAuthClient(request, emailFlowTtl);
-          const { data, error } = await client.auth.signUp({
+          const callback = new URL("/api/auth/callback", request.url);
+          callback.searchParams.set("flow", "signup");
+          const { data, error } = await supabase.auth.signUp({
             email: email.trim(),
             password,
             options: {
-              data: { display_name: displayName.trim(), preferred_language: language },
-              emailRedirectTo: redirectTo.toString(),
+              data: { display_name: name.trim(), preferred_language: language },
+              emailRedirectTo: callback.toString(),
               captchaToken,
             },
           });
-          if (error) return json({ error: authErrorMessage(error) }, 400, clearOAuthCookies(request));
-
-          if (data.session) {
-            try {
-              const sessionCookies = await createServerManagedSession(data.session, request);
-              return json({ authenticated: true }, 200, [
-                ...sessionCookies,
-                ...clearOAuthCookies(request),
-              ]);
-            } catch {
-              return json({ error: "The server could not establish a secure sign-in session." }, 503);
-            }
-          }
-
-          return json(
-            { authenticated: false, requiresEmailConfirmation: true },
-            200,
-            [createOAuthStateCookie(request, state, emailFlowTtl), ...cookieHeaders(request)],
-          );
+          if (error) return json({ error: authErrorMessage(error) }, 400);
+          return json({
+            authenticated: !!data.session,
+            requiresEmailConfirmation: !data.session,
+          });
         }
 
         if (action === "oauth") {
@@ -254,21 +180,13 @@ export const Route = createFileRoute("/api/auth/$action")({
             return json({ error: "This sign-in provider is not supported." }, 400);
           }
 
-          const state = randomState();
-          const redirectTo = new URL("/api/auth/callback", request.url);
-          redirectTo.searchParams.set("state", state);
-          const { client, cookieHeaders } = createPkceAuthClient(request);
-          const { data, error } = await client.auth.signInWithOAuth({
+          const callback = new URL("/api/auth/callback", request.url);
+          const { data, error } = await supabase.auth.signInWithOAuth({
             provider,
-            options: { redirectTo: redirectTo.toString(), skipBrowserRedirect: true },
+            options: { redirectTo: callback.toString(), skipBrowserRedirect: true },
           });
-          if (error || !data.url) return json({ error: authErrorMessage(error) }, 400, clearOAuthCookies(request));
-
-          return json(
-            { url: data.url },
-            200,
-            [createOAuthStateCookie(request, state), ...cookieHeaders(request)],
-          );
+          if (error || !data.url) return json({ error: authErrorMessage(error) }, 400);
+          return json({ url: data.url });
         }
 
         if (action === "recovery") {
@@ -279,38 +197,24 @@ export const Route = createFileRoute("/api/auth/$action")({
             typeof captchaToken !== "string" || captchaToken.length === 0
           ) return json({ error: "Enter your email and complete the security check." }, 400);
 
-          const state = randomState();
-          const redirectTo = new URL("/api/auth/callback", request.url);
-          redirectTo.searchParams.set("state", state);
-          redirectTo.searchParams.set("flow", "recovery");
-          const emailFlowTtl = 24 * 60 * 60;
-          const { client, cookieHeaders } = createPkceAuthClient(request, emailFlowTtl);
-          const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
-            redirectTo: redirectTo.toString(),
+          const callback = new URL("/api/auth/callback", request.url);
+          callback.searchParams.set("flow", "recovery");
+          const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+            redirectTo: callback.toString(),
             captchaToken,
           });
-          if (error) return json({ error: authErrorMessage(error) }, 400, clearOAuthCookies(request));
-
-          return json(
-            { sent: true },
-            200,
-            [createOAuthStateCookie(request, state, emailFlowTtl), ...cookieHeaders(request)],
-          );
+          if (error) return json({ error: authErrorMessage(error) }, 400);
+          return json({ sent: true });
         }
 
         if (action === "password") {
-          const authentication = await getServerManagedAuthentication(request);
-          if (!authentication.ok) return json({ error: authentication.message }, authentication.status);
           const password = body["password"];
           if (typeof password !== "string" || password.length < 8) {
             return json({ error: "Choose a password with at least eight characters." }, 400);
           }
-          const { error: sessionError } = await authentication.supabase.auth.setSession({
-            access_token: authentication.sessionTokens.accessToken,
-            refresh_token: authentication.sessionTokens.refreshToken,
-          });
-          if (sessionError) return json({ error: "Your sign-in session could not be restored." }, 401);
-          const { error } = await authentication.supabase.auth.updateUser({ password });
+          const { data: { user }, error: authError } = await supabase.auth.getUser();
+          if (authError || !user) return json({ error: "Your password reset session has expired." }, 401);
+          const { error } = await supabase.auth.updateUser({ password });
           if (error) return json({ error: authErrorMessage(error) }, 400);
           return json({ updated: true });
         }
@@ -320,7 +224,3 @@ export const Route = createFileRoute("/api/auth/$action")({
     },
   },
 });
-
-function randomState(): string {
-  return globalThis.crypto.randomUUID().replaceAll("-", "") + globalThis.crypto.randomUUID().replaceAll("-", "");
-}
