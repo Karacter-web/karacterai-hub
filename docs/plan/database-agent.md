@@ -24,7 +24,7 @@ Recommended starting decisions:
 | Execution | Server-side orchestration plus durable Supabase Queues (pgmq) and a bounded worker. |
 | AI model | Existing server-side Gemini integration; no additional model provider. |
 | Database capability | Official Supabase MCP server, subject to OAuth integration validation. |
-| Connection model | Moderator-initiated Supabase OAuth connection, project selection and per-moderator grant tracking. |
+| Connection model | One centrally approved, organization-controlled Supabase connection; moderators use that shared connection and never connect personal Supabase accounts. |
 | First permission tier | Read-only, project-scoped database access. |
 | Internal metadata | A non-exposed schema, preferably a dedicated `karacterhub_ops` schema or a clearly namespaced area of the existing `private` schema. |
 | UI system | Retain existing shadcn/ui configuration and components. No redesign or replacement. |
@@ -153,47 +153,38 @@ Keep the feature in the existing Karacter Hub repository. Isolate its domain log
 
 ## 4. Supabase project connection flow
 
-The intended experience is a moderator-initiated **Connect Supabase** flow. Do not ask moderators to paste a database password or service-role key into a form.
+The intended experience is a centrally provisioned **Karacter Hub Supabase connection**. A designated owner/organization administrator establishes and approves the single shared connection once. Moderators do not connect personal Supabase accounts, authorize individual OAuth grants, or supply credentials. Do not ask anyone to paste a database password or service-role key into a form.
 
 ### 4.1 Proposed connection sequence
 
-1. Moderator opens Database Operations.
-2. Server validates the signed-in user and checks the app's moderator/admin role.
-3. Moderator selects **Connect Supabase**.
-4. Karacter Hub creates a one-time connection intent with:
-   - initiating Karacter Hub user ID;
-   - random OAuth `state`;
-   - PKCE verifier/challenge;
-   - short expiry;
-   - callback binding;
-   - requested least-privilege capability set.
-5. Browser redirects to Supabase's official authorization/consent page.
-6. Moderator authenticates with Supabase and chooses the organization/project(s) available to their Supabase account, if project selection is supported for the registered app.
-7. Supabase redirects to a fixed Karacter Hub callback.
-8. Server validates state, expiry, PKCE and the initiating user; exchanges the code server-side.
-9. Server validates granted scopes and project references. It must not trust a project reference supplied only by browser input.
-10. Moderator confirms which authorized project to register in Karacter Hub.
-11. Server stores encrypted credentials and non-secret connection metadata.
-12. Karacter Hub performs a read-only connection health check and records the result.
-13. UI shows project name/reference, connection owner, effective scopes, last verification time and connection status.
+1. A designated Karacter Hub owner/organization administrator initiates the one-time central connection setup from a restricted owner-only control surface or approved deployment operation.
+2. The server creates a one-time OAuth state and PKCE S256 verifier/challenge, bound to the owner setup session, callback and short expiry.
+3. The designated Supabase organization owner/admin authorizes the Karacter Hub OAuth application and selects the production project(s) that the central connection is permitted to inspect.
+4. Supabase redirects to a fixed Karacter Hub callback.
+5. The server validates state, expiry, PKCE and the initiating owner session, then exchanges the code server-side.
+6. The server validates the granted scopes, organization and immutable project references. It must not trust project references supplied only by the browser.
+7. The owner explicitly approves the production project binding and read-only capability set.
+8. Karacter Hub stores one encrypted central credential set and non-secret connection metadata in the dedicated operational schema/secret store.
+9. Karacter Hub performs a read-only production health check and records the result.
+10. The UI displays the centrally managed connection, approved production project, effective read-only scope, last verification time and health.
+11. Moderators can submit authorized inspection tasks against the centrally approved project; they cannot add, replace, broaden or reauthorize the external connection.
 
-### 4.2 Connection ownership and multi-moderator behavior
+### 4.2 Central connection ownership
 
-Store a connection per authorizing moderator and Supabase organization/grant, rather than one global token overwritten by whichever moderator connects last. This follows Supabase's guidance for member-permission OAuth integrations.
+Maintain exactly one active, centrally approved Supabase connection for the initial production target. The connection belongs to the Karacter Hub organization, not to the moderator who submits a task. The authorizing principal is a designated Supabase organization owner/admin or a centrally managed service identity supported by Supabase's documented authorization model.
 
-A moderator's Karacter Hub role does not grant Supabase project privileges. Supabase's own consent and member role determine the actual external permissions. If the moderator loses Supabase access or revokes the OAuth grant, Karacter Hub must mark the connection unavailable and stop queued tasks that depend on it.
-
-For shared operations, decide later whether the product needs:
-- moderator-owned connection only; or
-- a separately approved organization-level service connection.
-
-Do not silently promote a personal moderator connection into a shared credential.
+- No per-moderator Supabase OAuth records or personal token vaults.
+- Moderators authenticate only to Karacter Hub; application RBAC determines who may submit tasks and view reports.
+- The central connection's Supabase scopes and database role determine the maximum external capability. Karacter Hub moderator status cannot increase those privileges.
+- Only a designated owner-level workflow may rotate, revoke, replace or broaden the central connection.
+- If the central grant expires, is revoked, loses project access or fails health checks, block new tasks and pause queued tasks. Do not fall back to a moderator's personal account.
+- Record who approved or changed the central connection and when, without storing secrets in the audit log.
 
 ### 4.3 Requested OAuth capabilities
 
-**V1:** request only project identification/read and database read capabilities required by the MCP tools used for inspection. Do not request Secrets, Auth write, Database write, project creation or organization-wide permissions unless a proven feature requires them.
+**V1:** the central connection is explicitly approved for the production project and grants only project identification/read and database read capabilities required by the inspection tools. Enforce read-only MCP mode and a database role that cannot mutate production. Do not request Secrets, Auth write, Database write, project creation or broad organization permissions.
 
-**Future write tier:** request database write/migration capability only after the owner approves a write-enabled product phase. The authorization grant should be project-scoped where the Supabase OAuth app supports it. Store and enforce the actual granted scopes and project references on every task.
+**Future write tier:** requires a separate owner-approved connection change or distinct privileged grant. Do not silently expand the existing read-only production credential. Keep the read-only connection available as the baseline and enforce the actual granted scopes and immutable project reference on every task.
 
 ### 4.4 Credential handling
 
@@ -356,7 +347,7 @@ Suggested logical tables:
 
 | Table | Purpose |
 |---|---|
-| `karacterhub_ops.connections` | Moderator, Supabase organization/project reference, granted scopes, connection status and token-secret reference |
+| `karacterhub_ops.connections` | The single centrally approved Supabase organization/project reference, granted scopes, connection status, credential-secret reference and approval metadata |
 | `karacterhub_ops.tasks` | Task objective, requester, project, category, status, idempotency key, plan version/hash and timestamps |
 | `karacterhub_ops.task_steps` | Ordered plan steps, tool names, status, checkpoints and bounded outputs |
 | `karacterhub_ops.approvals` | Approver, exact plan/SQL hash, risk tier, expiry and decision |
@@ -378,6 +369,23 @@ These are logical proposals, not final DDL. Avoid storing large raw result paylo
 - Audit events should be append-only to normal application identities; only trusted server code may append, and no normal user may rewrite history.
 
 Queue internals should remain private. Do not expose pgmq tables/functions directly to the browser.
+
+## 7.4 Design for additional service integrations
+
+Supabase is the first provider, not the permanent boundary of the feature. Keep the task lifecycle, moderator authorization, queue, audit trail, report format and UI independent from any one external service.
+
+Introduce a small server-only provider contract, for example:
+
+- `OperationsProvider`: provider identity, connection health, supported capabilities and normalized tool discovery.
+- `OperationsConnection`: centrally approved credential reference, provider account/tenant reference, resource allowlist, scopes and lifecycle state.
+- `OperationsTool`: typed input/output schema, read/write classification, risk tier and execution handler.
+- `OperationsResult`: normalized evidence, warnings, timing and redaction metadata.
+
+Implement `SupabaseOperationsProvider` first. Future adapters may support other infrastructure, cloud, repository or business services after their authentication, scopes and tool contracts are separately reviewed. Do not build speculative adapters now.
+
+Keep provider-specific OAuth, token refresh, MCP transport and API clients inside their adapter. The shared orchestrator must receive a validated provider connection and capability set; it must not assume every service uses Supabase OAuth, SQL, schemas or project references. Reuse the same task/event/report envelope where possible, but allow provider-specific evidence types.
+
+For v1, the provider registry should expose only the centrally approved Supabase production connection and read-only capabilities. Adding a provider later requires a separate central approval and least-privilege review; it must not inherit Supabase credentials or permissions.
 
 ## 8. Proposed repository structure
 
@@ -537,9 +545,9 @@ Do not assume a VS Code MCP extension or a local `.mcp.json` is the runtime inte
 - [ ] Confirm current eligibility for scoped OAuth access and project selection.
 - [ ] Confirm official MCP OAuth client flow and token audience compatibility.
 - [ ] PKCE, state, nonce/CSRF binding, fixed callback and one-time code exchange.
-- [ ] Per-moderator/per-organization connection records.
-- [ ] Project references and granted scopes validated on every task.
-- [ ] Token encryption, refresh, revocation, expiry and reauthorization implemented.
+- [ ] Exactly one centrally approved connection record for the production target; no per-moderator external accounts.
+- [ ] Central owner approval, project reference and granted scopes validated on every task.
+- [ ] Central token encryption, refresh, revocation, expiry and owner-only reauthorization implemented.
 - [ ] No manual database password or service-role key collection.
 
 ### AI and execution
@@ -574,12 +582,12 @@ Do not assume a VS Code MCP extension or a local `.mcp.json` is the runtime inte
 1. Confirm Supabase OAuth app availability and scoped-access eligibility.
 2. Build a minimal non-production OAuth connection proof of concept.
 3. Confirm whether the official hosted MCP endpoint accepts the intended OAuth client and per-project grant.
-4. Connect to a dedicated development Supabase project in read-only mode.
-5. Execute only harmless tools: list tables, list migrations, read advisors.
-6. Verify token storage/refresh/revocation and moderator isolation.
+4. Connect the centrally approved production Supabase project with a database role that is technically read-only and MCP read-only mode enabled.
+5. Execute only harmless inspection tools: list tables, list migrations, read advisors and bounded catalog queries.
+6. Verify central credential storage/refresh/revocation, owner-only rotation and that moderator actions cannot alter connection scope.
 7. Verify the selected worker runtime can process a queue message, checkpoint and resume.
 
-**Exit criteria:** a moderator can connect one development project; Karacter Hub can perform read-only MCP calls with the correct identity and project boundary; revocation stops access; no secret reaches the browser or logs.
+**Exit criteria:** the designated owner establishes one central connection; moderators can submit read-only inspections against the approved production project without connecting external accounts; mutation attempts are denied by the MCP mode and database role; revocation stops access; no secret reaches the browser or logs.
 
 ### Phase 1 — Read-only MVP
 - Connection management.
@@ -623,15 +631,16 @@ Only after v1 is stable and the owner approves:
 
 Please review and amend the following before development begins:
 
-1. **Who can connect a Supabase project?** Admin only, moderators, or both?
-2. **Which projects are eligible for v1?** Development/staging only, or production read-only as well?
-3. **Connection ownership:** should each moderator connect their own Supabase account, or should there eventually be one centrally approved organization connection?
-4. **Report visibility:** private to the task creator, shared among moderators, or admin-only?
-5. **Worker preference:** Supabase Edge Function + Queues as proposed, or a separately hosted worker if task duration/streaming requirements demand it?
-6. **Schema choice:** dedicated `karacterhub_ops` schema, or extend the existing non-exposed `private` schema?
-7. **Write tier:** keep all production writes out of scope until a separate approval, as proposed?
+1. **Central connection owner:** which owner-level Karacter Hub role or named organizational process may establish, rotate and revoke the shared Supabase connection? Moderators do not connect personal accounts.
+2. **Report visibility:** private to the task creator, shared among moderators, or admin-only?
+3. **Worker preference:** Supabase Edge Function + Queues as proposed, or a separately hosted worker if task duration/streaming requirements demand it?
+4. **Central credential storage:** approve the proposed encrypted server-side credential reference and owner-only lifecycle controls.
+5. **Future service integrations:** which external services should be prioritized after the Supabase-first release?
+6. **Write tier:** keep production writes out of scope until a separate approval, as proposed?
 
-**Default recommendation:** same Karacter Hub host, existing repository, existing native Supabase SSR auth, existing shadcn/ui, Gemini, official Supabase MCP, project-scoped read-only OAuth, a non-exposed operational schema, Supabase Queues and a bounded worker. No VS Code extension, second frontend, new AI provider, or production write access in v1.
+**Current owner decisions recorded:** one centrally approved Supabase connection; production database inspection in read-only mode for v1; a dedicated non-exposed `karacterhub_ops` schema; no moderator-owned external connections.
+
+**Default recommendation:** same Karacter Hub host, existing repository, existing native Supabase SSR auth, existing shadcn/ui, Gemini, official Supabase MCP (subject to OAuth/MCP compatibility validation), one centrally managed production connection with read-only OAuth/database permissions, a dedicated non-exposed operational schema, Supabase Queues and a bounded worker. Keep service integration behind provider adapters so future services can be added without coupling the task engine to Supabase-specific assumptions. No VS Code extension, second frontend, new AI provider, or production write access in v1.
 
 ---
 
