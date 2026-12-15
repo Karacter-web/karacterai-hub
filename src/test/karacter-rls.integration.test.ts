@@ -138,4 +138,64 @@ rlsSuite("Supabase account isolation (integration)", () => {
 
     expect(error).not.toBeNull();
   });
+
+  it("prevents cross-account updates, deletes and ownership reassignment", async () => {
+    const [conversationUpdate, conversationDelete, messageUpdate, messageDelete] = await Promise.all([
+      accountB.from("conversations")
+        .update({ title: "Unauthorized change" })
+        .eq("id", conversationId)
+        .select("id"),
+      accountB.from("conversations")
+        .delete()
+        .eq("id", conversationId)
+        .select("id"),
+      accountB.from("messages")
+        .update({ payload: { id: "unauthorized", role: "assistant", parts: [] } })
+        .eq("conversation_id", conversationId)
+        .select("id"),
+      accountB.from("messages")
+        .delete()
+        .eq("conversation_id", conversationId)
+        .select("id"),
+    ]);
+
+    expect(conversationUpdate.error).toBeNull();
+    expect(conversationUpdate.data).toEqual([]);
+    expect(conversationDelete.error).toBeNull();
+    expect(conversationDelete.data).toEqual([]);
+    expect(messageUpdate.error).toBeNull();
+    expect(messageUpdate.data).toEqual([]);
+    expect(messageDelete.error).toBeNull();
+    expect(messageDelete.data).toEqual([]);
+
+    const { error: ownershipError } = await accountA
+      .from("conversations")
+      .update({ user_id: accountBUserId })
+      .eq("id", conversationId);
+    expect(ownershipError).not.toBeNull();
+  });
+
+  it("blocks non-admin users from admin RPCs and role escalation", async () => {
+    const { data: isAdmin, error: roleCheckError } = await accountB.rpc("is_admin");
+    expect(roleCheckError).toBeNull();
+    expect(isAdmin).toBe(false);
+
+    const [roleOracle, vaultRead, adminMetrics, roleInsert] = await Promise.all([
+      accountB.rpc("has_role", {
+        _user_id: accountAUserId,
+        _role: "admin",
+      }),
+      accountB.rpc("admin_list_vault_secrets"),
+      accountB.rpc("get_admin_system_metrics"),
+      accountB.from("user_roles").insert({
+        user_id: accountBUserId,
+        role: "admin",
+      }),
+    ]);
+
+    expect(roleOracle.error).not.toBeNull();
+    expect(vaultRead.error).not.toBeNull();
+    expect(adminMetrics.error).not.toBeNull();
+    expect(roleInsert.error).not.toBeNull();
+  });
 });
