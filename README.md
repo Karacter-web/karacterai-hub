@@ -74,7 +74,7 @@ npx supabase stop
 
 ### Supabase TypeScript types
 
-The authoritative generated database type file is `src/lib/supabase/database.types.ts`. The server-side Supabase clients, BFF session code, and admin data code import its `Database` type. Browser-side token persistence is being removed as part of the BFF rollout. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
+The authoritative generated database type file is `src/lib/supabase/database.types.ts`. The server and browser Supabase SSR clients and admin data code use this generated type. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
 
 Generate TypeScript types from the **local** database after the local stack is running and its migrations represent the complete intended schema:
 
@@ -129,8 +129,8 @@ For command details, see the official [CLI workflows](https://supabase.com/docs/
    - `https://karacterhub.xyz/api/auth/callback`
    - `https://www.karacterhub.xyz/api/auth/callback`
    - `https://karacter-hub.vercel.app/api/auth/callback`
-   - `http://localhost:5173/api/auth/callback` for local BFF development
-   The `/api/auth/callback` URLs are required by the server-managed BFF. These are the repository's documented previous redirects and proposed BFF redirects, not a live readout of the dashboard. Confirm the actual allowlist in Supabase Auth → URL Configuration before rollout.
+   - `http://localhost:5173/api/auth/callback` for local development
+   The `/api/auth/callback` URLs are used by the native Supabase SSR PKCE flow. Confirm the actual allowlist in Supabase Auth → URL Configuration.
 4. Add the project URL and publishable key as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the project ID in the corresponding `*_SUPABASE_PROJECT_ID` variables.
 5. hCaptcha is intentionally configured for Production only. Preserve the existing production-only sitekey, secret, hostname allowlist, and fail-closed verification behaviour. Do not add hCaptcha credentials or enable the challenge in Lovable preview, local development, Codespaces, or Vercel Preview. Do not modify this policy without explicit authorization.
 
@@ -138,14 +138,13 @@ The admin Secrets page stores values in Supabase Vault (`vault.secrets`) through
 
 Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `signInWithOAuth`, so the Google and GitHub OAuth start flow is not covered by Supabase's built-in CAPTCHA integration. Do not treat the visible hCaptcha widget as protection for OAuth; evaluate a supported server-side mitigation with Supabase before promising OAuth CAPTCHA enforcement.
 
-## Server-managed authentication (BFF)
+## Native Supabase SSR authentication
 
-The repair branch moves browser authentication to an opaque `HttpOnly` session cookie. The cookie contains a random identifier only; the server hashes that identifier and stores the Supabase access/refresh-token bundle encrypted with AES-256-GCM in `public.karacterhub_auth_sessions`. Supabase Auth continues to own user identity and refresh-token validity; this application table is the server-side storage needed by the BFF. It is not a replacement for Supabase Auth.
+The application uses `@supabase/ssr` for browser and request-scoped server clients. Supabase Auth owns the PKCE cookie session, token refresh and revocation. The server validates authenticated API requests with `auth.getUser()`; user-scoped database operations use the publishable key and remain subject to RLS. The browser client is a singleton created with `createBrowserClient`; the server client is created per request and adapts TanStack Start cookie and response-header utilities.
 
-Configure `KARACTERHUB_SESSION_ENCRYPTION_KEY` as a server-only Vercel environment variable. Generate a 32-byte key using `openssl rand -base64 32`; the application expects Base64 that decodes to exactly 32 bytes. Verify the exact variable name, Base64 format, Production environment scope and latest deployment before assuming it is active. Do not use a `VITE_` prefix, commit the value, or reuse it in untrusted preview/editor environments. Also configure the server-only Supabase secret/service-role key used by the session store. The BFF session migration is a review draft and has not been applied to the hosted database; production rollout requires the migration, key, callback allowlist and end-to-end tests.
+Email/password sign-in, sign-up, OAuth (Google and GitHub), email confirmation, password recovery, password updates and sign-out are handled through the native SSR client. The production-only hCaptcha requirement remains enforced by the email sign-in, sign-up and password-reset flows. Do not expose Supabase secret/service-role keys to browser code.
 
-The live Supabase project currently has no `public.karacterhub_auth_sessions` table. Do not apply the migration without separate explicit approval.
-
+The repository previously contained a custom opaque-session implementation with encrypted token storage. Its application runtime has been replaced by native Supabase SSR. The historical migration that created the custom session table is already recorded in the hosted project's migration history; keep that migration file as immutable history. Removing the now-unused database table and refresh-lock functions requires a separate reviewed cleanup migration and explicit approval. Do not drop the table or rewrite migration history as part of application refactoring.
 ## Global Karacter AI chat runtime
 
 The authenticated global-user chat uses Google's Gemini Developer API directly. Configure `GEMINI_API_KEY` as a server-only secret in the intended Vercel environments. The chat endpoint currently restricts inference to the production hosts `karacterhub.xyz`, `www.karacterhub.xyz`, and `karacter-hub.vercel.app`; preserve this restriction unless explicitly changed. The runtime calls the configured Gemini model through Google's streaming API. The API key is never sent to the browser. Administrators are authenticated users and must also be permitted to use global chat. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
