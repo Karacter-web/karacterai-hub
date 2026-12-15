@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { Database } from "@/integrations/supabase/types";
+import type { Database } from "@/lib/supabase/database.types";
 import { authenticateRequest } from "@/lib/supabase-auth.server";
 import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
 import {
