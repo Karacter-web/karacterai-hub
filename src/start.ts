@@ -46,9 +46,7 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
-// The legacy BFF still authenticates existing API routes during this staged
-// migration. Supabase SSR middleware independently handles native Supabase
-// cookie refresh for requests that already carry a Supabase auth cookie.
+// Supabase SSR owns the browser session and refreshes it before route handlers run.
 export const startInstance = createStart(() => ({
   requestMiddleware: [errorMiddleware, supabaseSessionMiddleware, csrfMiddleware],
 }));
