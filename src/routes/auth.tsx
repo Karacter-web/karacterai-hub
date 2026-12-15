@@ -127,11 +127,9 @@ export function AuthPage() {
     const callbackError = searchParams.get("error");
     if (callbackError) {
       const messages: Record<string, string> = {
-        oauth_state_invalid: "The sign-in request expired or could not be verified. Try again.",
         oauth_callback_invalid: "The sign-in provider returned an incomplete response. Try again.",
         oauth_exchange_failed: "The sign-in provider could not complete authentication. Try again.",
         role_check_failed: "Your account role could not be verified. Please try again.",
-        session_creation_failed: "A secure sign-in session could not be created. Please try again.",
       };
       setError(messages[callbackError] ?? "Authentication could not be completed. Try again.");
     }

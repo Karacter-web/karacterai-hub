@@ -3,7 +3,7 @@
 // Use only for BFF session storage and narrowly scoped trusted administrative operations.
 // Normal user data queries must use the per-request user JWT created by the BFF.
 import { createClient } from '@supabase/supabase-js';
-import type { Database } from './types';
+import type { Database } from '@/lib/supabase/database.types';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');

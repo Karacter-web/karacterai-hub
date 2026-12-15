@@ -106,7 +106,7 @@ export default defineWebSocketHandler({
       controller?.abort();
       const conversationId = peer.context.conversationId as string | null;
       if (conversationId) {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
         const { data: closingSession } = await supabaseAdmin.from("voice_sessions")
           .select("id, user_id")
           .contains("metadata", { elevenlabs_conversation_id: conversationId })
@@ -158,7 +158,7 @@ export default defineWebSocketHandler({
     peer.context.lastEventId = incoming.event_id;
 
     try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
       const { data: sessions, error: sessionError } = await supabaseAdmin
         .from("voice_sessions")
         .select("id, user_id, conversation_id, status")

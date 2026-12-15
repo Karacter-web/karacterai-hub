@@ -1,5 +1,10 @@
-import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
+import {
+  createStart,
+  createCsrfMiddleware,
+  createMiddleware,
+} from "@tanstack/react-start";
 
+import { createSupabaseServerClient, hasSupabaseAuthCookie } from "./lib/supabase/server";
 import { renderErrorPage } from "./lib/error-page";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
@@ -17,19 +22,31 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+// Supabase SSR refreshes sessions in request middleware so any rotated tokens
+// can be written to the outgoing response before route rendering completes.
+// Only initialize the client when a native Supabase auth cookie is present;
+// the existing BFF cookie remains in use until the route migration is complete.
+const supabaseSessionMiddleware = createMiddleware().server(async ({ next }) => {
+  if (hasSupabaseAuthCookie()) {
+    try {
+      await createSupabaseServerClient().auth.getClaims();
+    } catch (error) {
+      // Authentication is enforced by the relevant route/API handler. A
+      // transient refresh failure must not make public pages unavailable.
+      console.error("[Supabase] Session refresh check failed.", error);
+    }
+  }
+
+  return next();
+});
+
 // CSRF middleware protects TanStack server-function requests. It is not an
 // authentication layer and does not automatically protect file-route API handlers.
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
-// Authentication is managed by the Karacter Hub BFF:
-// - the browser receives an opaque HttpOnly session cookie, never Supabase tokens;
-// - API handlers call authenticateRequest(request), which loads/decrypts the server-side
-//   session and creates a user-scoped Supabase client for RLS-protected operations;
-// - unsafe API requests enforce same-origin and double-submit CSRF checks in the BFF.
-// This Start middleware's CSRF helper applies to server functions only; it is not the
-// authentication or CSRF boundary for file-route API handlers.
+// Supabase SSR owns the browser session and refreshes it before route handlers run.
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, supabaseSessionMiddleware, csrfMiddleware],
 }));

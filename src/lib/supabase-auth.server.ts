@@ -1,6 +1,6 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
-import { getServerManagedAuthentication } from "@/lib/auth-session.server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { KaracterDatabase } from "@/lib/karacter-database";
 
 type AuthenticatedRequest = {
@@ -24,20 +24,48 @@ function jsonFailure(status: number, message: string): AuthenticationFailure {
   };
 }
 
+function isTransientAuthError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("status" in error)) return false;
+  const status = error.status;
+  return typeof status === "number" && (status === 0 || status === 429 || status >= 500);
+}
+
+function isSameOriginMutation(request: Request): boolean {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase())) return true;
+  const origin = request.headers.get("origin");
+  return !!origin && origin === new URL(request.url).origin &&
+    request.headers.get("sec-fetch-site") !== "cross-site";
+}
+
 /**
- * All application API routes authenticate through the opaque BFF session cookie.
- * Supabase tokens are decrypted server-side and never accepted from Authorization headers.
+ * Authenticates API requests with the native Supabase SSR cookie session.
+ * Never accepts bearer tokens supplied by browser JavaScript. User queries
+ * execute with the publishable key and the request's JWT, remaining subject to RLS.
  */
 export async function authenticateRequest(
   request: Request,
 ): Promise<AuthenticatedRequest | AuthenticationFailure> {
-  const authentication = await getServerManagedAuthentication(request);
-  if (!authentication.ok) {
-    return jsonFailure(authentication.status, authentication.message);
+  if (!isSameOriginMutation(request)) {
+    return jsonFailure(403, "This request did not pass origin validation.");
   }
-  return {
-    ok: true,
-    supabase: authentication.supabase,
-    user: authentication.user,
-  };
+
+  try {
+    const supabase = createSupabaseServerClient();
+    const { data: { user }, error } = await supabase.auth.getUser();
+
+    if (error) {
+      return jsonFailure(
+        isTransientAuthError(error) ? 503 : 401,
+        isTransientAuthError(error)
+          ? "The account service is temporarily unavailable."
+          : "Sign in to use Karacter Hub.",
+      );
+    }
+    if (!user) return jsonFailure(401, "Sign in to use Karacter Hub.");
+
+    return { ok: true, supabase, user };
+  } catch (error) {
+    console.error("[Supabase] Request authentication failed.", error);
+    return jsonFailure(503, "The account service is temporarily unavailable.");
+  }
 }

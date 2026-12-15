@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { karacterFetch } from "@/lib/karacter-fetch";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/lib/supabase/database.types";
 
 const ADMIN_AUDIT_PAGE_SIZE = 100;
 
