@@ -70,7 +70,7 @@ export const Route = createFileRoute("/api/voice/session")({
           if (error || !event) return failure(500, "Your voice consent preference could not be saved.");
 
           if (eventType === "revoked") {
-            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
             await supabaseAdmin
               .from("voice_sessions")
               .update({ status: "interrupted", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -82,7 +82,7 @@ export const Route = createFileRoute("/api/voice/session")({
         }
 
         if (body.data.action === "end") {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
           const { error } = await supabaseAdmin
             .from("voice_sessions")
             .update({ status: "completed", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -200,7 +200,7 @@ export const Route = createFileRoute("/api/voice/session")({
           return failure(502, "The voice provider returned an invalid session.");
         }
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
         const { data: session, error: sessionError } = await supabaseAdmin
           .from("voice_sessions")
           .insert({
