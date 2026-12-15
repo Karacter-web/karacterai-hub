@@ -3,8 +3,8 @@ import { createBrowserClient } from "@supabase/ssr";
 import type { KaracterDatabase } from "@/lib/karacter-database";
 
 function getSupabaseBrowserConfig(): { url: string; publishableKey: string } {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const url = import.meta.env["VITE_SUPABASE_URL"];
+  const publishableKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
 
   if (!url || !publishableKey) {
     const missing = [
