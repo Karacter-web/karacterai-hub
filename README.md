@@ -70,7 +70,7 @@ npx supabase stop
 
 `status` reports local containers. These local commands do not target the hosted project; never add `--remote` to `db reset`.
 
-**The current migration chain is not a complete hosted-schema baseline.** It contains one migration for profiles, conversations, and messages. `supabase/karacter_hub_setup.sql` duplicates those definitions, while `supabase/admin_setup.sql` defines additional admin schema outside migration history. This does not establish whether those migrations are applied remotely or whether the remote schema differs. A local reset reproduces only tracked migrations and configured seed data; do not overwrite the existing generated types from this incomplete local schema.
+**The tracked migration chain is not yet a complete hosted-schema baseline.** Production currently records six migrations, all of which have matching local migration files (including the corrected voice server-write timestamp). However, the admin authorization objects in `supabase/admin_setup.sql` and the private AI rate-limit tables/RPCs were manually applied and are not yet represented by migrations. The production migration history also includes the retired opaque-session store, which still exists with zero rows. See [the current migration and authorization reconciliation](docs/architecture/migration-reconciliation.md) and the review-only SQL drafts under `docs/architecture/sql-drafts/`. Do not run remote DDL or delete migration history to resolve these differences.
 
 ### Supabase TypeScript types
 
