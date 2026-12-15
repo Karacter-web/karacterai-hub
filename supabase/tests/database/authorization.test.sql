@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 BEGIN;
 
-SELECT plan(18);
+SELECT plan(23);
 
 SELECT ok(
   to_regclass('public.user_roles') IS NOT NULL,
@@ -132,6 +132,58 @@ SELECT ok(
       AND a.privilege_type = 'EXECUTE'
   ),
   'future public functions do not receive browser/service execute grants by default'
+);
+
+
+SELECT ok(
+  (
+    SELECT bool_and(prosrc LIKE '%auth.uid()%' AND prosrc LIKE '%is_admin()%')
+    FROM pg_proc
+    WHERE oid IN (
+      'public.admin_list_vault_secrets()'::regprocedure,
+      'public.admin_create_vault_secret(text,text,text)'::regprocedure,
+      'public.admin_update_vault_secret(uuid,text,text,text)'::regprocedure,
+      'public.admin_delete_vault_secret(uuid)'::regprocedure
+    )
+  ),
+  'every authenticated Vault RPC checks caller identity and administrator role'
+);
+SELECT ok(
+  (
+    SELECT prosrc LIKE '%is_admin()%'
+    FROM pg_proc
+    WHERE oid = 'public.get_admin_system_metrics()'::regprocedure
+  ),
+  'system metrics RPC checks administrator role internally'
+);
+SELECT ok(
+  (
+    SELECT bool_and(proconfig @> ARRAY['search_path=""'])
+    FROM pg_proc
+    WHERE oid IN (
+      'public.is_admin()'::regprocedure,
+      'public.get_admin_system_metrics()'::regprocedure,
+      'public.admin_list_vault_secrets()'::regprocedure,
+      'public.admin_create_vault_secret(text,text,text)'::regprocedure,
+      'public.admin_update_vault_secret(uuid,text,text,text)'::regprocedure,
+      'public.admin_delete_vault_secret(uuid)'::regprocedure
+    )
+  ),
+  'administrator SECURITY DEFINER functions pin an empty search path'
+);
+SELECT ok(
+  NOT has_table_privilege('anon', 'private.ai_rate_limit_policies', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'private.ai_rate_limit_policies', 'SELECT')
+  AND NOT has_table_privilege('anon', 'private.ai_rate_limit_buckets', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'private.ai_rate_limit_buckets', 'SELECT')
+  AND NOT has_table_privilege('anon', 'private.ai_active_voice_sessions', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'private.ai_active_voice_sessions', 'SELECT'),
+  'browser roles cannot query private rate-limit tables directly'
+);
+SELECT ok(
+  NOT has_schema_privilege('anon', 'private', 'USAGE')
+  AND NOT has_schema_privilege('authenticated', 'private', 'USAGE'),
+  'private schema is not exposed to browser roles'
 );
 
 SELECT * FROM finish();
