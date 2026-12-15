@@ -74,12 +74,12 @@ npx supabase stop
 
 ### Supabase TypeScript types
 
-The authoritative generated database type file is `src/integrations/supabase/types.ts`. The server-side Supabase clients, BFF session code, and admin data code import its `Database` type. Browser-side token persistence is being removed as part of the BFF rollout. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
+The authoritative generated database type file is `src/lib/supabase/database.types.ts`. The server-side Supabase clients, BFF session code, and admin data code import its `Database` type. Browser-side token persistence is being removed as part of the BFF rollout. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
 
 Generate TypeScript types from the **local** database after the local stack is running and its migrations represent the complete intended schema:
 
 ```sh
-npx supabase gen types --schema public > src/integrations/supabase/types.ts
+npx supabase gen types --schema public > src/lib/supabase/database.types.ts
 ```
 
 The CLI defaults to the local database and TypeScript. For the external project, first authenticate and verify that the expected reference appears in the project list:
@@ -87,10 +87,10 @@ The CLI defaults to the local database and TypeScript. For the external project,
 ```sh
 npx supabase login
 npx supabase projects list
-npx supabase gen types --schema public --remote=rhcxjcklfbiyqtvkxmjt > src/integrations/supabase/types.ts
+npx supabase gen types --schema public --remote=rhcxjcklfbiyqtvkxmjt > src/lib/supabase/database.types.ts
 ```
 
-Only run the last command after confirming the project reference and authorization to read its schema. It reads schema for type generation; it does not apply migrations. Both commands replace the same authoritative file. Review the generated diff with `git diff -- src/integrations/supabase/types.ts` before committing it with the corresponding migration changes. Do not include production data in seed files.
+Only run the last command after confirming the project reference and authorization to read its schema. It reads schema for type generation; it does not apply migrations. Both commands replace the same authoritative file. Review the generated diff with `git diff -- src/lib/supabase/database.types.ts` before committing it with the corresponding migration changes. Do not include production data in seed files.
 
 ### Remote database workflow
 
