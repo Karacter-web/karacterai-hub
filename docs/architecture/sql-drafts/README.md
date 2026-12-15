@@ -37,7 +37,7 @@ Use the project-installed Supabase CLI from the repository root. The repository 
    npm run build
    npm run test:rls
    ```
-   Configure two dedicated test users against the local stack for the RLS suite. Do not use production accounts or production data.
+   Configure two dedicated non-admin test users against the local stack for the RLS suite. The suite verifies cross-account reads/writes, ownership reassignment, admin RPC guards and role-escalation denial. Do not use production accounts or production data.
 
 5. Inspect production migration history and preview the pending migrations:
    ```sh
