@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { User } from "@supabase/supabase-js";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -76,7 +77,7 @@ export const Route = createFileRoute("/api/auth/$action")({
         const supabase = createSupabaseServerClient();
 
         if (action === "session") {
-          let user;
+          let user: User | null = null;
           try {
             const result = await supabase.auth.getUser();
             if (result.error) {
