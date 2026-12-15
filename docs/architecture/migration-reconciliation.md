@@ -117,6 +117,7 @@ These are Auth dashboard configuration items, not SQL migration changes. They re
 - The RLS integration suite exists but CI skips its two tests because two dedicated test accounts are not configured. Run it against a local or disposable test project, never with real production users.
 - The current `karacter-dev` project is inactive. Do not assume it is available for testing or restore it without approval.
 - The SQL drafts have not been applied to production.
+- `supabase/tests/database/authorization.test.sql` contains pgTAP regression checks for grants, role RPC boundaries, search paths, RLS coverage and private-schema isolation. Run it with `npx supabase test db` after the local migrations are complete.
 
 Recommended execution order:
 
