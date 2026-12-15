@@ -35,7 +35,7 @@ export function hashRateLimitSubject(scope: string, identifier: string): string 
 }
 
 async function getRpc(): Promise<Rpc> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
   return supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
 }
 
