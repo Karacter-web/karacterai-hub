@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
 import type { User } from "@supabase/supabase-js";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
