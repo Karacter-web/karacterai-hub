@@ -19,7 +19,7 @@ Updated 2026-12-10. This document describes the repository state observed during
 | Build and dev server | Vite |
 | Server runtime | Nitro |
 | Hosting | Vercel |
-| Authentication | Supabase Auth, orchestrated by the Karacter Hub BFF |
+| Authentication | Supabase Auth with native `@supabase/ssr` cookies and request-scoped server clients |
 | Database | External Supabase PostgreSQL |
 | Global assistant | Direct Gemini Developer API |
 | Voice | Existing ElevenLabs integration |
@@ -29,20 +29,20 @@ TanStack Start does not require Supabase, provision a database, or require Supab
 
 ## Current authentication state
 
-The sanitation branch now implements an opaque-cookie BFF, encrypted server-side token storage and server API routes for workspace/admin data. The production branch remains on the legacy browser-session architecture until the approved branch is merged and deployed. The BFF migration SQL is prepared but not applied remotely. The owner has reported adding the session-encryption secret to Vercel, but its exact variable name, value format (32 decoded bytes), and environment scope have not been independently verified. Supabase Auth callback allowlist entries also remain unverified.
+The application uses native Supabase Auth SSR through `@supabase/ssr` and the TanStack Start request/response cookie adapter. The browser client is created with `createBrowserClient`; server requests use a request-scoped `createServerClient`. Authentication-sensitive server handlers validate the user with `supabase.auth.getUser()` and use the caller's JWT for RLS-protected operations.
 
-## Approved BFF target
+There is no active custom opaque-cookie session store in the application runtime. The historical `karacterhub_auth_sessions` migration/table is legacy and has no current application call sites; its historical migration remains immutable. Any eventual cleanup is a separate, explicitly approved database operation.
 
-1. Browser receives only a cryptographically random opaque session cookie with HttpOnly, Secure in production, SameSite=Lax (or stricter where compatible), Path=/ and bounded expiry.
-2. The cookie contains no Supabase access token, refresh token, user ID or other meaningful claims.
-3. The server hashes the cookie identifier before lookup and stores Supabase access/refresh tokens encrypted at rest in a server-managed session record.
-4. Refresh is serialized per session, rotates credentials safely, updates encrypted token state and handles revoked/expired sessions.
-5. Logout revokes the server session and expires the cookie. Admin-initiated revocation invalidates sessions server-side.
-6. OAuth uses PKCE and one-time state with expiry, exact redirect validation and replay protection. Temporary PKCE verifier material is isolated from the persistent session cookie.
-7. CSRF and Origin/Referer validation protect cookie-authenticated mutations. API authorization is checked on every request.
-8. User-scoped Supabase clients use the user's current JWT so existing RLS ownership remains effective. Service-role access is not used for normal user data.
-9. Every existing auth-dependent route, API, voice operation, admin action and query path is migrated before browser token persistence is removed.
-10. The BFF is not complete until integration tests cover email/password, each enabled OAuth provider, refresh, token rotation, logout, revocation, expiry, CSRF, account isolation and access to global Gemini from both ordinary and administrator accounts.
+## Authentication invariants
+
+1. Supabase Auth and `@supabase/ssr` own session persistence and refresh through the supported cookie adapter. Do not introduce a parallel opaque-cookie session store or custom refresh-token subsystem.
+2. Use request-scoped server clients for server operations and the existing browser singleton for browser operations. Do not share a request-scoped client across users or requests.
+3. Validate identity on the server with `auth.getUser()` (or another currently documented server-validated method appropriate to the call); do not treat unverified cookie contents or `getSession()` alone as proof of identity.
+4. Use user-scoped Supabase clients for ordinary user data so RLS evaluates the signed-in user's JWT.
+5. Keep service-role/secret-key access server-only and narrowly scoped to trusted internal operations. Never use it as a shortcut for user-owned reads/writes.
+6. Preserve OAuth authorization-code/PKCE, one-time state, callback allowlists, mutation origin/CSRF checks and no-store handling.
+7. Keep the production-only hCaptcha configuration unchanged unless separately authorized.
+8. Any authentication or authorization change must be checked against installed package versions and tested for account isolation, refresh, sign-out, OAuth callbacks, mutation origin validation and role enforcement.
 
 ## AI provider boundary
 
