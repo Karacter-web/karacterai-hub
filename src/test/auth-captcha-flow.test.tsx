@@ -85,7 +85,7 @@ describe("authentication CAPTCHA flows", () => {
     mocks.karacterFetch.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
       if (path === "/api/auth/session") {
-        return jsonResponse({ authenticated: mocks.signedIn, isAdmin: false });
+        return jsonResponse({ authenticated: mocks.signedIn });
       }
       if (path === "/api/auth/sign-in") {
         mocks.lastSignInBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
