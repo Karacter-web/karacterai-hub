@@ -91,9 +91,6 @@ export const Route = createFileRoute("/api/auth/$action")({
           }
           if (!user) return json({ authenticated: false });
 
-          const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
-          if (roleError) return json({ error: "Your account role could not be verified." }, 503);
-
           return json({
             authenticated: true,
             user: {
@@ -101,7 +98,6 @@ export const Route = createFileRoute("/api/auth/$action")({
               email: user.email ?? "",
               displayName: displayName(user),
             },
-            isAdmin: isAdmin === true,
           });
         }
 
@@ -112,13 +108,10 @@ export const Route = createFileRoute("/api/auth/$action")({
           const { data, error } = await supabase.auth.exchangeCodeForSession(code);
           if (error || !data.user) return redirect("/auth?error=oauth_exchange_failed", request);
 
-          const { data: isAdmin, error: roleError } = await supabase.rpc("is_admin");
-          if (roleError) return redirect("/auth?error=role_check_failed", request);
-
           const flow = new URL(request.url).searchParams.get("flow") ?? "oauth";
           if (flow === "recovery") return redirect("/auth?type=recovery", request);
           if (flow === "signup") return redirect("/auth?verified=true", request);
-          return redirect(isAdmin === true ? "/admin" : "/chat", request);
+          return redirect("/chat", request);
         }
 
         return json({ error: "Not found." }, 404);
