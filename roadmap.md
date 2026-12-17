@@ -14,17 +14,20 @@
 - [x] Replace the Lovable-specific Vite wrapper with explicit TanStack Start, Vite, React, Tailwind and Nitro configuration.
 - [x] Remove Lovable preview auth brokering and editor telemetry without changing hCaptcha.
 - [x] Retire the Admin AI / Guardian gateway and Render PostgreSQL subsystem while preserving independent Admin capabilities.
-- [ ] Complete the server-managed BFF: opaque HttpOnly cookies, encrypted server-side Supabase tokens, refresh/rotation, revocation, expiry, OAuth state/PKCE and CSRF/origin validation.
-- [ ] Migrate every browser and server auth call site to the BFF and remove browser-persisted Supabase tokens.
+- [x] Use native Supabase Auth SSR with `@supabase/ssr` and TanStack Start request/response cookies; do not introduce a parallel opaque-cookie BFF.
+- [ ] Separate authenticated identity/session validation from the `is_admin()` role lookup so regular-user workspace access and global Gemini do not depend on administrator-role service health.
 - [ ] Reconcile Supabase schema and migration history against the live external project; no remote writes until separately approved.
-- [ ] Harden database policies, grants, functions, MFA settings and indexes through reviewed changes.
-- [ ] Design and implement the Settings and Memory schema, encryption and retention lifecycle.
+- [ ] Reconcile the two pending schema/authorization drafts with the live database; remove the arbitrary-user `has_role` RPC grant and pin privileged function search paths through a reviewed migration.
+- [ ] Complete two-account RLS integration tests and privileged-role negative tests.
+- [ ] Review MFA options, leaked-password protection and RLS performance warnings in Supabase Auth/database settings.
+- [ ] Design and implement persisted Settings and Memory APIs/schema, encryption and retention lifecycle; current `/settings` is a local-state prototype.
 - [x] Standardise npm lockfiles and Node.js versions across local, CI and Vercel.
 
 ## Validation and release gates
 
 - [ ] CI type-check, lint, unit tests and production build pass.
-- [ ] Auth flow tests cover email/password, Google OAuth, GitHub OAuth, refresh, logout, session revocation, CSRF and account isolation.
+- [ ] Auth flow tests cover email/password, Google OAuth, GitHub OAuth, PKCE callback, refresh, logout, session revocation, CSRF and account isolation.
+- [ ] Define and implement the user/moderator/admin/developer capability model; current moderator has no workspace, developer is not a database role, and the admin directory is read-only.
 - [ ] Production-only hCaptcha configuration remains unchanged and is verified separately by the owner.
 - [ ] Preview and local environments use non-production credentials; Gemini is available only where a server-side key is explicitly configured, while hCaptcha remains production-only.
 - [ ] No production database migration or deployment is performed without separate approval.
