@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { authenticateRequest } from "@/lib/supabase-auth.server";
-import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
 import { enforceTextRequestLimits, maybeCleanupRateLimitData, RateLimitExceededError } from "@/lib/ai-rate-limit.server";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
 import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
@@ -53,13 +52,6 @@ export const Route = createFileRoute("/api/chat/$threadId")({
       POST: async ({ request, params }) => {
         const authentication = await authenticateRequest(request);
         if (!authentication.ok) return authentication.response;
-
-        const assistantAccess = await assertGlobalAssistantAccess(
-          () => authentication.supabase.rpc("is_admin"),
-        );
-        if (!assistantAccess.allowed) {
-          return jsonError(assistantAccess.status, assistantAccess.message);
-        }
 
         if (!z.string().uuid().safeParse(params.threadId).success) {
           return jsonError(404, "This conversation is not available.");
