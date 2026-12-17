@@ -4,7 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
 import { authenticateRequest } from "@/lib/supabase-auth.server";
-import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
 import {
   acquireVoiceSessionLease,
   enforceVoiceSessionStartLimit,
@@ -97,15 +96,6 @@ export const Route = createFileRoute("/api/voice/session")({
             console.error("[voice] Could not release the rate-limit session lease.", releaseError);
           }
           return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-        }
-
-        // All authenticated accounts, including administrators, may use global
-        // Gemini. Fail closed if the account-role service cannot be verified.
-        const assistantAccess = await assertGlobalAssistantAccess(
-          () => supabase.rpc("is_admin"),
-        );
-        if (!assistantAccess.allowed) {
-          return failure(assistantAccess.status, assistantAccess.message);
         }
 
         const apiKey = process.env["ELEVENLABS_API_KEY"]?.trim();
