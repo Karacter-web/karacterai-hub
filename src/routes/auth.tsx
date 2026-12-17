@@ -40,15 +40,15 @@ export const Route = createFileRoute("/auth")({
 type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 type OAuthProvider = "google" | "github";
 
-async function getAuthenticatedDestination(): Promise<"/admin" | "/chat"> {
+async function getAuthenticatedDestination(): Promise<"/chat"> {
   const response = await karacterFetch("/api/auth/session");
   const payload = await response.json().catch(() => null) as
-    | { authenticated?: boolean; isAdmin?: boolean; error?: string }
+    | { authenticated?: boolean; error?: string }
     | null;
   if (!response.ok || !payload?.authenticated) {
     throw new Error(payload?.error ?? "Your sign-in session could not be verified. Please try again.");
   }
-  return payload.isAdmin === true ? "/admin" : "/chat";
+  return "/chat";
 }
 
 function getPasswordStrength(password: string) {
@@ -129,7 +129,6 @@ export function AuthPage() {
       const messages: Record<string, string> = {
         oauth_callback_invalid: "The sign-in provider returned an incomplete response. Try again.",
         oauth_exchange_failed: "The sign-in provider could not complete authentication. Try again.",
-        role_check_failed: "Your account role could not be verified. Please try again.",
       };
       setError(messages[callbackError] ?? "Authentication could not be completed. Try again.");
     }
@@ -138,12 +137,12 @@ export function AuthPage() {
       void karacterFetch("/api/auth/session")
         .then(async (response) => {
           if (!response.ok) return null;
-          return await response.json() as { authenticated?: boolean; isAdmin?: boolean };
+          return await response.json() as { authenticated?: boolean };
         })
         .then(async (session) => {
           if (!active || redirecting || !session?.authenticated) return;
           redirecting = true;
-          await navigate({ to: session.isAdmin === true ? "/admin" : "/chat", replace: true });
+          await navigate({ to: "/chat", replace: true });
         })
         .catch(() => undefined);
     }
