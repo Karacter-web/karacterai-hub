@@ -124,7 +124,7 @@ REVOKE ALL ON TABLE
   public.admin_audit_logs,
   public.voice_consent_events,
   public.voice_sessions
-FROM PUBLIC, anon;
+FROM PUBLIC, anon, authenticated;
 
 GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.conversations TO authenticated;
