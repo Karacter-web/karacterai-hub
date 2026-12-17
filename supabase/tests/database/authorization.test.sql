@@ -20,8 +20,8 @@ SELECT ok(
 );
 
 SELECT ok(
-  has_function_privilege('authenticated', 'public.is_admin()', 'EXECUTE'),
-  'authenticated users can check their own admin role'
+  NOT has_function_privilege('authenticated', 'public.is_admin()', 'EXECUTE'),
+  'application clients cannot call the retired admin role RPC'
 );
 SELECT ok(
   NOT has_function_privilege('anon', 'public.is_admin()', 'EXECUTE'),
@@ -41,15 +41,15 @@ SELECT ok(
 );
 
 SELECT ok(
-  has_function_privilege('authenticated', 'public.admin_list_vault_secrets()', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.admin_create_vault_secret(text,text,text)', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.admin_update_vault_secret(uuid,text,text,text)', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.admin_delete_vault_secret(uuid)', 'EXECUTE'),
-  'authenticated admin API can call guarded Vault RPCs'
+  NOT has_function_privilege('authenticated', 'public.admin_list_vault_secrets()', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.admin_create_vault_secret(text,text,text)', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.admin_update_vault_secret(uuid,text,text,text)', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.admin_delete_vault_secret(uuid)', 'EXECUTE'),
+  'application clients cannot execute retained Vault administration RPCs'
 );
 SELECT ok(
-  has_function_privilege('authenticated', 'public.get_admin_system_metrics()', 'EXECUTE'),
-  'authenticated admin API can call guarded metrics RPC'
+  NOT has_function_privilege('authenticated', 'public.get_admin_system_metrics()', 'EXECUTE'),
+  'application clients cannot execute retained admin metrics RPC'
 );
 
 SELECT ok(
@@ -78,8 +78,15 @@ SELECT ok(
   has_table_privilege('authenticated', 'public.profiles', 'SELECT')
   AND has_table_privilege('authenticated', 'public.conversations', 'SELECT')
   AND has_table_privilege('authenticated', 'public.messages', 'SELECT')
-  AND has_table_privilege('authenticated', 'public.user_roles', 'SELECT'),
-  'authenticated role has required user-data read grants'
+  AND has_table_privilege('authenticated', 'public.user_roles', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'public.user_roles', 'INSERT')
+  AND NOT has_table_privilege('authenticated', 'public.user_roles', 'UPDATE')
+  AND NOT has_table_privilege('authenticated', 'public.user_roles', 'DELETE')
+  AND NOT has_table_privilege('authenticated', 'public.admin_audit_logs', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'public.admin_audit_logs', 'INSERT')
+  AND NOT has_table_privilege('authenticated', 'public.admin_audit_logs', 'UPDATE')
+  AND NOT has_table_privilege('authenticated', 'public.admin_audit_logs', 'DELETE'),
+  'authenticated role has user-data read grants but no role mutation or admin audit access'
 );
 SELECT ok(
   has_table_privilege('authenticated', 'public.voice_sessions', 'SELECT')
