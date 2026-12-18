@@ -52,20 +52,26 @@
 - **Do not introduce a custom opaque-cookie BFF session store, encrypted token table, custom refresh-rotation subsystem, or a second parallel session architecture.** The previous `karacterhub_auth_sessions` design is retired from application runtime. Its historical migration remains immutable; any later removal of unused database objects requires a separate reviewed migration and explicit approval.
 - Authenticate server requests with `supabase.auth.getUser()` (or another currently documented server-validated method appropriate to the call). Do not treat unverified cookie contents or `getSession()` alone as proof of identity.
 - Use request-scoped, user-authenticated Supabase clients for normal application reads/writes so PostgreSQL RLS evaluates the signed-in user's JWT. Do not use the service-role/secret key to bypass user authorization.
-- Keep service-role/secret-key clients in server-only modules and restrict them to narrowly justified trusted operations (for example, internal rate limiting or voice-session coordination). Never pass privileged clients or credentials to browser code.
+- Keep service-role/secret-key clients in server-only modules and restrict them to narrowly justified trusted operations (for example, internal rate limiting or voice-session coordination). The module is named `src/lib/supabase/service-role.server.ts`; it is infrastructure privilege, not an application administrator. Never pass privileged clients or credentials to browser code.
 - Preserve OAuth authorization-code/PKCE handling, callback allowlists, origin/CSRF protections for mutations, secure cookie defaults supported by the installed `@supabase/ssr` version, and no-store handling for authentication responses. Do not weaken these controls while changing routes or server configuration.
 - Preserve the existing production-only hCaptcha configuration exactly. Do not move its keys into development/preview environments or change its production verification behavior without separate explicit authorization.
-- Keep all authenticated routes, API endpoints, OAuth callbacks, voice flows, admin operations and data clients consistent with native Supabase SSR. Do not reintroduce legacy browser bearer-token paths or custom BFF session state.
+- Keep authenticated routes, API endpoints, OAuth callbacks, voice flows and user data clients consistent with native Supabase SSR. Do not reintroduce legacy browser bearer-token paths or custom BFF session state.
 - Any authentication, callback, cookie, authorization, or session change must be researched against the installed versions of Supabase Auth, `@supabase/ssr`, TanStack Start and Nitro; tested locally and in the relevant deployed environment. No remote migration, production Auth-setting change, or deployment without explicit approval.
 - Use official, version-compatible documentation for Tanstack Start, Nitro, Supabase Auth and all libraries involved. Do not assume Next.js middleware examples apply to TanStack Start.
 
-## Admin and AI boundaries
+## Product roles, developer access and AI boundaries
 
-- The legacy Admin AI / Guardian gateway subsystem and its separate Render PostgreSQL service are retired. Do not extend, repair, provision, or reintroduce that subsystem.
-- Preserve independent Admin capabilities that do not depend on the removed gateway: user/account management, role checks, audit logs, and independently working Connect/Secrets functionality. Audit each dependency before removal; do not delete a shared route or module wholesale if it also serves these features.
-- Global Gemini chat is available to every authenticated account, including administrators. Verify the native Supabase SSR session and fail closed if authentication or required role-service health checks fail.
-- Keep `GEMINI_API_KEY` server-only. Never expose it in browser bundles, client responses, logs, documentation, or VITE-prefixed variables.
-- Remove stale Guardian/Render instructions, gateway configuration, generated gateway types and unused packages only after checking all imports, routes, tests, workflows and deployment references.
+- Application roles are exactly `user`, `moderator` and `admin`. Do not add a `developer` role to Supabase or the product role enum.
+- Supabase project/database ownership is infrastructure control-plane authority. It is not an application role, must not be inferred from an `admin` row in `public.user_roles`, and must never be exposed to frontend code.
+- Developer access is managed separately through GitHub, Vercel and approved development tooling. It does not use the end-user Supabase role model.
+- The in-app admin frontend and its admin-specific application API/data services are being retired. Do not recreate `/admin`, `/api/admin/*`, admin dashboards, or browser-facing role/secret management unless the project owner explicitly reopens that product decision.
+- Preserve the database's existing application-role schema and role records during this source-code removal. Future role assignments are managed through controlled Supabase Studio/database-owner operations, not through the retired application interface.
+- A future moderator capability is intended as scoped product/application support, not developer access or infrastructure administration. It is not implemented by this removal task. Do not give moderators blanket access to private conversations, secrets, deployment controls or database ownership.
+- Ordinary authenticated users must not depend on moderator/admin role lookup to establish identity, open their workspace, use global Gemini or start consent-based voice sessions.
+- Any future privileged product capability must enforce its own server-side authorization and fail closed. UI visibility is not a security boundary.
+- The legacy Admin AI / Guardian gateway subsystem and its separate Render PostgreSQL service are retired. Do not extend, repair, provision or reintroduce that subsystem.
+- Global Gemini chat remains available to every authenticated user. Keep `GEMINI_API_KEY` server-only. Do not route global chat through Lovable AI Gateway or Vercel AI Gateway.
+- Preserve the existing ElevenLabs voice integration and its user-scoped ownership/consent checks.
 
 ## Supabase and migration workflow
 
