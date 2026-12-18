@@ -607,12 +607,12 @@ GRANT EXECUTE ON FUNCTION public.acquire_ai_voice_session(text, text, integer) T
 GRANT EXECUTE ON FUNCTION public.renew_ai_voice_session(text, text, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.release_ai_voice_session(text, text) TO service_role;
 
--- Tighten grants created by the historical admin setup script.
-REVOKE ALL ON TABLE public.user_roles, public.admin_audit_logs FROM PUBLIC, anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles TO authenticated;
-GRANT ALL ON public.user_roles TO service_role;
-GRANT SELECT, INSERT ON public.admin_audit_logs TO authenticated;
-GRANT ALL ON public.admin_audit_logs TO service_role;
+-- Product roles and audit records are not writable/readable through browser APIs.
+-- The infrastructure owner manages role assignments through Supabase Studio/SQL.
+REVOKE ALL ON TABLE public.user_roles, public.admin_audit_logs
+  FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.user_roles TO authenticated;
+GRANT ALL ON TABLE public.user_roles, public.admin_audit_logs TO service_role;
 
 -- The helper accepts an arbitrary user id and is not used by the application.
 REVOKE ALL ON FUNCTION public.has_role(uuid, public.app_role)
