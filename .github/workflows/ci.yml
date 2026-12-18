@@ -43,11 +43,14 @@ jobs:
       - name: Validate Supabase project configuration
         run: npx supabase config validate
 
+      # TanStack Start regenerates the file-based route tree during the Vite
+      # build. Run this before type-checking and tests so deleted route modules
+      # cannot remain as stale imports in the checked-in generated route tree.
+      - name: Build application and regenerate route tree
+        run: npm run build
+
       - name: Type-check TypeScript
         run: npx tsc --noEmit -p tsconfig.ci.json
 
       - name: Run unit tests
         run: npm test
-
-      - name: Build application
-        run: npm run build
