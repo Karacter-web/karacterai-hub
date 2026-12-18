@@ -193,5 +193,41 @@ SELECT ok(
   'private schema is not exposed to browser roles'
 );
 
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.is_admin()', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.has_role(uuid,public.app_role)', 'EXECUTE')
+  AND NOT has_function_privilege('service_role', 'public.is_admin()', 'EXECUTE')
+  AND NOT has_function_privilege('service_role', 'public.has_role(uuid,public.app_role)', 'EXECUTE'),
+  'application JWT roles cannot call product role-inspection functions'
+);
+SELECT ok(
+  to_regprocedure('public.protect_primary_admin()') IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'public.user_roles'::regclass
+      AND tgname = 'trg_protect_primary_admin'
+      AND NOT tgisinternal
+  ),
+  'Supabase infrastructure ownership is not encoded as a protected application admin identity'
+);
+SELECT ok(
+  NOT (
+    SELECT pg_get_functiondef('public.is_admin()'::regprocedure) LIKE '%4e6f2c54-eff3-445c-9739-5e3a240fece1%'
+  )
+  AND NOT (
+    SELECT pg_get_functiondef('public.has_role(uuid,public.app_role)'::regprocedure) LIKE '%4e6f2c54-eff3-445c-9739-5e3a240fece1%'
+  ),
+  'application role checks contain no hard-coded infrastructure-owner identity'
+);
+SELECT ok(
+  (SELECT array_agg(e.enumlabel ORDER BY e.enumsortorder)
+   FROM pg_type t
+   JOIN pg_enum e ON e.enumtypid = t.oid
+   JOIN pg_namespace n ON n.oid = t.typnamespace
+   WHERE n.nspname = 'public' AND t.typname = 'app_role')
+  = ARRAY['admin', 'moderator', 'user']::text[],
+  'application role enum remains admin, moderator and user only'
+);
+
 SELECT * FROM finish();
 ROLLBACK;
