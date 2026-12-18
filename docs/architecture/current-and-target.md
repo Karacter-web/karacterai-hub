@@ -1,61 +1,78 @@
-# Karacter Hub architecture: current state and approved target
+# Karacter Hub architecture: current state and target boundaries
 
-Updated 2026-12-10. This document describes the repository state observed during the architecture sanitation branch and the target explicitly approved by the project owner.
+Updated 2026-12-18. This document distinguishes the current repository implementation from future capabilities that have not been built or approved.
 
 ## Authority and ownership
 
-- The GitHub repository is the source of truth for application code and versioned schema changes.
-- The independently managed Supabase project referenced by `supabase/config.toml` is the authoritative backend.
-- Vercel is the deployment platform and application server runtime.
-- Lovable.dev is an optional editor/collaboration surface. Its preview iframe, telemetry, injected environment and auth broker are not authoritative application infrastructure.
-- Production credentials must not be shared with Lovable preview, local development or third-party coding agents.
-- The existing hCaptcha production-only configuration is intentional and outside this sanitation's change scope.
+- GitHub is the source of truth for application source code and versioned database migrations.
+- The external Supabase project configured for the application is the authority for Supabase Auth, PostgreSQL and related backend services.
+- Vercel hosts the web application and Nitro server runtime.
+- Supabase project ownership, organization ownership, database ownership and platform credentials are infrastructure control-plane authority. They are not application roles, are not represented in `public.app_role`, and must never be exposed to the browser.
+- Application roles are separate product-level classifications stored in Supabase: `user`, `moderator`, and `admin`. There is no `developer` application role.
+- Developer access to source code, CI, deployments, runtime diagnostics and development environments belongs to GitHub/Vercel and separately controlled development tooling, not Supabase end-user authentication.
+- Lovable is an optional development/editor surface, not the owner of application runtime, production data or deployment configuration.
+- Preserve the existing production-only hCaptcha policy exactly.
 
 ## Runtime architecture
 
-| Concern | Approved provider/runtime |
+| Concern | Current implementation |
 |---|---|
 | Web application | TanStack Start + React |
-| Build and dev server | Vite |
+| Build/dev server | Vite |
 | Server runtime | Nitro |
 | Hosting | Vercel |
-| Authentication | Supabase Auth with native `@supabase/ssr` cookies and request-scoped server clients |
+| Authentication | Supabase Auth with native `@supabase/ssr` |
 | Database | External Supabase PostgreSQL |
 | Global assistant | Direct Gemini Developer API |
 | Voice | Existing ElevenLabs integration |
 | Package manager | npm |
 
-TanStack Start does not require Supabase, provision a database, or require Supabase Edge Functions. It supplies application routing and server execution. Supabase is the selected external data/auth provider. Application-specific backend handlers can run as TanStack Start server routes through Nitro.
+TanStack Start server routes are application backend services. Removing the in-app admin interface does not mean removing the backend routes required by ordinary users, such as authentication, workspace, chat and voice. The admin-specific UI, admin API handlers and admin data client have been removed from the active application surface.
 
-## Current authentication state
+## Authentication and authorization boundaries
 
-The application uses native Supabase Auth SSR through `@supabase/ssr` and the TanStack Start request/response cookie adapter. The browser client is created with `createBrowserClient`; server requests use a request-scoped `createServerClient`. Authentication-sensitive server handlers validate the user with `supabase.auth.getUser()` and use the caller's JWT for RLS-protected operations.
+Supabase Auth establishes identity. The request-scoped server client validates the caller with `auth.getUser()`. The authenticated session response is based on that verified identity only; it does not require an application role lookup.
 
-There is no active custom opaque-cookie session store in the application runtime. The historical `karacterhub_auth_sessions` migration/table is legacy and has no current application call sites; its historical migration remains immutable. Any eventual cleanup is a separate, explicitly approved database operation.
+The browser uses the Supabase SSR browser client. Server requests use a request-scoped Supabase SSR client and the signed-in user's JWT for normal user data access. Supabase owns session persistence, cookie refresh and revocation. There is no active custom opaque-cookie BFF session store.
 
-## Authentication invariants
+Authentication and application authorization are separate decisions:
 
-1. Supabase Auth and `@supabase/ssr` own session persistence and refresh through the supported cookie adapter. Do not introduce a parallel opaque-cookie session store or custom refresh-token subsystem.
-2. Use request-scoped server clients for server operations and the existing browser singleton for browser operations. Do not share a request-scoped client across users or requests.
-3. Validate identity on the server with `auth.getUser()` (or another currently documented server-validated method appropriate to the call); do not treat unverified cookie contents or `getSession()` alone as proof of identity.
-4. Use user-scoped Supabase clients for ordinary user data so RLS evaluates the signed-in user's JWT.
-5. Keep service-role/secret-key access server-only and narrowly scoped to trusted internal operations. Never use it as a shortcut for user-owned reads/writes.
-6. Preserve OAuth authorization-code/PKCE, one-time state, callback allowlists, mutation origin/CSRF checks and no-store handling.
-7. Keep the production-only hCaptcha configuration unchanged unless separately authorized.
-8. Any authentication or authorization change must be checked against installed package versions and tested for account isolation, refresh, sign-out, OAuth callbacks, mutation origin validation and role enforcement.
+1. **Identity:** Is this request made by a valid Supabase Auth user?
+2. **Resource authorization:** Does that user own the conversation, message, profile or voice session being accessed? RLS and server-side ownership checks enforce this.
+3. **Application capability:** Does the operation require a product role such as moderator or admin? This is a separate check and must not be used as a prerequisite for ordinary authenticated workspace, Gemini or voice access.
+4. **Infrastructure authority:** Does an operator have permission in Supabase, GitHub or Vercel to administer the platform? This is not a product role and is not granted by signing into Karacter Hub.
 
-## AI provider boundary
+A failure in an application-role lookup must not invalidate an otherwise valid Supabase identity or block normal user functionality. Any future moderator/admin capability must enforce authorization on its own server endpoint and must fail closed if its role decision cannot be established.
 
-The global Karacter AI assistant calls Google's Gemini Developer API directly from server-only code and is available to every authenticated account, including administrators. `GEMINI_API_KEY` must never enter browser code, public configuration, client-visible responses or logs. Authentication and required role-service health checks fail closed. The Lovable AI Gateway, Vercel AI Gateway and separate Admin AI/Guardian gateway are not part of the approved global assistant architecture.
+## Product roles
 
-## Admin subsystem boundary
+The database enum remains `public.app_role = ('admin', 'moderator', 'user')`. The current product has no in-app admin dashboard or admin API surface.
 
-The separate Admin AI/Guardian orchestration service and its Render PostgreSQL database are retired. The gateway bridge and Render setup artifacts have been removed; the legacy platform endpoint is a non-proxy HTTP 410 tombstone. Independent administration features—user management, role checks, audit logs, Connect, Secrets and voice administration—remain on dedicated routes.
+| Role | Intended boundary |
+|---|---|
+| `user` | Own profile, preferences, conversations, messages, Gemini assistant and consent-based voice sessions. No cross-account access. |
+| `moderator` | Reserved for a future scoped application-support capability. It is not a developer role and does not confer infrastructure access. No broad access to private conversations or secrets by default. |
+| `admin` | Reserved for future product-level administration if explicitly reintroduced. It is not Supabase project ownership and does not confer unrestricted access to private user content or infrastructure credentials. |
 
-## Database and deployment safety
+Role assignments are currently intended to be managed through controlled Supabase Studio/database-owner operations, not through the browser application. No role assignment UI or endpoint is part of the product. The existing application role records and schema are retained pending separately reviewed database work.
 
-- The live Supabase schema and migration history must be reconciled with tracked SQL before creating a reproducible baseline.
-- Existing remote users, tables, RLS policies, functions and Vault values must be preserved.
-- No remote migration, migration repair, database reset, destructive SQL, production environment change or deployment is included in this sanitation without separate explicit approval.
-- npm is the selected package manager. CI and Vercel Node versions must be aligned after confirming the supported runtime.
-- Preview/local environments must use non-production credentials. The production-only hCaptcha configuration must remain unchanged.
+## Developer and environment boundary
+
+Developer permissions are not stored in `public.user_roles`. GitHub controls repository/source access and CI permissions; Vercel controls project, deployment and environment access; Supabase controls database and Auth infrastructure access. These control planes must remain separate.
+
+The desired environment model is Development, Staging and Production, each with its own application deployment configuration and isolated Supabase project/data. Merely assigning Vercel environment-variable scopes is not enough if Development and Staging point to the Production Supabase project. The active repository configuration and connected project settings must be verified before declaring environment isolation complete.
+
+Never copy production secrets or user data into Development/Staging. Keep hCaptcha's existing Production-only configuration unchanged. Do not alter Vercel or Supabase project settings as part of a source-code-only branch.
+
+## Server-only service-role boundary
+
+The module `src/lib/supabase/service-role.server.ts` creates a privileged server-only Supabase client using `SUPABASE_SECRET_KEY` or the legacy `SUPABASE_SERVICE_ROLE_KEY`. It bypasses RLS and is retained only for narrowly scoped trusted operations such as rate-limit RPCs and voice-session lifecycle coordination. It is not an in-app admin service, must not be imported by browser code, and must never be used as a shortcut for ordinary user-owned data access.
+
+## Database and migration safety
+
+- Preserve the existing database objects, role records, Vault data, Auth configuration and historical migration history unless a separate approved migration explicitly changes them.
+- The pending authorization migration is review-only. It has not been applied to the hosted Supabase project.
+- The tracked migration chain still requires reconciliation with the live schema. Validate proposed SQL against a disposable/local database before seeking approval for any hosted change.
+- Do not assume that a successful TypeScript build proves RLS account isolation. Run the two-account integration suite with dedicated test accounts.
+- Do not modify Supabase or Vercel project settings, secrets, domains, deployments or hCaptcha configuration in this source-code repair.
+- Do not merge or deploy the repair branch without explicit approval.
