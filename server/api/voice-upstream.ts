@@ -106,13 +106,13 @@ export default defineWebSocketHandler({
       controller?.abort();
       const conversationId = peer.context.conversationId as string | null;
       if (conversationId) {
-        const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
-        const { data: closingSession } = await supabaseAdmin.from("voice_sessions")
+        const { supabaseServiceRole } = await import("@/lib/supabase/service-role.server");
+        const { data: closingSession } = await supabaseServiceRole.from("voice_sessions")
           .select("id, user_id")
           .contains("metadata", { elevenlabs_conversation_id: conversationId })
           .in("status", ["created", "active"])
           .maybeSingle();
-        await supabaseAdmin.from("voice_sessions")
+        await supabaseServiceRole.from("voice_sessions")
           .update({ status: "completed", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
           .contains("metadata", { elevenlabs_conversation_id: conversationId })
           .in("status", ["created", "active"]);
@@ -158,8 +158,8 @@ export default defineWebSocketHandler({
     peer.context.lastEventId = incoming.event_id;
 
     try {
-      const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
-      const { data: sessions, error: sessionError } = await supabaseAdmin
+      const { supabaseServiceRole } = await import("@/lib/supabase/service-role.server");
+      const { data: sessions, error: sessionError } = await supabaseServiceRole
         .from("voice_sessions")
         .select("id, user_id, conversation_id, status")
         .contains("metadata", { elevenlabs_conversation_id: conversationId })
@@ -179,7 +179,7 @@ export default defineWebSocketHandler({
       // Session ownership is verified against the server-side voice session
       // before any conversation history is read or Gemini inference is invoked.
 
-      const { data: conversation, error: conversationError } = await supabaseAdmin
+      const { data: conversation, error: conversationError } = await supabaseServiceRole
         .from("conversations")
         .select("id")
         .eq("id", voiceSession.conversation_id)
@@ -212,7 +212,7 @@ export default defineWebSocketHandler({
         return;
       }
 
-      const { data: savedMessages, error: historyError } = await supabaseAdmin
+      const { data: savedMessages, error: historyError } = await supabaseServiceRole
         .from("messages")
         .select("role, payload")
         .eq("conversation_id", voiceSession.conversation_id)
@@ -241,7 +241,7 @@ export default defineWebSocketHandler({
 
       history.push({ role: "user" as const, content: latestUser.content.trim() });
 
-      const { data: profile, error: profileError } = await supabaseAdmin
+      const { data: profile, error: profileError } = await supabaseServiceRole
         .from("profiles")
         .select("preferred_language")
         .eq("user_id", voiceSession.user_id)
@@ -253,7 +253,7 @@ export default defineWebSocketHandler({
         preferredLanguage && isLanguageCode(preferredLanguage) ? preferredLanguage : "en";
 
       if (voiceSession.status === "created") {
-        await supabaseAdmin
+        await supabaseServiceRole
           .from("voice_sessions")
           .update({ status: "active", started_at: new Date().toISOString(), updated_at: new Date().toISOString() })
           .eq("id", voiceSession.id)
@@ -266,7 +266,7 @@ export default defineWebSocketHandler({
         role: "user" as const,
         parts: [{ type: "text" as const, text: latestUser.content.trim() }],
       };
-      const { error: userSaveError } = await supabaseAdmin.from("messages").insert({
+      const { error: userSaveError } = await supabaseServiceRole.from("messages").insert({
         conversation_id: voiceSession.conversation_id,
         user_id: voiceSession.user_id,
         ui_message_id: userMessageId,
@@ -299,7 +299,7 @@ export default defineWebSocketHandler({
         role: "assistant" as const,
         parts: [{ type: "text" as const, text: assistantText }],
       };
-      const { error: assistantSaveError } = await supabaseAdmin.from("messages").insert({
+      const { error: assistantSaveError } = await supabaseServiceRole.from("messages").insert({
         conversation_id: voiceSession.conversation_id,
         user_id: voiceSession.user_id,
         ui_message_id: assistantMessageId,
