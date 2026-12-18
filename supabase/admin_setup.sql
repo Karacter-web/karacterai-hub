@@ -1,7 +1,6 @@
 -- ============================================================================
--- Karacter Hub: Admin Authorization & Audit Migration
--- External Supabase Instance
--- Primary Administrator: 4e6f2c54-eff3-445c-9739-5e3a240fece1
+-- Karacter Hub: Product Role and Audit Schema
+-- Infrastructure ownership is managed by Supabase and is not an application role.
 -- ============================================================================
 
 -- 1. Create Role Enumeration (Idempotent)
@@ -40,7 +39,7 @@ BEGIN
   END IF;
 END $$;
 
--- 3. Security Definer Role Verification Functions
+-- 3. Server/database-only role verification functions
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS boolean
 LANGUAGE sql
@@ -48,20 +47,15 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT (
-    -- Direct invariant check for the sovereign primary admin
-    auth.uid() = '4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid
-    OR EXISTS (
-      SELECT 1
-      FROM public.user_roles
-      WHERE user_id = auth.uid()
-        AND role = 'admin'
-    )
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles
+    WHERE user_id = auth.uid()
+      AND role = 'admin'
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role public.app_role)
 RETURNS boolean
@@ -70,14 +64,11 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT (
-    (_role = 'admin' AND _user_id = '4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid)
-    OR EXISTS (
-      SELECT 1
-      FROM public.user_roles
-      WHERE user_id = _user_id
-        AND role = _role
-    )
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles
+    WHERE user_id = _user_id
+      AND role = _role
   );
 $$;
 
@@ -85,62 +76,26 @@ $$;
 -- Keep the function for controlled maintenance, but do not expose it through the Data API.
 REVOKE ALL ON FUNCTION public.has_role(uuid, public.app_role) FROM PUBLIC, anon, authenticated, service_role;
 
--- 4. Protection Trigger: Prevent Demoting or Deleting the Sovereign Primary Admin
-CREATE OR REPLACE FUNCTION public.protect_primary_admin()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path = ''
-AS $$
-BEGIN
-  IF (TG_OP = 'DELETE' AND OLD.user_id = '4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid AND OLD.role = 'admin') THEN
-    RAISE EXCEPTION 'Action refused: Cannot delete sovereign primary admin role.';
-  END IF;
-
-  IF (TG_OP = 'UPDATE' AND OLD.user_id = '4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid AND NEW.role <> 'admin') THEN
-    RAISE EXCEPTION 'Action refused: Cannot demote sovereign primary admin.';
-  END IF;
-
-  RETURN COALESCE(NEW, OLD);
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.protect_primary_admin() FROM PUBLIC, anon, authenticated;
-
+-- 4. Application role assignments are managed by the infrastructure owner
+-- through Supabase Studio/SQL, never by browser-authenticated application clients.
+-- Do not seed an application admin from a hard-coded Supabase owner identity.
 DROP TRIGGER IF EXISTS trg_protect_primary_admin ON public.user_roles;
-CREATE TRIGGER trg_protect_primary_admin
-  BEFORE UPDATE OR DELETE ON public.user_roles
-  FOR EACH ROW EXECUTE FUNCTION public.protect_primary_admin();
+DROP FUNCTION IF EXISTS public.protect_primary_admin();
 
--- 5. Seed Primary Administrator Role (Idempotent)
-INSERT INTO public.user_roles (user_id, role)
-VALUES ('4e6f2c54-eff3-445c-9739-5e3a240fece1'::uuid, 'admin')
-ON CONFLICT (user_id, role) DO NOTHING;
-
--- 6. Row-Level Security on user_roles
+-- 5. Row-Level Security on user_roles
 ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Users can read their own roles" ON public.user_roles;
 CREATE POLICY "Users can read their own roles"
   ON public.user_roles FOR SELECT TO authenticated
-  USING ((select auth.uid()) = user_id OR (select public.is_admin()));
+  USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Only sovereign admins can insert roles" ON public.user_roles;
-CREATE POLICY "Only sovereign admins can insert roles"
-  ON public.user_roles FOR INSERT TO authenticated
-  WITH CHECK ((select public.is_admin()));
-
 DROP POLICY IF EXISTS "Only sovereign admins can update roles" ON public.user_roles;
-CREATE POLICY "Only sovereign admins can update roles"
-  ON public.user_roles FOR UPDATE TO authenticated
-  USING ((select public.is_admin()))
-  WITH CHECK ((select public.is_admin()));
-
 DROP POLICY IF EXISTS "Only sovereign admins can delete roles" ON public.user_roles;
-CREATE POLICY "Only sovereign admins can delete roles"
-  ON public.user_roles FOR DELETE TO authenticated
-  USING ((select public.is_admin()));
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_roles TO authenticated;
+REVOKE ALL ON public.user_roles FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.user_roles TO authenticated;
 GRANT ALL ON public.user_roles TO service_role;
 
 -- 7. Immutable Admin Audit Logs Table
@@ -164,28 +119,19 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_action
 ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Admins can view audit logs" ON public.admin_audit_logs;
-CREATE POLICY "Admins can view audit logs"
-  ON public.admin_audit_logs FOR SELECT TO authenticated
-  USING ((select public.is_admin()));
-
 DROP POLICY IF EXISTS "Admins can append to audit logs" ON public.admin_audit_logs;
-CREATE POLICY "Admins can append to audit logs"
-  ON public.admin_audit_logs FOR INSERT TO authenticated
-  WITH CHECK ((select public.is_admin()) AND (select auth.uid()) = admin_user_id);
-
--- Explicitly disallow UPDATE and DELETE to keep audit logs immutable
-GRANT SELECT, INSERT ON public.admin_audit_logs TO authenticated;
+REVOKE ALL ON public.admin_audit_logs FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.admin_audit_logs TO service_role;
 
--- 8. Admin Oversight Policy on public.profiles
--- Allows administrators to view user profiles (display name, language preference, registration date)
+-- 7. Profiles remain private to their owning authenticated account.
 DROP POLICY IF EXISTS "Profile owners can read their own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Admins can inspect all profiles" ON public.profiles;
-CREATE POLICY "Users and admins can read profiles"
+DROP POLICY IF EXISTS "Users and admins can read profiles" ON public.profiles;
+CREATE POLICY "Profile owners can read their own profile"
   ON public.profiles FOR SELECT TO authenticated
-  USING ((select auth.uid()) = user_id OR (select public.is_admin()));
+  USING ((select auth.uid()) = user_id);
 
--- 9. Privacy-Preserving Admin Telemetry Function
+-- 8. Retained database-only aggregate function (not exposed to application clients)
 -- Computes system aggregates without exposing private chat messages to the dashboard
 CREATE OR REPLACE FUNCTION public.get_admin_system_metrics()
 RETURNS jsonb
@@ -232,5 +178,4 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.get_admin_system_metrics() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.get_admin_system_metrics() TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_admin_system_metrics() FROM PUBLIC, anon, authenticated, service_role;
