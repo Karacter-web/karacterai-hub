@@ -15,13 +15,43 @@
 -- 1. Remove client-callable role inspection and admin RPCs.
 -- Keep the database functions and tables for infrastructure/database continuity,
 -- but do not expose these administrative operations to application JWT roles.
-ALTER FUNCTION public.has_role(uuid, public.app_role) SET search_path = '';
+-- Application admin is a product role stored in user_roles. It is not
+-- Supabase project/database ownership and has no hard-coded owner identity.
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles
+    WHERE user_id = auth.uid() AND role = 'admin'
+  );
+$;
+
+CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role public.app_role)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles
+    WHERE user_id = _user_id AND role = _role
+  );
+$;
+
 REVOKE ALL ON FUNCTION public.has_role(uuid, public.app_role)
   FROM PUBLIC, anon, authenticated, service_role;
-
-ALTER FUNCTION public.is_admin() SET search_path = '';
 REVOKE ALL ON FUNCTION public.is_admin()
   FROM PUBLIC, anon, authenticated, service_role;
+
+-- Remove the former hard-coded "sovereign primary admin" application-role
+-- mechanism. Supabase project ownership remains exclusively in its control plane.
+DROP TRIGGER IF EXISTS trg_protect_primary_admin ON public.user_roles;
+DROP FUNCTION IF EXISTS public.protect_primary_admin();
 
 ALTER FUNCTION public.get_admin_system_metrics() SET search_path = '';
 REVOKE ALL ON FUNCTION public.get_admin_system_metrics()
