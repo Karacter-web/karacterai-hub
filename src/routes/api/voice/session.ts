@@ -4,7 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
 import { authenticateRequest } from "@/lib/supabase-auth.server";
-import { assertGlobalAssistantAccess } from "@/lib/global-assistant-access.server";
 import {
   acquireVoiceSessionLease,
   enforceVoiceSessionStartLimit,
@@ -70,8 +69,8 @@ export const Route = createFileRoute("/api/voice/session")({
           if (error || !event) return failure(500, "Your voice consent preference could not be saved.");
 
           if (eventType === "revoked") {
-            const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
-            await supabaseAdmin
+            const { supabaseServiceRole } = await import("@/lib/supabase/service-role.server");
+            await supabaseServiceRole
               .from("voice_sessions")
               .update({ status: "interrupted", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
               .eq("user_id", user.id)
@@ -82,8 +81,8 @@ export const Route = createFileRoute("/api/voice/session")({
         }
 
         if (body.data.action === "end") {
-          const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
-          const { error } = await supabaseAdmin
+          const { supabaseServiceRole } = await import("@/lib/supabase/service-role.server");
+          const { error } = await supabaseServiceRole
             .from("voice_sessions")
             .update({ status: "completed", ended_at: new Date().toISOString(), updated_at: new Date().toISOString() })
             .eq("id", body.data.sessionId)
@@ -97,15 +96,6 @@ export const Route = createFileRoute("/api/voice/session")({
             console.error("[voice] Could not release the rate-limit session lease.", releaseError);
           }
           return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-        }
-
-        // All authenticated accounts, including administrators, may use global
-        // Gemini. Fail closed if the account-role service cannot be verified.
-        const assistantAccess = await assertGlobalAssistantAccess(
-          () => supabase.rpc("is_admin"),
-        );
-        if (!assistantAccess.allowed) {
-          return failure(assistantAccess.status, assistantAccess.message);
         }
 
         const apiKey = process.env["ELEVENLABS_API_KEY"]?.trim();
@@ -200,8 +190,8 @@ export const Route = createFileRoute("/api/voice/session")({
           return failure(502, "The voice provider returned an invalid session.");
         }
 
-        const { supabaseAdmin } = await import("@/lib/supabase/admin.server");
-        const { data: session, error: sessionError } = await supabaseAdmin
+        const { supabaseServiceRole } = await import("@/lib/supabase/service-role.server");
+        const { data: session, error: sessionError } = await supabaseServiceRole
           .from("voice_sessions")
           .insert({
             id: sessionId,

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 
-vi.mock("@/lib/supabase/admin.server", () => ({
-  supabaseAdmin: { rpc },
+vi.mock("@/lib/supabase/service-role.server", () => ({
+  supabaseServiceRole: { rpc },
 }));
 
 import {

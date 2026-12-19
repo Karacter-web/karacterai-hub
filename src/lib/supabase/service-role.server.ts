@@ -1,7 +1,7 @@
 // Trusted server-only Supabase client. Never import this module into browser code.
-// Server-only Supabase client using a privileged secret/service-role key.
-// Use only for BFF session storage and narrowly scoped trusted administrative operations.
-// Normal user data queries must use the per-request user JWT created by the BFF.
+// Uses a privileged secret/service-role key and bypasses RLS.
+// Restrict this client to server-owned operations such as rate-limit RPCs and voice lifecycle writes.
+// Normal user data queries must use the per-request user-scoped SSR client.
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.types';
 
@@ -29,7 +29,7 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
   };
 }
 
-function createSupabaseAdminClient() {
+function createSupabaseServiceRoleClient() {
   const SUPABASE_URL = process.env['SUPABASE_URL'];
   const SUPABASE_SERVER_KEY = process.env['SUPABASE_SECRET_KEY'] || process.env['SUPABASE_SERVICE_ROLE_KEY'];
 
@@ -55,15 +55,13 @@ function createSupabaseAdminClient() {
   });
 }
 
-let _supabaseAdmin: ReturnType<typeof createSupabaseAdminClient> | undefined;
+let _supabaseServiceRole: ReturnType<typeof createSupabaseServiceRoleClient> | undefined;
 
-// Server-side Supabase client with service role - bypasses RLS
-// SECURITY: Only use this for trusted server-side operations, never expose to client code
-// Load inside server handlers: const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-// Top-level import is safe only in other .server.ts modules - route files and *.functions.ts ship to the client bundle.
-export const supabaseAdmin = new Proxy({} as ReturnType<typeof createSupabaseAdminClient>, {
+// Privileged server-only client. It bypasses RLS and must never enter browser bundles.
+// Dynamically import it only inside trusted server handlers.
+export const supabaseServiceRole = new Proxy({} as ReturnType<typeof createSupabaseServiceRoleClient>, {
   get(_, prop, receiver) {
-    if (!_supabaseAdmin) _supabaseAdmin = createSupabaseAdminClient();
-    return Reflect.get(_supabaseAdmin, prop, receiver);
+    if (!_supabaseServiceRole) _supabaseServiceRole = createSupabaseServiceRoleClient();
+    return Reflect.get(_supabaseServiceRole, prop, receiver);
   },
 });

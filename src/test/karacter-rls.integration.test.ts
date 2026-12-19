@@ -175,12 +175,9 @@ rlsSuite("Supabase account isolation (integration)", () => {
     expect(ownershipError).not.toBeNull();
   });
 
-  it("blocks non-admin users from admin RPCs and role escalation", async () => {
-    const { data: isAdmin, error: roleCheckError } = await accountB.rpc("is_admin");
-    expect(roleCheckError).toBeNull();
-    expect(isAdmin).toBe(false);
-
-    const [roleOracle, vaultRead, adminMetrics, roleInsert] = await Promise.all([
+  it("blocks application clients from admin RPCs and role escalation", async () => {
+    const [roleCheck, roleOracle, vaultRead, adminMetrics, roleInsert] = await Promise.all([
+      accountB.rpc("is_admin"),
       accountB.rpc("has_role", {
         _user_id: accountAUserId,
         _role: "admin",
@@ -193,6 +190,7 @@ rlsSuite("Supabase account isolation (integration)", () => {
       }),
     ]);
 
+    expect(roleCheck.error).not.toBeNull();
     expect(roleOracle.error).not.toBeNull();
     expect(vaultRead.error).not.toBeNull();
     expect(adminMetrics.error).not.toBeNull();

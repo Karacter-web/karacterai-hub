@@ -15,18 +15,11 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("matches each admin page inside the authenticated route tree", () => {
+  it("does not register retired admin application routes", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-    const destinations = [
-      ["/admin", "/_authenticated/admin/"],
-      ["/admin/users", "/_authenticated/admin/users"],
-      ["/admin/languages", "/_authenticated/admin/languages"],
-      ["/admin/audit", "/_authenticated/admin/audit"],
-      ["/admin/secrets", "/_authenticated/admin/secrets"],
-    ] as const;
 
-    for (const [path, expectedRouteId] of destinations) {
-      expect(router.matchRoutes(path).at(-1)?.routeId).toBe(expectedRouteId);
-    }
+    expect(router.matchRoutes("/admin").at(-1)?.routeId).toBe(rootRouteId);
+    expect(router.matchRoutes("/admin/users").at(-1)?.routeId).toBe(rootRouteId);
+    expect(router.matchRoutes("/api/admin/data").at(-1)?.routeId).toBe(rootRouteId);
   });
 });

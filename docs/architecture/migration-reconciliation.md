@@ -1,42 +1,36 @@
 # Supabase migration and authorization reconciliation
 
-**Project:** `karacter-db` (`rhcxjcklfbiyqtvkxmjt`, PostgreSQL 17.12, us-west-2)  
-**Inspection date:** 2026-12-15  
+**Project:** `karacter-db` (`rhcxjcklfbiyqtvkxmjt`, PostgreSQL 17)  
+**Last verified:** 2026-12-18  
 **Inspection mode:** read-only. No hosted schema, migration history, Auth setting, or stored data was changed.
 
-## 1. Migration history
+## 1. Migration history and schema drift
 
-Production records these six migrations:
+Production records six historical migrations, and each has a matching tracked SQL file. The local migration chain does not yet reproduce all objects in the hosted schema.
 
-| Remote version | Remote name | Repository migration |
-|---|---|---|
-| `20261201100720` | `d449c1c3-7dde-403f-bc24-b719705a1794` | `20261201100720_d449c1c3-7dde-403f-bc24-b719705a1794.sql` |
-| `20261203064856` | `admin_vault_secret_management` | `20261203064856_admin_vault_secret_management.sql` |
-| `20261204075855` | `voice_sessions_and_consent` | `20261204075855_voice_sessions_and_consent.sql` |
-| `20261205040817` | `restore_authenticated_is_admin_execute` | `20261205040817_restore_authenticated_is_admin_execute.sql` |
-| `20261210064154` | `voice_session_server_writes` | `20261210064154_voice_session_server_writes.sql` |
-| `20261210064218` | `karacterhub_server_managed_auth_sessions` | `20261210064218_karacterhub_server_managed_auth_sessions.sql` |
+The hosted project also contains manually applied application-role, audit, Vault and private AI rate-limit objects. The pending files `20261215134500_schema_baseline_reconciliation.sql` and `20261215134600_authorization_and_default_privilege_hardening.sql` are review drafts. Neither has been applied to the hosted database. They must be validated locally and reconciled with the actual live schema before any production approval.
 
-The feature branch renames the local voice migration from the incorrect timestamp `20261204120000` to the exact remote version `20261210064154`. Its SQL is unchanged. Do not alter the SQL or timestamps of the six historical migrations after this reconciliation.
+The legacy `public.karacterhub_auth_sessions` table and its historical migration remain. The table had zero rows at the last inspection. Keep the historical migration immutable; cleanup is a separate destructive database operation.
 
-The current CLI migration history is therefore aligned by version. That does **not** mean the tracked migration chain fully reproduces the live schema.
+## 2. Product roles and infrastructure ownership
 
-## 2. Schema present outside migration history
+The product role enum remains exactly `admin`, `moderator`, and `user`. No `developer` role exists or should be added to `public.user_roles`.
 
-The live project has seven RLS-enabled public application tables plus three RLS-enabled tables in the non-exposed `private` schema.
+Supabase project/database ownership is infrastructure control-plane authority. It is not a product role. The former SQL setup hard-coded a “sovereign primary admin” user UUID into `is_admin()`, `has_role()`, a protection trigger and a seed statement. That model incorrectly coupled one application account to an infrastructure-owner concept.
 
-### Admin authorization schema
+The current review drafts remove that hard-coded identity and protection trigger. An application admin is now only a product role assignment in `public.user_roles`. Role assignment is intended to occur through controlled Supabase Studio/database-owner operations, not through the browser application.
 
-`supabase/admin_setup.sql` creates objects not included in the six historical migrations:
+At the last inspection, production contained one `admin` role assignment and no `moderator` assignment. The source-code branch preserves existing role records; it does not modify live assignments.
 
-- `public.user_roles` and the `app_role` enum.
-- `public.admin_audit_logs`.
-- `public.is_admin()`, `public.has_role()`, `public.protect_primary_admin()`, and `public.get_admin_system_metrics()`.
-- The primary-admin protection trigger and role/audit/profile policies.
+## 3. Admin application retirement
 
-Production currently has one role row and zero audit-log rows. The admin setup script is idempotent, but it is not a tracked migration. A clean database reset from the six historical migrations therefore does not reproduce this part of the live schema.
+The in-app admin frontend, admin-specific application API handlers, admin data client and admin dashboard components have been removed on the review branch. The normal authenticated workspace, authentication endpoints, Gemini chat, voice session endpoints and user-scoped workspace APIs remain.
 
-### Private AI rate-limit schema
+Database objects are retained for continuity and future separately approved use: `user_roles`, `admin_audit_logs`, Vault-related functions and aggregate metrics. The review migration removes browser execution/access to these admin operations. Retaining a database object does not mean the product still exposes an admin application.
+
+The server-only service-role client is named `src/lib/supabase/service-role.server.ts`. It bypasses RLS and is used only for trusted server-owned operations such as rate limiting and voice-session lifecycle writes. It is not a Supabase project-owner credential and is not an application admin account.
+
+## 4. Private AI rate-limit schema
 
 The application calls these server-only RPCs:
 
@@ -46,86 +40,45 @@ The application calls these server-only RPCs:
 - `renew_ai_voice_session`
 - `release_ai_voice_session`
 
-They operate on:
+They operate on `private.ai_rate_limit_policies`, `private.ai_rate_limit_buckets`, and `private.ai_active_voice_sessions`. These tables are not exposed to browser roles. Public RPC execution is reserved for `service_role`. The current policy values include 10 text requests/minute, 100/hour, 5 voice turns/minute and 3 new voice sessions/hour; token budgets remain disabled.
 
-- `private.ai_rate_limit_policies`
-- `private.ai_rate_limit_buckets`
-- `private.ai_active_voice_sessions`
+## 5. Authorization repair in review
 
-These tables and functions were manually applied to the hosted project. They are not in the tracked migration chain. The private tables have RLS enabled, no client-facing policies, and no direct grants to browser roles. The public RPC functions are `SECURITY DEFINER`, use an empty search path, and are executable only by `service_role`. The current policy rows include 10 text requests/minute, 100/hour, 5 voice turns/minute and 3 new voice sessions/hour; token budgets remain disabled.
+The revised migration draft is intended to:
 
-The new `schema-baseline-reconciliation.sql` draft captures the current admin setup, guarded Vault functions and private rate-limit schema/functions in one idempotent script. It preserves existing rate-limit policy values by using `ON CONFLICT DO NOTHING`.
+- Make Supabase Auth identity independent from application-role lookup.
+- Revoke browser and service-role execution of the retired role-inspection and admin RPCs.
+- Remove the former hard-coded primary-admin trigger/function.
+- Restrict `user_roles` reads to the caller's own row and remove browser role mutation grants/policies.
+- Remove browser access to `admin_audit_logs` while preserving the table and its records.
+- Remove cross-account profile visibility and retain owner-only profile, conversation and message access.
+- Preserve voice consent/session client behavior and trusted server-side voice lifecycle operations.
+- Explicitly revoke stale audit-log UPDATE/DELETE grants.
+- Pin SECURITY DEFINER search paths and restrict future default privileges for the `postgres` migration owner.
 
-## 3. Vault function drift
+The live default ACLs also include grants created under `supabase_admin`. The inspected migration connection is `postgres` and is not a member of `supabase_admin`; it cannot alter that role's defaults. This remains a separate platform-owner-level task. Do not use `SET ROLE` or claim that the migration has hardened those defaults.
 
-The historical Vault migration initially created service-role-only functions without caller identity checks. The live functions have since been replaced with guarded definitions:
+## 6. Vault and retained administrative database functions
 
-- Each Vault function requires non-null `auth.uid()` and `public.is_admin() = true`.
-- Create, update and delete operations write metadata-only audit records.
-- The functions use an empty search path.
-- `authenticated` execution is intentional because the Admin Secrets API calls the RPCs with the authenticated administrator's request-scoped Supabase client. The API must not switch to a service-role client for these calls, because that removes `auth.uid()`.
+Vault functions and `get_admin_system_metrics()` remain as database objects for continuity, but the review drafts revoke their execution from `anon`, `authenticated` and `service_role`. There is no in-app Secrets page or admin API after the application removal. Do not grant browser access to Vault or decrypted secret values.
 
-The existing `admin-vault-auth-guards.sql` draft contains these live definitions and is included in the schema-baseline draft. The four historical migration files remain immutable.
+The function definitions still require a careful local validation of their qualified object references and SECURITY DEFINER behavior. The existence of a function in the database does not imply that it is callable by the product.
 
-## 4. Authorization findings
+## 7. Verification and deployment boundaries
 
-### Confirmed defect: arbitrary-user role oracle
+- The hosted Supabase project has not been modified.
+- No production Auth dashboard setting, role assignment, Vault value or migration history was changed.
+- No Vercel environment variable, project setting, domain, deployment or hCaptcha configuration was changed.
+- The separate `karacter-dev` Supabase project was inactive at the last check; do not assume it is available as a test environment.
+- The two-account RLS integration tests require dedicated non-production test accounts and are not part of the default CI run.
+- The pgTAP suite is intended to validate grants, role RPC boundaries, search paths, RLS coverage and private-schema isolation after the local schema is reproducible.
 
-`public.has_role(_user_id, _role)` accepts an arbitrary user ID and returns whether that user has the requested role. It has no caller-identity check, is not used by application code or RLS policies, and is currently executable by `authenticated`. Revoke execution from `PUBLIC`, `anon`, `authenticated` and `service_role`. Keep `public.is_admin()` callable by `authenticated`: it derives identity exclusively from `auth.uid()` and is required by the application and RLS policies.
-
-### Intentionally callable guarded functions
-
-The advisor reports seven authenticated-callable `SECURITY DEFINER` functions. Six are intentional and have internal authorization checks:
-
-- `is_admin()` checks the caller's own identity.
-- Four Vault functions check `auth.uid()` and `is_admin()`.
-- `get_admin_system_metrics()` checks `is_admin()`.
-
-Do not blindly revoke these grants. Doing so would break admin APIs or role-based RLS checks. Keep their search paths pinned to the empty string.
-
-### Excess anonymous table grants
-
-The live database grants `anon` broad table privileges on public tables even though the RLS policies do not permit anonymous row access. Remove those unnecessary grants and explicitly grant the required operations to `authenticated` and `service_role`. Preserve the insert-only client behavior for `voice_sessions` and `voice_consent_events`.
-
-### Default privileges
-
-The live default privileges for the `postgres` migration owner automatically grant broad table and function access to browser roles on newly created objects. Revoke these defaults for `public` schema tables, sequences and functions. Existing object privileges are not changed by default-privilege changes; the hardening draft separately defines explicit current grants. Future migrations must explicitly grant the privileges they require.
-
-### RLS policy hygiene
-
-The live schema has duplicate permissive profile SELECT policies. Consolidate them into one owner-or-admin policy. Keep ownership predicates on conversations and messages, role-gated access on `user_roles` and audit logs, and server-managed updates for voice sessions. Add indexes for the currently unindexed audit-log and voice-consent foreign keys.
-
-## 5. Retired opaque BFF sessions
-
-The production migration history includes `20261210064218`, and the live table `public.karacterhub_auth_sessions` exists with **zero rows**. Its two refresh-lock functions also remain. The application runtime now uses native Supabase SSR and has no source references to the table, its RPCs or the old encryption-key environment variable.
-
-Keep the historical creation migration unchanged. The separate `legacy-auth-session-cleanup.sql` draft first refuses to continue if any session rows exist, then drops the two obsolete functions and the unused table without `CASCADE`. This is destructive DDL and must be approved separately before production application.
-
-## 6. Auth configuration findings
-
-Supabase's security advisor reports:
-
-- Leaked-password protection disabled.
-- Insufficient MFA options enabled.
-
-These are Auth dashboard configuration items, not SQL migration changes. They require an explicit decision about supported MFA methods and user enrollment impact. Do not silently alter production Auth settings.
-
-## 7. Verification status and next steps
-
-- Production migration history and schema were inspected read-only.
-- All seven public application tables and all three private rate-limit tables have RLS enabled.
-- The RLS integration suite exists but CI skips its two tests because two dedicated test accounts are not configured. Run it against a local or disposable test project, never with real production users.
-- The current `karacter-dev` project is inactive. Do not assume it is available for testing or restore it without approval.
-- The SQL drafts have not been applied to production.
-- `supabase/tests/database/authorization.test.sql` contains pgTAP regression checks for grants, role RPC boundaries, search paths, RLS coverage and private-schema isolation. Run it with `npx supabase test db` after the local migrations are complete.
-
-Recommended execution order:
-
-1. Create the schema-baseline migration from `schema-baseline-reconciliation.sql` using `npx supabase migration new`.
-2. Create the authorization hardening migration from `security-hardening.sql`.
-3. Run a local Supabase reset and verify the complete schema can be recreated from tracked migrations.
-4. Run unit tests and the two-account RLS integration suite against dedicated test accounts.
-5. Inspect the remote migration list and run a dry-run preview.
-6. Apply the reviewed, non-destructive migrations to production only after explicit approval.
-7. Apply the guarded opaque-session cleanup as a separate approved migration.
-8. Configure leaked-password protection and MFA separately after choosing the intended MFA methods.
+Before any production migration:
+1. Restore or provision a disposable active Supabase development project with isolated data.
+2. Reconcile all manually applied schema objects into a reproducible local migration chain.
+3. Run `npx supabase db reset` only against the local/disposable database.
+4. Run pgTAP and two-account RLS integration tests.
+5. Inspect the remote migration list and review a dry-run preview.
+6. Obtain explicit approval before applying any migration to production.
+7. Keep legacy auth-session cleanup separate; it is destructive DDL and requires its own approval.
+8. Review leaked-password protection and MFA dashboard settings separately; neither should be changed silently.

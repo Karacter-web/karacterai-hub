@@ -74,7 +74,7 @@ npx supabase stop
 
 ### Supabase TypeScript types
 
-The authoritative generated database type file is `src/lib/supabase/database.types.ts`. The server and browser Supabase SSR clients and admin data code use this generated type. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
+The authoritative generated database type file is `src/lib/supabase/database.types.ts`. The server and browser Supabase SSR clients and server-only service-role utilities use this generated type. `src/lib/karacter-database.ts` is a separate app-specific narrowed type used by Karacter-specific code; do not generate a competing file or change those imports as part of type generation.
 
 Generate TypeScript types from the **local** database after the local stack is running and its migrations represent the complete intended schema:
 
@@ -134,7 +134,7 @@ For command details, see the official [CLI workflows](https://supabase.com/docs/
 4. Add the project URL and publishable key as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Set the project ID in the corresponding `*_SUPABASE_PROJECT_ID` variables.
 5. hCaptcha is intentionally configured for Production only. Preserve the existing production-only sitekey, secret, hostname allowlist, and fail-closed verification behaviour. Do not add hCaptcha credentials or enable the challenge in Lovable preview, local development, Codespaces, or Vercel Preview. Do not modify this policy without explicit authorization.
 
-The admin Secrets page stores values in Supabase Vault (`vault.secrets`) through admin-only database functions. Vault stores secret ciphertext on disk and exposes decrypted values only through the privileged `vault.decrypted_secrets` view; the page lists metadata only and never reads decrypted values. The live project inspection found `vault.secrets` but reported zero rows at inspection time. Do not grant browser roles access to decrypted Vault values.
+The database may retain Vault and administrative schema objects for infrastructure continuity, but there is no in-app admin Secrets page or browser-facing admin API. Do not grant browser roles access to Vault or decrypted secret values.
 
 Supabase Auth's current JavaScript SDK does not accept a CAPTCHA token for `signInWithOAuth`, so the Google and GitHub OAuth start flow is not covered by Supabase's built-in CAPTCHA integration. Do not treat the visible hCaptcha widget as protection for OAuth; evaluate a supported server-side mitigation with Supabase before promising OAuth CAPTCHA enforcement.
 
@@ -147,7 +147,7 @@ Email/password sign-in, sign-up, OAuth (Google and GitHub), email confirmation, 
 The repository previously contained a custom opaque-session implementation with encrypted token storage. Its application runtime has been replaced by native Supabase SSR. The historical migration that created the custom session table is already recorded in the hosted project's migration history; keep that migration file as immutable history. Removing the now-unused database table and refresh-lock functions requires a separate reviewed cleanup migration and explicit approval. Do not drop the table or rewrite migration history as part of application refactoring.
 ## Global Karacter AI chat runtime
 
-The authenticated global-user chat uses Google's Gemini Developer API directly. Configure `GEMINI_API_KEY` as a server-only secret in the intended Vercel environments. The chat endpoint currently restricts inference to the production hosts `karacterhub.xyz`, `www.karacterhub.xyz`, and `karacter-hub.vercel.app`; preserve this restriction unless explicitly changed. The runtime calls the configured Gemini model through Google's streaming API. The API key is never sent to the browser. Administrators are authenticated users and must also be permitted to use global chat. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
+The authenticated global-user chat uses Google's Gemini Developer API directly. Configure `GEMINI_API_KEY` as a server-only secret in the intended Vercel environments. The chat endpoint enables inference when its server-side `GEMINI_API_KEY` and required rate-limit dependencies are configured for that deployment. Do not add a client-controlled or hard-coded host check as a substitute for environment isolation. The runtime calls the configured Gemini model through Google's streaming API. The API key is never sent to the browser. Administrators are authenticated users and must also be permitted to use global chat. Do not configure or depend on a Lovable AI Gateway key for global-user chat.
 
 The chat endpoint preserves authenticated, user-scoped Supabase conversation history and persists the final assistant response to the existing `messages` table. The server emits a terminal `done` event only after the assistant message has been saved. The browser clears its sending/thinking state as soon as that event arrives; conversation-list refreshes run independently and cannot keep the composer in a thinking state.
 
@@ -180,12 +180,12 @@ SUPABASE_TEST_USER_B_EMAIL=
 SUPABASE_TEST_USER_B_PASSWORD=
 ```
 
-The tests create a temporary conversation and message as account A, verify account B cannot read, insert, update or delete those records, verify ownership cannot be reassigned, and verify a non-admin cannot call admin RPCs or assign themselves an admin role. The test deletes the temporary conversation afterward. Both accounts must be dedicated non-admin test users. It is intentionally not part of the default test run, so ordinary tests do not require live Supabase accounts. Never use real user accounts or production data for this test.
+The tests create a temporary conversation and message as account A, verify account B cannot read, insert, update or delete those records, verify ownership cannot be reassigned, and verify browser-authenticated clients cannot execute retained admin RPCs or assign themselves privileged application roles. The test deletes the temporary conversation afterward. Both accounts must be dedicated non-admin test users. It is intentionally not part of the default test run, so ordinary tests do not require live Supabase accounts. Never use real user accounts or production data for this test.
 
 
 ## Retired infrastructure
 
-The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL/Gateway dependency have been removed from the application architecture. Preserve independent administration features that do not depend on that subsystem. Global Karacter AI is a single Gemini-backed assistant available to all authenticated users, including administrators. Lovable editor/preview integrations are not application infrastructure and must not be required for production builds, authentication, database access or AI inference.
+The legacy Admin AI / Guardian orchestration subsystem and its separate Render PostgreSQL/Gateway dependency have been removed from the application architecture. The in-app admin frontend, admin-specific API handlers and admin data client are also removed. Existing database objects, application role records and trusted infrastructure utilities are retained unless separately approved for database cleanup. Global Karacter AI is a single Gemini-backed assistant available to all authenticated users regardless of their product role. Lovable editor/preview integrations are not application infrastructure and must not be required for production builds, authentication, database access or AI inference.
 
 ## AI rate limiting
 
