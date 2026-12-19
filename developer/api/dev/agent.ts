@@ -242,7 +242,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         await assertSafePath(sandbox, absolutePath, false);
         const entries = await sandbox.files.list(absolutePath, { depth: 3 });
         const safeEntries = entries.filter(entry =>
-          !entry.path.replace(/^\\/workspace\\/?/, "").split("/")
+          !entry.path.replace(/^\/workspace\/?/, "").split("/")
             .some(part => part.startsWith(".env") || part === ".git")
         );
         return {
