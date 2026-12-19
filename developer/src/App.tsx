@@ -63,7 +63,7 @@ export default function App() {
   useEffect(() => { void refreshSession(); }, [refreshSession, path]);
 
   const signOut = async () => {
-    try { await neonAuth?.auth.signOut(); }
+    try { await neonAuth?.signOut(); }
     finally { setSession(null); go("/"); notify("You have been signed out."); }
   };
 
@@ -123,7 +123,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     if (!neonAuth) { setError("Neon Auth is not configured yet. The owner will complete setup before access is enabled."); return; }
     setBusy(true);
     try {
-      const result=await neonAuth.auth.signIn.email({email:email.trim(),password});
+      const result=await neonAuth.signIn.email({email:email.trim(),password});
       if(result?.error) throw new Error(result.error.message ?? "Sign-in failed.");
       await onAuthenticated();
       go("/dashboard");
@@ -135,7 +135,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     if(!neonAuth) { setError("GitHub sign-in will be available after Neon Auth is configured."); return; }
     setError(""); setBusy(true);
     try {
-      const result=await neonAuth.auth.signIn.social({provider:"github",callbackURL:window.location.origin+"/dashboard"});
+      const result=await neonAuth.signIn.social({provider:"github",callbackURL:window.location.origin+"/dashboard"});
       if(result?.error) throw new Error(result.error.message ?? "GitHub sign-in failed.");
     } catch(e) { setError(e instanceof Error?e.message:"GitHub sign-in could not be started."); setBusy(false); }
   }
