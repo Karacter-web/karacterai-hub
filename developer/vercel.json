@@ -51,5 +51,6 @@
     "api/dev/sandboxes/preview-ws/**/*.ts": {
       "maxDuration": 300
     }
-  }
+  },
+  "fluid": true
 }
