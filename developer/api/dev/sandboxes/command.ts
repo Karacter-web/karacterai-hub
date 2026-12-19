@@ -1,13 +1,13 @@
 import { Sandbox } from "e2b";
-import { authenticateDeveloper } from "../_lib/neon-auth";
+import { authenticateDeveloper } from "../../_lib/neon-auth";
 import {
   DatabaseNotConfiguredError,
   getDeveloperDatabase,
-} from "../_lib/database";
+} from "../../_lib/database";
 import {
   COMMAND_TIMEOUT_MS,
   MAX_COMMAND_LENGTH,
-} from "../_lib/e2b";
+} from "../../_lib/e2b";
 
 type ApiRequest = {
   method?: string;
