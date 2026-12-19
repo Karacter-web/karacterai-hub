@@ -22,6 +22,19 @@ const webSocketServer = new WebSocketServer({
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_PENDING_BYTES = 1024 * 1024;
 
+function rawDataLength(data: RawData) {
+  if (Buffer.isBuffer(data)) return data.length;
+  if (data instanceof ArrayBuffer) return data.byteLength;
+  if (Array.isArray(data)) return data.reduce((total, chunk) => total + chunk.length, 0);
+  return data.size;
+}
+
+function validCloseCode(code: number) {
+  return code >= 1000 && code <= 4999 && ![1004, 1005, 1006, 1015].includes(code)
+    ? code
+    : 1000;
+}
+
 function reject(socket: import("node:net").Socket, status: number, message: string) {
   if (socket.destroyed) return;
   socket.write(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n`);
@@ -152,7 +165,7 @@ server.on("upgrade", (request, socket, head) => {
           upstream.send(data, { binary: isBinary });
           return;
         }
-        pendingBytes += Buffer.isBuffer(data) ? data.length : Buffer.byteLength(String(data));
+        pendingBytes += rawDataLength(data);
         if (pendingBytes > MAX_PENDING_BYTES) {
           closeBoth(1009, "Preview message queue exceeded its limit");
           return;
@@ -178,7 +191,7 @@ server.on("upgrade", (request, socket, head) => {
       client.on("close", () => closeBoth(1000, "Browser disconnected"));
       upstream.on("close", (code, reason) => {
         if (client.readyState === WebSocket.OPEN) {
-          client.close(code || 1000, reason.toString().slice(0, 100));
+          client.close(validCloseCode(code), reason.toString().slice(0, 100));
         }
       });
       client.on("error", () => closeBoth());
