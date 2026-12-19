@@ -37,16 +37,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader("Vary", "Authorization");
   res.setHeader("X-Content-Type-Options", "nosniff");
 
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
+  if (req.method !== "POST" && req.method !== "DELETE") {
+    res.setHeader("Allow", "POST, DELETE");
     return res.status(405).json({ error: "Method not allowed." });
   }
 
   const auth = await authenticateDeveloper(req.headers.authorization);
   if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
-
-  const projectId = readProjectId(req.body);
-  if (!projectId) return res.status(400).json({ error: "A valid project ID is required." });
 
   let sql: ReturnType<typeof getDeveloperDatabase>;
   try {
@@ -60,6 +57,50 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
     return res.status(500).json({ error: "Unable to initialize developer storage." });
   }
+
+  if (req.method === "DELETE") {
+    const sessionId =
+      req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>).sessionId
+        : undefined;
+    if (
+      typeof sessionId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)
+    ) return res.status(400).json({ error: "A valid sandbox session ID is required." });
+
+    try {
+      const rows = await sql`
+        SELECT ss.provider_sandbox_id
+        FROM developer_platform.sandbox_sessions AS ss
+        INNER JOIN developer_platform.projects AS p ON p.id = ss.project_id
+        INNER JOIN developer_platform.workspace_members AS wm ON wm.workspace_id = p.workspace_id
+        WHERE ss.id = ${sessionId}::uuid
+          AND ss.owner_user_id = ${auth.user.id}::uuid
+          AND wm.user_id = ${auth.user.id}::uuid
+          AND wm.membership_role IN ('owner', 'editor')
+          AND ss.status IN ('running', 'paused', 'provisioning')
+        LIMIT 1
+      `;
+      const session = Array.isArray(rows) ? rows[0] as { provider_sandbox_id: string } | undefined : undefined;
+      if (!session?.provider_sandbox_id) {
+        return res.status(404).json({ error: "Sandbox session not found or access denied." });
+      }
+
+      await Sandbox.connect(session.provider_sandbox_id).then((sandbox) => sandbox.kill());
+      await sql`
+        UPDATE developer_platform.sandbox_sessions
+        SET status = 'stopped', stopped_at = now(), updated_at = now()
+        WHERE id = ${sessionId}::uuid
+          AND owner_user_id = ${auth.user.id}::uuid
+      `;
+      return res.status(200).json({ stopped: true });
+    } catch {
+      return res.status(502).json({ error: "The sandbox could not be stopped." });
+    }
+  }
+
+  const projectId = readProjectId(req.body);
+  if (!projectId) return res.status(400).json({ error: "A valid project ID is required." });
 
   let project: { id: string; workspace_id: string } | undefined;
   try {
