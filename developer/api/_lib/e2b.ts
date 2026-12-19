@@ -25,8 +25,10 @@ export async function createWorkspaceSandbox(input: {
   projectId: string;
 }) {
   const templateId = getE2BTemplateId();
+  const allowInternetAccess = process.env.E2B_ALLOW_INTERNET_ACCESS === "true";
   const sandbox = await Sandbox.create(templateId, {
     timeoutMs: SANDBOX_TIMEOUT_MS,
+    allowInternetAccess,
     metadata: {
       application: "building-blocks",
       ownerUserId: input.ownerUserId,
