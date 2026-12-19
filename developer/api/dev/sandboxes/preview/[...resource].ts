@@ -18,6 +18,30 @@ function queryString(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+async function readPreviewBody(response: Response, maxBytes: number): Promise<Buffer | null> {
+  if (!response.body) return Buffer.alloc(0);
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return Buffer.concat(chunks, total);
+}
+
 function rewritePreviewText(
   text: string,
   contentType: string,
@@ -168,8 +192,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return res.status(upstream.status).end();
     }
 
-    const buffer = Buffer.from(await upstream.arrayBuffer());
-    if (buffer.byteLength > maxBytes) return res.status(413).end("Preview response exceeds 4 MB.");
+    const buffer = await readPreviewBody(upstream, maxBytes);
+    if (!buffer) return res.status(413).end("Preview response exceeds 4 MB.");
 
     let responseBody: Buffer = buffer;
     if (
