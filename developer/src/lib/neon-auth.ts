@@ -14,3 +14,9 @@ export async function readNeonSession(): Promise<any | null> {
   const result = await neonAuth.getSession();
   return result?.data ?? result?.session ?? result ?? null;
 }
+
+export async function readNeonAccessToken(): Promise<string | null> {
+  if (!neonAuth) return null;
+  const token = await neonAuth.getJWTToken?.();
+  return typeof token === "string" && token.length > 0 ? token : null;
+}
