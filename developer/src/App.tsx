@@ -299,6 +299,9 @@ hello();
  const [terminalCommand,setTerminalCommand]=useState("npm run start");
  const [terminalOutput,setTerminalOutput]=useState("");
  const [terminalBusy,setTerminalBusy]=useState(false);
+ const [previewPort,setPreviewPort]=useState("5173");
+ const [previewUrl,setPreviewUrl]=useState("");
+ const [previewBusy,setPreviewBusy]=useState(false);
 
  useEffect(()=>{
   let active=true;
@@ -367,6 +370,7 @@ hello();
    setSandboxSessionId("");
    setFileEntries([]);
    setTerminalOutput("");
+   setPreviewUrl("");
    notify("Sandbox stopped.");
   }catch(error){notify(error instanceof Error?error.message:"Unable to stop sandbox.");}
   finally{setSandboxBusy(false);}
@@ -399,6 +403,21 @@ hello();
   finally{setFileBusy(false);}
  }
 
+ async function openPreview(){
+  if(!sandboxSessionId){notify("Start an E2B environment first.");return;}
+  const port=Number(previewPort);
+  if(!Number.isInteger(port)||port<3000||port>9999){notify("Preview port must be between 3000 and 9999.");return;}
+  setPreviewBusy(true);
+  try{
+   const result=await developerApi<{previewUrl:string;expiresAt:string}>("/api/dev/sandboxes/preview-ticket",{
+    method:"POST",body:JSON.stringify({sessionId:sandboxSessionId,port})
+   });
+   setPreviewUrl(result.previewUrl);
+   notify("A private preview link is active for 10 minutes.");
+  }catch(error){notify(error instanceof Error?error.message:"Unable to open preview.");}
+  finally{setPreviewBusy(false);}
+ }
+
  async function runCommand(){
   if(!sandboxSessionId){notify("Start an E2B environment first.");return;}
   if(!terminalCommand.trim())return;
@@ -428,7 +447,7 @@ hello();
      return <button key={entry.path} className={directory?"tree-folder tree-entry":"tree-file tree-entry"} onClick={()=>directory?notify("Open a directory by refreshing the file tree after navigation."):void openFile(entry.path)}><span>{directory?<Folder size={14}/>:<FileCode2 size={14}/>}</span>{entry.name||relative}</button>;
     })}</div><div className="explorer-footer"><HardDrive size={13}/> {connected?"E2B SANDBOX":"SANDBOX OFFLINE"}</div></aside>}
     <section className="editor-area"><div className="editor-tabs"><div className="editor-file-tab"><FileCode2 size={14}/>{selectedFile}<span className="unsaved-dot"/></div><button className="mobile-files-button" onClick={()=>setShowFiles(v=>!v)}><FolderOpen size={14}/> Files</button><div className="editor-tab-spacer"/>{connected&&<button className="text-button" onClick={()=>void saveFile()} disabled={fileBusy}>{fileBusy?"Saving…":"Save file"}</button>}{!showFiles&&<button className="icon-button" onClick={()=>setShowFiles(true)}><PanelLeftClose size={15}/></button>}<span className="language-tag">SOURCE</span></div><div className="editor-content"><div className="code-gutter">{code.split("\n").map((_,i)=><span key={i}>{i+1}</span>)}</div><textarea className="code-editor" spellCheck={false} value={code} onChange={e=>setCode(e.target.value)} aria-label="Code editor sample" disabled={!connected}/></div><div className="terminal-panel"><div className="terminal-heading"><div><Terminal size={14}/><b>TERMINAL</b><span>· /workspace</span></div><span className="terminal-offline">{connected?"CONNECTED":"NOT CONNECTED"}</span></div>{terminalOutput&&<pre className="terminal-message terminal-output">{terminalOutput}</pre>}<div className="terminal-input"><span>›</span><input disabled={!connected||terminalBusy} value={terminalCommand} onChange={e=>setTerminalCommand(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void runCommand();}} placeholder="Enter a command, e.g. npm run start"/><kbd onClick={()=>void runCommand()}>↵</kbd></div></div></section>
-    <aside className="preview-area"><div className="preview-heading"><div><Monitor size={15}/><b>PREVIEW</b></div><button className="icon-button" onClick={()=>notify("Private preview routing is still being implemented.")}><ArrowRight size={14}/></button></div><div className="preview-canvas"><div className="preview-placeholder"><span className="preview-icon"><Monitor size={24}/></span><b>Your preview lives here.</b><p>Start your app in E2B. Private preview routing is the next integration step.</p><span className="preview-waiting"><i/> {connected?"PREVIEW ROUTING PENDING":"WAITING FOR SERVER"}</span></div></div><div className="preview-footer"><span>PORT —</span><span>NO SERVER</span></div></aside>
+    <aside className="preview-area"><div className="preview-heading"><div><Monitor size={15}/><b>PREVIEW</b></div><div className="preview-tools"><input aria-label="Preview port" type="number" min="3000" max="9999" value={previewPort} onChange={e=>setPreviewPort(e.target.value)} disabled={!connected}/><button className="icon-button" onClick={()=>void openPreview()} disabled={!connected||previewBusy} aria-label="Open or refresh preview">{previewBusy?"…":"↻"}</button></div></div><div className="preview-canvas">{previewUrl?<iframe className="preview-frame" title="Sandbox application preview" src={previewUrl} sandbox="allow-scripts allow-forms allow-downloads" referrerPolicy="no-referrer"/>:<div className="preview-placeholder"><span className="preview-icon"><Monitor size={24}/></span><b>Your preview lives here.</b><p>Run a server in E2B, then open its port here.</p><span className="preview-waiting"><i/> {connected?"READY FOR PREVIEW":"WAITING FOR SERVER"}</span></div>}</div><div className="preview-footer"><span>PORT {previewPort}</span><span>{previewUrl?"PRIVATE HTTP PROXY":"NO PREVIEW"}</span></div></aside>
    </div>
    <div className="workbench-bottom"><span><i className={connected?"mint":"amber"}/> {connected?"Sandbox connected":"Sandbox disconnected"}</span><span>UTF-8 <i>·</i> Source <i>·</i> {connected?"E2B session active":"No active session"}</span></div>
   </div>
