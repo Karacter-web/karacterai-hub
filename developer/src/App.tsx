@@ -104,7 +104,7 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
       <h1>Building <em>Blocks.</em></h1>
       <p className="landing-subtitle">A gaming room where coding and learning meet.</p>
       <p className="landing-copy">Pick up an idea. Try a new move. Build something one block at a time.</p>
-      <button className="primary-button landing-start" onClick={() => notify("Coming soon")}>Start playing <ArrowRight size={17}/></button>
+      <button className="primary-button landing-start" onClick={() => notify("Coming Soon")}>Start playing <ArrowRight size={17}/></button>
       <div className="landing-footnote"><span><ShieldCheck size={14}/> Private by design</span><span><i/> Made for curious minds</span></div>
     </section>
     <footer className="landing-footer"><span>© {new Date().getFullYear()} Building Blocks</span><span>Take your time. Make something.</span></footer>
