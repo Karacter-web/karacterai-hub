@@ -209,8 +209,8 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
   async function verifyEmail(event:FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
     if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
-    const code=otp.replace(/\\s/g,"");
-    if (!/^\\d{6}$/.test(code)) { setError("Enter the six-digit code from your email."); return; }
+    const code=otp.replace(/\s/g,"");
+    if (!/^\d{6}$/.test(code)) { setError("Enter the six-digit code from your email."); return; }
     setBusy(true);
     try {
       const result=await neonAuth.emailOtp.verifyEmail({email:email.trim(),otp:code});
@@ -255,7 +255,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
         </div>
         <form onSubmit={verifyEmail} className="auth-form otp-form">
           <label htmlFor="verification-code">Email verification code</label>
-          <input id="verification-code" className="otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,"").slice(0,6))} aria-describedby="otp-help" required/>
+          <input id="verification-code" className="otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} aria-describedby="otp-help" required/>
           <span className="otp-help" id="otp-help">The code expires after 10 minutes.</span>
           {notice&&<div className="form-success" role="status">{notice}</div>}
           {error&&<div className="form-error" role="alert">{error}</div>}
