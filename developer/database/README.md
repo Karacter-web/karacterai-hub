@@ -15,6 +15,9 @@
 - GitHub OAuth: configured
 - Trusted origins: `https://dev.karacterhub.xyz` and `https://dev-server.vercel.app`
 - Localhost origin: not enabled
+- Neon Auth base URL: `https://ep-lively-dawn-bdddq3vb.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth`
+- Neon Auth JWKS URL: `https://ep-lively-dawn-bdddq3vb.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json`
+- Default branch ID: `br-noisy-bar-bdjfcqju`
 
 The database already contains `neon_auth`, `drizzle`, and several existing `public` application tables. Do not assume it is an empty database. Do not add developer-platform tables to `public`.
 
@@ -22,9 +25,9 @@ The database already contains `neon_auth`, `drizzle`, and several existing `publ
 
 Use the Neon Auth endpoint values retrieved from this project:
 
-- `VITE_NEON_AUTH_URL`: the Neon Auth base URL (public browser config)
-- `NEON_AUTH_BASE_URL`: the same value, server-side, used as the exact JWT issuer
-- `NEON_AUTH_JWKS_URL`: the Neon Auth branch's JWKS URL
+- `VITE_NEON_AUTH_URL=https://ep-lively-dawn-bdddq3vb.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth`: the Neon Auth base URL (public browser config)
+- `NEON_AUTH_BASE_URL=https://ep-lively-dawn-bdddq3vb.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth`: the same value, server-side, used as the exact JWT issuer
+- `NEON_AUTH_JWKS_URL=https://ep-lively-dawn-bdddq3vb.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json`: the Neon Auth JWKS endpoint
 - `KARACTERHUB_DEVELOPER_USER_IDS`: comma-separated UUIDs for identities explicitly authorized to use this developer platform
 - `DATABASE_URL`: the Neon PostgreSQL connection string; server-side only
 
