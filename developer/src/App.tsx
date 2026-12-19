@@ -181,6 +181,8 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [showPassword,setShowPassword]=useState(false);
+  const [verificationPending,setVerificationPending]=useState(false);
+  const [otp,setOtp]=useState("");
 
   async function submit(event:FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
@@ -190,8 +192,9 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
       if (mode === "signup") {
         const result=await neonAuth.signUp.email({email:email.trim(),password,name:name.trim()});
         if(result?.error) throw new Error(result.error.message ?? "Sign-up failed.");
-        setNotice("Account created. Check your email for the Neon Auth verification message, verify your address, then sign in.");
-        setMode("signin");
+        setOtp("");
+        setVerificationPending(true);
+        setNotice("We sent a six-digit verification code to your email. Enter it below to verify your account.");
         return;
       }
       const result=await neonAuth.signIn.email({email:email.trim(),password});
@@ -200,6 +203,33 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
       if (!authorized) throw new Error("Your Neon session was created, but the developer API did not authorize it. Check the temporary access-mode setting and server-side Neon issuer/JWKS configuration.");
       go("/dashboard");
     } catch(e) { setError(e instanceof Error?e.message:"Authentication failed. Check your details and try again."); }
+    finally { setBusy(false); }
+  }
+
+  async function verifyEmail(event:FormEvent) {
+    event.preventDefault(); setError(""); setNotice("");
+    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
+    const code=otp.replace(/\s/g,"");
+    if (!/^\d{6}$/.test(code)) { setError("Enter the six-digit code from your email."); return; }
+    setBusy(true);
+    try {
+      const result=await neonAuth.emailOtp.verifyEmail({email:email.trim(),otp:code});
+      if(result?.error) throw new Error(result.error.message ?? "The verification code could not be accepted.");
+      const authorized=await onAuthenticated();
+      if(!authorized) throw new Error("Your email is verified, but the developer API did not authorize the new session. Check the server-side Neon issuer/JWKS and temporary access-mode configuration.");
+      go("/dashboard");
+    } catch(e) { setError(e instanceof Error?e.message:"Email verification failed. Request a new code and try again."); }
+    finally { setBusy(false); }
+  }
+
+  async function resendCode() {
+    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
+    setError(""); setNotice(""); setBusy(true);
+    try {
+      const result=await neonAuth.emailOtp.sendVerificationOtp({email:email.trim(),type:"email-verification"});
+      if(result?.error) throw new Error(result.error.message ?? "A new verification code could not be sent.");
+      setNotice("A new verification code has been sent. Check your inbox.");
+    } catch(e) { setError(e instanceof Error?e.message:"Could not resend the verification code. Wait a moment and try again."); }
     finally { setBusy(false); }
   }
 
@@ -218,20 +248,39 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
       <div className="auth-emblem"><Blocks size={22}/></div>
       <div className="eyebrow">DEVELOPER ACCOUNT</div><h1>{mode==="signup"?"Create your account.":"Welcome back."}</h1>
       <p className="auth-description">{mode==="signup"?"Create an account to test the Building Blocks authentication flow.":"Sign in to return to your developer workspace."}</p>
-      <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
-      <div className="separator"><span>or use your email</span></div>
-      <form onSubmit={submit} className="auth-form">
-        {mode==="signup"&&<><label htmlFor="name">Full name</label><input id="name" autoComplete="name" placeholder="Your name" value={name} onChange={e=>setName(e.target.value)} required/></>}
-        <label htmlFor="email">Email address</label>
-        <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
-        <div className="password-label"><label htmlFor="password">Password</label><span>{mode==="signup"?"Create a strong password":"Your account password"}</span></div>
-        <div className="password-wrap"><input id="password" type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} placeholder={mode==="signup"?"Create a password":"Enter your password"} value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}><Eye size={16}/></button></div>
-        {notice&&<div className="form-success" role="status">{notice}</div>}
-        {error&&<div className="form-error" role="alert">{error}</div>}
-        <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?(mode==="signup"?"Creating account…":"Signing in…"):(mode==="signup"?"Create account":"Sign in")} <ArrowRight size={16}/></button>
-      </form>
-      <p className="auth-footnote"><ShieldCheck size={14}/> Temporary registration is enabled for authentication testing. Restrict access again after validation.</p>
-      <button className="text-button" type="button" onClick={()=>{setMode(mode==="signup"?"signin":"signup");setError("");setNotice("");}} disabled={busy}>{mode==="signup"?"Already registered? Sign in":"New here? Create an account"}</button>
+      {verificationPending ? <>
+        <div className="otp-intro">
+          <span className="otp-mail-icon"><ShieldCheck size={22}/></span>
+          <p>We sent a six-digit code to <b>{email}</b>. Enter the code to verify your email and finish creating your account.</p>
+        </div>
+        <form onSubmit={verifyEmail} className="auth-form otp-form">
+          <label htmlFor="verification-code">Email verification code</label>
+          <input id="verification-code" className="otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} aria-describedby="otp-help" required/>
+          <span className="otp-help" id="otp-help">The code expires after 10 minutes.</span>
+          {notice&&<div className="form-success" role="status">{notice}</div>}
+          {error&&<div className="form-error" role="alert">{error}</div>}
+          <button className="primary-button auth-submit" type="submit" disabled={busy||otp.length!==6}>{busy?"Verifying…":"Verify email"} <ArrowRight size={16}/></button>
+        </form>
+        <div className="otp-actions">
+          <button className="text-button" type="button" onClick={()=>void resendCode()} disabled={busy}>Resend code</button>
+          <button className="text-button" type="button" onClick={()=>{setVerificationPending(false);setMode("signup");setOtp("");setError("");setNotice("");}} disabled={busy}>Change email</button>
+        </div>
+      </> : <>
+        <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
+        <div className="separator"><span>or use your email</span></div>
+        <form onSubmit={submit} className="auth-form">
+          {mode==="signup"&&<><label htmlFor="name">Full name</label><input id="name" autoComplete="name" placeholder="Your name" value={name} onChange={e=>setName(e.target.value)} required/></>}
+          <label htmlFor="email">Email address</label>
+          <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
+          <div className="password-label"><label htmlFor="password">Password</label><span>{mode==="signup"?"Create a strong password":"Your account password"}</span></div>
+          <div className="password-wrap"><input id="password" type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} placeholder={mode==="signup"?"Create a password":"Enter your password"} value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}><Eye size={16}/></button></div>
+          {notice&&<div className="form-success" role="status">{notice}</div>}
+          {error&&<div className="form-error" role="alert">{error}</div>}
+          <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?(mode==="signup"?"Creating account…":"Signing in…"):(mode==="signup"?"Create account":"Sign in")} <ArrowRight size={16}/></button>
+        </form>
+        <p className="auth-footnote"><ShieldCheck size={14}/> Temporary registration is enabled for authentication testing. Restrict access again after validation.</p>
+        <button className="text-button" type="button" onClick={()=>{setMode(mode==="signup"?"signin":"signup");setError("");setNotice("");}} disabled={busy}>{mode==="signup"?"Already registered? Sign in":"New here? Create an account"}</button>
+      </>}
       {!isNeonAuthConfigured&&<div className="setup-note"><span className="status-pulse amber"/> Neon Auth is not configured. Check the public auth URL.</div>}
     </section>
     <footer className="auth-footer">BUILDING BLOCKS <span>·</span> DEVELOPER PREVIEW</footer>
