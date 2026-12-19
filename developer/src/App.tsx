@@ -173,31 +173,39 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
 }
 
 function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<boolean> }) {
+  const [mode,setMode]=useState<"signin"|"signup">("signin");
+  const [name,setName]=useState("");
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
   const [showPassword,setShowPassword]=useState(false);
 
   async function submit(event:FormEvent) {
-    event.preventDefault(); setError("");
-    if (!neonAuth) { setError("Neon Auth is not configured yet. The owner will complete setup before access is enabled."); return; }
+    event.preventDefault(); setError(""); setNotice("");
+    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
     setBusy(true);
     try {
+      if (mode === "signup") {
+        const result=await neonAuth.signUp.email({email:email.trim(),password,name:name.trim()});
+        if(result?.error) throw new Error(result.error.message ?? "Sign-up failed.");
+        setNotice("Account created. Check your email for the Neon Auth verification message, verify your address, then sign in.");
+        setMode("signin");
+        return;
+      }
       const result=await neonAuth.signIn.email({email:email.trim(),password});
       if(result?.error) throw new Error(result.error.message ?? "Sign-in failed.");
       const authorized = await onAuthenticated();
-      if (!authorized) {
-        throw new Error("Sign-in did not grant developer access. Verify the Neon server settings and developer user allowlist.");
-      }
+      if (!authorized) throw new Error("Your Neon session was created, but the developer API did not authorize it. Check the temporary access-mode setting and server-side Neon issuer/JWKS configuration.");
       go("/dashboard");
-    } catch(e) { setError(e instanceof Error?e.message:"Unable to sign in. Check your details and try again."); }
+    } catch(e) { setError(e instanceof Error?e.message:"Authentication failed. Check your details and try again."); }
     finally { setBusy(false); }
   }
 
   async function githubLogin() {
-    if(!neonAuth) { setError("GitHub sign-in will be available after Neon Auth is configured."); return; }
-    setError(""); setBusy(true);
+    if(!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
+    setError(""); setNotice(""); setBusy(true);
     try {
       const result=await neonAuth.signIn.social({provider:"github",callbackURL:window.location.origin+"/dashboard"});
       if(result?.error) throw new Error(result.error.message ?? "GitHub sign-in failed.");
@@ -208,22 +216,25 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     <header className="auth-top"><Brand onClick={()=>go("/")}/><button className="text-button" onClick={()=>go("/")}>Back to room <ArrowRight size={15}/></button></header>
     <section className="auth-card">
       <div className="auth-emblem"><Blocks size={22}/></div>
-      <div className="eyebrow">MEMBER ACCESS</div><h1>Welcome back.</h1>
-      <p className="auth-description">Sign in to return to your workspace.</p>
+      <div className="eyebrow">DEVELOPER ACCOUNT</div><h1>{mode==="signup"?"Create your account.":"Welcome back."}</h1>
+      <p className="auth-description">{mode==="signup"?"Create an account to test the Building Blocks authentication flow.":"Sign in to return to your developer workspace."}</p>
       <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
       <div className="separator"><span>or use your email</span></div>
       <form onSubmit={submit} className="auth-form">
+        {mode==="signup"&&<><label htmlFor="name">Full name</label><input id="name" autoComplete="name" placeholder="Your name" value={name} onChange={e=>setName(e.target.value)} required/></>}
         <label htmlFor="email">Email address</label>
-        <input id="email" type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
-        <div className="password-label"><label htmlFor="password">Password</label><span>Existing accounts only</span></div>
-        <div className="password-wrap"><input id="password" type={showPassword?"text":"password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}><Eye size={16}/></button></div>
+        <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
+        <div className="password-label"><label htmlFor="password">Password</label><span>{mode==="signup"?"Create a strong password":"Your account password"}</span></div>
+        <div className="password-wrap"><input id="password" type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} placeholder={mode==="signup"?"Create a password":"Enter your password"} value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}><Eye size={16}/></button></div>
+        {notice&&<div className="form-success" role="status">{notice}</div>}
         {error&&<div className="form-error" role="alert">{error}</div>}
-        <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?"Signing in…":"Sign in"} <ArrowRight size={16}/></button>
+        <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?(mode==="signup"?"Creating account…":"Signing in…"):(mode==="signup"?"Create account":"Sign in")} <ArrowRight size={16}/></button>
       </form>
-      <p className="auth-footnote"><ShieldCheck size={14}/> Access is limited to invited members. There is no public registration.</p>
-      {!isNeonAuthConfigured&&<div className="setup-note"><span className="status-pulse amber"/> Neon Auth setup is pending. Sign-in is not yet enabled.</div>}
+      <p className="auth-footnote"><ShieldCheck size={14}/> Temporary registration is enabled for authentication testing. Restrict access again after validation.</p>
+      <button className="text-button" type="button" onClick={()=>{setMode(mode==="signup"?"signin":"signup");setError("");setNotice("");}} disabled={busy}>{mode==="signup"?"Already registered? Sign in":"New here? Create an account"}</button>
+      {!isNeonAuthConfigured&&<div className="setup-note"><span className="status-pulse amber"/> Neon Auth is not configured. Check the public auth URL.</div>}
     </section>
-    <footer className="auth-footer">BUILDING BLOCKS <span>·</span> A PRIVATE WORKSPACE</footer>
+    <footer className="auth-footer">BUILDING BLOCKS <span>·</span> DEVELOPER PREVIEW</footer>
   </main>;
 }
 

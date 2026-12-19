@@ -10,6 +10,7 @@ type AuthConfig = {
   issuer: string;
   jwksUrl: URL;
   allowedUserIds: Set<string>;
+  allowAnyAuthenticatedUser: boolean;
 };
 
 let cachedJwksUrl: string | undefined;
@@ -25,7 +26,8 @@ function readConfig(): AuthConfig | null {
       .filter(Boolean),
   );
 
-  if (!baseUrl || !jwksUrl || allowedUserIds.size === 0) return null;
+  const allowAnyAuthenticatedUser = process.env.KARACTERHUB_DEVELOPER_ACCESS_MODE === "authenticated";
+  if (!baseUrl || !jwksUrl || (allowedUserIds.size === 0 && !allowAnyAuthenticatedUser)) return null;
 
   try {
     const issuerUrl = new URL(baseUrl);
@@ -36,6 +38,7 @@ function readConfig(): AuthConfig | null {
       issuer: issuerUrl.toString().replace(/\/$/, ""),
       jwksUrl: keysUrl,
       allowedUserIds,
+      allowAnyAuthenticatedUser,
     };
   } catch {
     return null;
@@ -92,7 +95,7 @@ export async function authenticateDeveloper(
       return { ok: false, status: 401, error: "The sign-in session is invalid or expired." };
     }
 
-    if (!config.allowedUserIds.has(payload.sub)) {
+    if (!config.allowAnyAuthenticatedUser && !config.allowedUserIds.has(payload.sub)) {
       return { ok: false, status: 403, error: "This identity is not authorized for the developer platform." };
     }
 
