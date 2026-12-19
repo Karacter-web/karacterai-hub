@@ -454,10 +454,57 @@ hello();
   <div className="workspace-note"><Sparkles size={15}/><span><b>{connected?"Your isolated environment is running.":"Your workspace is connected to its backend."}</b> Projects and files use Neon-backed ownership checks. E2B terminal/file operations are enabled only after sandbox setup. The private preview proxy remains pending.</span></div>
  </div>;
 }
-function ActivityPage() {
- return <div className="simple-page"><PageHeading eyebrow="YOUR HISTORY" title="Activity" description="A timeline of the things you make and the work you do."/><div className="panel empty-page-panel"><span className="empty-icon"><Activity size={20}/></span><h3>Nothing to show yet.</h3><p>Your workspace sessions, project changes and recent actions will appear here.</p></div></div>;
+type ActivityEvent = {
+ id: string;
+ event_type: string;
+ resource_type?: string | null;
+ resource_id?: string | null;
+ metadata?: Record<string, unknown>;
+ created_at: string;
+ workspace_name?: string | null;
+ project_name?: string | null;
+};
+
+function activityLabel(eventType:string) {
+ const labels:Record<string,string> = {
+  "sandbox.started":"Started a sandbox",
+  "sandbox.stopped":"Stopped a sandbox",
+  "sandbox.command.completed":"Ran a terminal command",
+  "sandbox.file.updated":"Saved a workspace file",
+  "project.created":"Created a project",
+  "workspace.created":"Created a workspace",
+ };
+ return labels[eventType] || eventType.replace(/[._]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 }
 
+function ActivityPage() {
+ const [events,setEvents]=useState<ActivityEvent[]>([]);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState("");
+
+ useEffect(()=>{
+  let active=true;
+  developerApi<{events:ActivityEvent[]}>("/api/dev/activity")
+   .then(data=>{if(active){setEvents(data.events??[]);setError("");}})
+   .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:"Unable to load activity.");})
+   .finally(()=>{if(active)setLoading(false);});
+  return ()=>{active=false;};
+ },[]);
+
+ return <div className="simple-page">
+  <PageHeading eyebrow="YOUR HISTORY" title="Activity" description="A timeline of the things you make and the work you do."/>
+  <div className="panel activity-feed-panel">
+   {loading?<div className="activity-state">Loading your activity…</div>:
+    error?<div className="activity-state activity-error">{error}</div>:
+    events.length===0?<div className="empty-page-panel"><span className="empty-icon"><Activity size={20}/></span><h3>Nothing to show yet.</h3><p>Your workspace sessions, project changes and recent actions will appear here.</p></div>:
+    <div className="activity-feed">{events.map(event=><div className="activity-feed-row" key={event.id}>
+      <span className="activity-feed-icon"><Activity size={16}/></span>
+      <div className="activity-feed-copy"><b>{activityLabel(event.event_type)}</b><small>{[event.project_name,event.workspace_name].filter(Boolean).join(" · ")||"Personal room"}</small></div>
+      <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time>
+     </div>)}</div>}
+  </div>
+ </div>;
+}
 function SettingsPage({user,notify}:{user:User;notify:(m:string)=>void}) {
  return <div className="simple-page"><PageHeading eyebrow="YOUR ACCOUNT" title="Settings" description="A few details about your private developer space."/><div className="settings-grid"><section className="panel settings-panel"><div className="panel-heading"><div><h3>Account</h3><p>Your signed-in identity.</p></div><ShieldCheck size={18}/></div><div className="account-row"><div className="user-avatar large">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><div><b>{user.name||"Developer"}</b><small>{user.email}</small></div></div><div className="settings-divider"/><div className="settings-line"><span>Authentication</span><b>Neon Auth</b></div><div className="settings-line"><span>Registration</span><b>Invite only</b></div></section><section className="panel settings-panel"><div className="panel-heading"><div><h3>Environment</h3><p>Connected services and runtime.</p></div></div><div className="settings-line"><span>Database</span><b className="pending-text">Neon · Pending</b></div><div className="settings-line"><span>Execution</span><b className="pending-text">E2B · Pending</b></div><div className="settings-line"><span>Repository</span><b className="pending-text">GitHub · Pending</b></div><button className="outline-button settings-action" onClick={()=>notify("Integration settings will be enabled after the service connections are configured.")}>Manage connections <ArrowRight size={15}/></button></section></div></div>;
 }
