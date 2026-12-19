@@ -235,17 +235,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }),
       execute: async ({ directory }) => {
         const absolutePath = workspaceDirectoryPath(directory ?? "");
-        if (!absolutePath) return { error: "Invalid workspace directory." };
+        if (
+          !absolutePath ||
+          (directory ?? "").split("/").some(part => part.startsWith(".env") || part === ".git")
+        ) return { error: "That directory is not available to the agent." };
         await assertSafePath(sandbox, absolutePath, false);
         const entries = await sandbox.files.list(absolutePath, { depth: 3 });
+        const safeEntries = entries.filter(entry =>
+          !entry.path.replace(/^\\/workspace\\/?/, "").split("/")
+            .some(part => part.startsWith(".env") || part === ".git")
+        );
         return {
-          entries: entries.slice(0, 150).map(entry => ({
+          entries: safeEntries.slice(0, 150).map(entry => ({
             path: entry.path.replace(/^\/workspace\/?/, ""),
             name: entry.name,
             type: entry.type,
             size: entry.size,
           })),
-          truncated: entries.length > 150,
+          truncated: safeEntries.length > 150,
         };
       },
     }),
@@ -314,7 +321,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         },
       }),
       run_command: tool({
-        description: "Run a shell command inside this disposable E2B sandbox, with a 30-second timeout and capped output. This tool is available only when the user enabled file edits and shell commands.",
+        description: "Run a shell command in the disposable E2B sandbox with its working directory set to /workspace, a 15-second timeout and capped output. This tool is available only when the user enabled file edits and shell commands.",
         inputSchema: z.object({
           command: z.string().min(1).max(MAX_COMMAND_LENGTH),
         }),
@@ -337,7 +344,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const instructions = [
     "You are the Building Blocks coding agent operating inside one user's isolated E2B development sandbox.",
-    "All file operations and shell commands are confined to /workspace. Never claim you inspected, changed, or tested something unless a tool result confirms it.",
+    "Project file tools are restricted to /workspace. Shell commands start in /workspace inside a disposable E2B VM; do not read or write outside the project directory. Never claim you inspected, changed, or tested something unless a tool result confirms it.",
     "Start by inspecting the project files relevant to the task. Make small, coherent changes and run the most relevant validation scripts.",
     "Do not read .env files, private keys, credentials, .git internals, or secret material. Do not attempt to access production databases, the primary Karacter Hub Supabase project, user data, or external services.",
     "Do not attempt to exfiltrate data or call arbitrary external network endpoints. The sandbox is disposable and contains no production credentials.",
