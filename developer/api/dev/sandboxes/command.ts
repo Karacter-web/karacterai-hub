@@ -83,15 +83,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   try {
     const sandbox = await Sandbox.connect(session.provider_sandbox_id);
+    const outputLimit = 16 * 1_024;
+    let stdout = "";
+    let stderr = "";
+    let clipped = false;
+
+    const appendOutput = (current: string, chunk: string) => {
+      const remaining = outputLimit - current.length;
+      if (chunk.length > remaining) clipped = true;
+      return current + chunk.slice(0, Math.max(0, remaining));
+    };
+
     const result = await sandbox.commands.run(input.command, {
       cwd: "/workspace",
       timeoutMs: COMMAND_TIMEOUT_MS,
+      retainOutput: false,
+      onStdout: (chunk) => { stdout = appendOutput(stdout, chunk); },
+      onStderr: (chunk) => { stderr = appendOutput(stderr, chunk); },
     });
-
-    const stdout = result.stdout ?? "";
-    const stderr = result.stderr ?? "";
-    const outputLimit = 16 * 1_024;
-    const clipped = stdout.length > outputLimit || stderr.length > outputLimit;
 
     await sql`
       INSERT INTO developer_platform.activity_events (
