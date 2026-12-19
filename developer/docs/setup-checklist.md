@@ -4,7 +4,7 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 
 ## Neon Console
 
-1. Use the verified project `karacterhub-dev` (`super-silence-76036824)); do not create a duplicate project.
+1. Use the verified project `karacterhub-dev` (`super-silence-76036824`); do not create a duplicate project.
 2. Its only observed branch is `production`, which is also the default branch. Do not apply the developer-platform migration to this branch. Create a dedicated development branch before schema changes.
 3. Neon Managed Auth is already enabled. Email/password is enabled and public sign-up is disabled. GitHub OAuth is already configured.
 4. The currently trusted origins are `https://dev.karacterhub.xyz` and `https://dev-server.vercel.app`. Localhost is currently disabled. Add `http://localhost:5173` only when local browser authentication testing is needed.
@@ -18,7 +18,9 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 
 1. Create or select the E2B organization/project for this developer platform.
 2. Create a dedicated API key with the minimum available scope.
-3. Add it only as the server-side `E2B_API_KEY` environment variable after backend endpoints are implemented.
+3. Add it only as the server-side `E2B_API_KEY` environment variable.
+4. Build the Node 22 template from `developer/` using `npm run e2b:build-template`.
+5. Set server-only `E2B_TEMPLATE_ID` to the resulting template name or ID.
 
 ## GitHub
 
