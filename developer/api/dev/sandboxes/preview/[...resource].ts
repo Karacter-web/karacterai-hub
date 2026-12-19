@@ -5,8 +5,14 @@ import { getDeveloperDatabase } from "../../../_lib/database";
 type ApiRequest = {
   method?: string;
   url?: string;
-  headers: { accept?: string; range?: string };
+  headers: {
+    accept?: string;
+    range?: string;
+    "content-type"?: string;
+    authorization?: string;
+  };
   query?: Record<string, string | string[] | undefined>;
+  body?: unknown;
 };
 type ApiResponse = {
   setHeader(name: string, value: string): void;
@@ -80,9 +86,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader("Cache-Control", "private, no-store, max-age=0");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Range");
+  res.setHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
+  res.setHeader("Vary", "Origin");
 
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    res.setHeader("Allow", "GET, HEAD");
+  const method = req.method?.toUpperCase();
+  const allowedMethods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
+  if (!method || !allowedMethods.has(method)) {
+    res.setHeader("Allow", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
     return res.status(405).end("Method not allowed.");
   }
 
@@ -151,15 +164,37 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       upstreamUrl.search = incoming.search;
     }
 
+    if (method === "OPTIONS") {
+      res.setHeader("Access-Control-Max-Age", "600");
+      return res.status(204).end();
+    }
+
+    let requestBody: Uint8Array | undefined;
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && req.body !== undefined) {
+      if (typeof req.body === "string") {
+        requestBody = Buffer.from(req.body, "utf8");
+      } else if (req.body instanceof Uint8Array) {
+        requestBody = new Uint8Array(req.body);
+      } else {
+        requestBody = Buffer.from(JSON.stringify(req.body), "utf8");
+      }
+      if (requestBody.byteLength > 2 * 1024 * 1024) {
+        return res.status(413).end("Preview request body exceeds 2 MB.");
+      }
+    }
+
     const upstream = await fetch(upstreamUrl, {
-      method: req.method,
+      method,
       redirect: "manual",
       headers: {
         "e2b-traffic-access-token": sandbox.trafficAccessToken,
         accept: req.headers.accept || "*/*",
         "accept-encoding": "identity",
+        ...(req.headers.content-type ? { "content-type": req.headers.content-type } : {}),
+        ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
         ...(req.headers.range ? { range: req.headers.range } : {}),
       },
+      ...(requestBody ? { body: requestBody } : {}),
     });
 
     const contentLength = Number(upstream.headers.get("content-length") || "0");
@@ -172,6 +207,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.setHeader("Cache-Control", "private, no-store, max-age=0");
     if (upstream.headers.get("content-range")) res.setHeader("Content-Range", upstream.headers.get("content-range")!);
     if (upstream.headers.get("accept-ranges")) res.setHeader("Accept-Ranges", upstream.headers.get("accept-ranges")!);
+    if (upstream.headers.get("content-length")) res.setHeader("Content-Length", upstream.headers.get("content-length")!);
 
     const prefix = `/api/dev/sandboxes/preview/${sessionId}/${port}/${ticket}/`;
     if (upstream.status >= 300 && upstream.status < 400) {
