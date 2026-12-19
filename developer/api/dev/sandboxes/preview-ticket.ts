@@ -84,7 +84,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     `;
 
     const previewUrl = `/api/dev/sandboxes/preview/${input.sessionId}/${input.port}/${ticket}/`;
-    return res.status(201).json({ previewUrl, expiresAt: expiresAt.toISOString() });
+    const previewWsPath = `/api/dev/sandboxes/preview-ws/${input.sessionId}/${input.port}/${ticket}`;
+    return res.status(201).json({ previewUrl, previewWsPath, expiresAt: expiresAt.toISOString() });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (/relation .* does not exist|schema .* does not exist/i.test(message)) {
