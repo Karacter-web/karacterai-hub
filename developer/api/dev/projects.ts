@@ -104,7 +104,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         default_branch, created_at, updated_at
     `;
 
-    const project = Array.isArray(rows) ? rows[0] : null;
+    const project = Array.isArray(rows)
+      ? rows[0] as { id: string; workspace_id: string; name: string; slug: string; repository_url: string | null; default_branch: string; created_at: string; updated_at: string } | undefined
+      : undefined;
     if (!project) {
       return res.status(404).json({
         error: "Workspace not found or you do not have permission to create projects.",
