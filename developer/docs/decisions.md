@@ -31,7 +31,7 @@ Last updated: 2026-12-19
 - [x] Landing, sign-in, dashboard, workspace, activity and settings UI shells.
 - [x] Mobile-responsive sidebar and workspace layout.
 - [x] Neon Managed Auth integration point using the current `@neon/auth` SDK (email/password and GitHub OAuth).
-- [ ] Verify dependency versions and run clean install/build/typecheck.
+- [x] Verify dependency installation, TypeScript checks and production build from `developer/` (GitHub Actions passed on commit `1c0b683c91be2bf5578ddb14c31c89df5de83c5f`; the final head also includes a copy-only notification text adjustment).
 - [ ] Implement server-side Neon session verification and allowlist enforcement before enabling privileged APIs.
 - [ ] Provision Neon project, configure email/password and GitHub OAuth, set trusted origins.
 - [ ] Implement Neon schema and migrations for developer workspaces, projects, activity and sandbox metadata.
