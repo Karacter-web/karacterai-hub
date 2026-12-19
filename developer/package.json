@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2b:build-template": "node ./e2b/build-template.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.575.0",
@@ -15,7 +16,8 @@
     "react-dom": "^19.2.0",
     "@neon/auth": "^0.9.0",
     "jose": "^6.2.5",
-    "@neondatabase/serverless": "^1.2.2"
+    "@neondatabase/serverless": "^1.2.2",
+    "e2b": "^2.68.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
@@ -26,6 +28,6 @@
     "@types/node": "^22.15.30"
   },
   "engines": {
-    "node": "22.x"
+    "node": ">=22.19.0"
   }
 }
