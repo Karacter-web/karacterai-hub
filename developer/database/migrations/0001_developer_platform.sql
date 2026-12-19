@@ -103,6 +103,9 @@ CREATE INDEX IF NOT EXISTS sandbox_sessions_project_idx
   ON developer_platform.sandbox_sessions (project_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS sandbox_sessions_owner_idx
   ON developer_platform.sandbox_sessions (owner_user_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS sandbox_sessions_one_running_per_project_idx
+  ON developer_platform.sandbox_sessions (project_id, owner_user_id)
+  WHERE status = 'running';
 CREATE INDEX IF NOT EXISTS integration_connections_workspace_idx
   ON developer_platform.integration_connections (workspace_id, provider);
 CREATE INDEX IF NOT EXISTS activity_events_workspace_idx
