@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-The UI can be explored without Neon or E2B credentials. Until `VITE_NEON_AUTH_URL` is configured, authentication remains deliberately unavailable and protected pages show a setup state. The workspace is currently an interface shell; it does not execute commands or create real sandboxes.
+The landing UI can be explored without credentials. Authentication requires `VITE_NEON_AUTH_URL` and server-side Neon issuer/JWKS/allowlist configuration. The workspace now calls the Neon-backed workspace/project APIs and the E2B sandbox, file and terminal APIs; real execution remains unavailable until the isolated Neon schema/database URL and E2B key/template are configured.
 
 ## Environment variables
 
@@ -43,8 +43,10 @@ The connected Neon project was inspected successfully: `karacterhub-dev` (`super
 
 ## E2B status
 
-The workspace currently presents the editor, file tree, terminal and preview surfaces. They are intentionally non-executing until the backend integration is implemented and `E2B_API_KEY` is configured. Do not simulate successful sandbox operations.
+The E2B server foundation is implemented. Build a Node 22 template from this directory with `npm run e2b:build-template` after setting server-only `E2B_API_KEY`. The default name is `building-blocks-node22`; configure `E2B_TEMPLATE_ID` to the resulting template. Runtime handlers require the isolated `developer_platform` schema and `DATABASE_URL`.
+
+The preview uses a short-lived (10-minute) random ticket scoped to one active sandbox session and port. Only its SHA-256 hash is stored in Neon. The proxy attaches E2B's private `e2b-traffic-access-token` header server-side; that token is never sent to the browser. HTTP asset path rewriting is included, and proxy responses are streamed with a 4 MB cap. WebSocket/HMR forwarding is not implemented yet, and the preview has not been runtime-tested.
 
 ## Current scope
 
-The landing page, sign-in UI, dashboard, workspace shell, activity page and settings page are implemented as a first interface milestone. No Neon project, database, OAuth provider, E2B sandbox, Vercel project or DNS record has been provisioned or changed.
+The landing page, sign-in UI, dashboard, database-backed workspace/project UI, E2B execution APIs, activity page and settings page are implemented in the feature branch. Neon project/auth settings were inspected read-only. No Neon schema/migrations, E2B sandbox/template, Vercel project or DNS record has been changed or provisioned.
