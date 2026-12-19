@@ -5,7 +5,7 @@ import {
   LogOut, Menu, Monitor, PanelLeftClose, Play, Plus, Settings, ShieldCheck, Sparkles,
   Terminal, X, Eye,
 } from "lucide-react";
-import { isNeonAuthConfigured, neonAuth, readNeonSession } from "./lib/neon-auth";
+import { isNeonAuthConfigured, neonAuth, readNeonAccessToken, readNeonSession } from "./lib/neon-auth";
 
 type User = { id?: string; email?: string; name?: string; image?: string };
 type Session = { user?: User } | null;
@@ -53,11 +53,45 @@ export default function App() {
     window.setTimeout(() => setToasts(items => items.filter(t => t.id !== id)), 3600);
   }, []);
 
-  const refreshSession = useCallback(async () => {
-    if (!isNeonAuthConfigured) { setSession(null); setSessionChecked(true); return; }
-    try { setSession(await readNeonSession() as Session); }
-    catch { setSession(null); }
-    finally { setSessionChecked(true); }
+  const refreshSession = useCallback(async (): Promise<boolean> => {
+    setSessionChecked(false);
+    if (!isNeonAuthConfigured) { setSession(null); setSessionChecked(true); return false; }
+    try {
+      const authState = await readNeonSession();
+      const authUser = authState?.user as User | undefined;
+      if (!authUser) { setSession(null); return false; }
+
+      const token = await readNeonAccessToken();
+      if (!token) { setSession(null); return false; }
+
+      const response = await fetch("/api/dev/session", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!response.ok) { setSession(null); return false; }
+
+      const verification = await response.json() as {
+        authenticated?: boolean;
+        user?: { id?: string };
+      };
+      if (
+        verification.authenticated !== true ||
+        !verification.user?.id ||
+        (authUser.id && verification.user.id !== authUser.id)
+      ) {
+        setSession(null);
+        return false;
+      }
+
+      setSession({ user: { ...authUser, id: verification.user.id } });
+      return true;
+    } catch {
+      setSession(null);
+      return false;
+    } finally {
+      setSessionChecked(true);
+    }
   }, []);
 
   useEffect(() => { void refreshSession(); }, [refreshSession, path]);
@@ -111,7 +145,7 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
   </main>;
 }
 
-function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<void> }) {
+function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<boolean> }) {
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false);
@@ -125,7 +159,10 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     try {
       const result=await neonAuth.signIn.email({email:email.trim(),password});
       if(result?.error) throw new Error(result.error.message ?? "Sign-in failed.");
-      await onAuthenticated();
+      const authorized = await onAuthenticated();
+      if (!authorized) {
+        throw new Error("Sign-in did not grant developer access. Verify the Neon server settings and developer user allowlist.");
+      }
       go("/dashboard");
     } catch(e) { setError(e instanceof Error?e.message:"Unable to sign in. Check your details and try again."); }
     finally { setBusy(false); }
