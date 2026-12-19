@@ -37,6 +37,18 @@ export async function createWorkspaceSandbox(input: {
 
   try {
     await sandbox.files.makeDir("/workspace");
+    await sandbox.files.write(
+      "/workspace/README.md",
+      "# Building Blocks project\n\nYour files run inside an isolated E2B sandbox.\n",
+    );
+    await sandbox.files.write(
+      "/workspace/index.ts",
+      'function hello() {\n  return "Hello from Building Blocks";\n}\n\nconsole.log(hello());\n',
+    );
+    await sandbox.files.write(
+      "/workspace/package.json",
+      JSON.stringify({ name: "building-blocks-project", private: true, type: "module", scripts: { start: "node index.ts" } }, null, 2) + "\n",
+    );
     return sandbox;
   } catch (error) {
     await sandbox.kill().catch(() => undefined);
