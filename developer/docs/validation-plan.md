@@ -33,6 +33,11 @@ The GitHub Actions workflow `.github/workflows/developer-platform.yml` runs thes
 - E2B template build, sandbox lifecycle, 30-second command timeout, output cap, file size/path/symlink rules and cleanup.
 - Preview ticket expiration and replay behavior, SHA-256 ticket storage, HTTP proxy auth header, streamed 4 MB body cap, MIME/path rewrites.
 - Preview WebSockets/HMR (not implemented).
+- Gemini agent works only for an allowlisted Neon identity with an owned active E2B session.
+- Read-only mode exposes file listing/reading and predefined checks, but no write-file or arbitrary shell tools.
+- Edit mode exposes bounded file writes and 15-second shell commands only inside the disposable sandbox.
+- Google API key is never included in client bundles, HTTP responses or E2B environment variables.
+- Agent stops after at most four model/tool steps and bounded output is returned to the model.
 - GitHub App permissions and repository actions.
 - Vercel project isolation, custom domain and deployment protection.
 - End-to-end security review.
