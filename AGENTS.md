@@ -3,7 +3,7 @@
 ## Project authority
 
 - This repository is the source of truth for application code and reviewed database migrations.
-- The independently managed Supabase project identified by `supabase/config.toml` is the authoritative backend for Auth, PostgreSQL and Storage. TanStack Start does not provision or require a database provider.
+- The independently managed Supabase project identified by `supabase/config.toml` remains authoritative for the primary Karacter Hub application (Auth, PostgreSQL and Storage). The separately deployed `developer/` application is an explicitly approved exception: it has its own Neon PostgreSQL database and Neon Managed Auth, its own environment file, build root, deployment and credentials. Never share database connections, auth sessions or privileged credentials between these applications.
 - Lovable.dev is an optional editor/development collaborator only. It is not the project owner, production runtime, database authority, secrets manager, AI provider, or deployment authority.
 - Never provision, connect to, or migrate to Lovable Cloud. Never treat editor preview state, editor telemetry, injected environment values, or preview credentials as production truth.
 - Never send production secrets to Lovable.dev, a preview iframe, Codespaces, or any development agent. Do not copy production environment variables into Preview or Development environments unless the user explicitly authorizes a specific public/non-sensitive variable.
@@ -41,7 +41,7 @@
 - Database and authentication provider: the user's external Supabase project.
 - Global Karacter AI inference: direct Google Gemini Developer API from trusted server-side code, using the existing `GEMINI_API_KEY`. Do not route global chat through Lovable AI Gateway or Vercel AI Gateway.
 - Voice: preserve the existing approved ElevenLabs integration.
-- Do not add Express, Render, a second application backend, a second database host, or a separate AI gateway.
+- Do not add Express, Render, or a second backend/database to the primary Karacter Hub application. The only approved second-provider exception is the isolated `developer/` application described above. Do not route primary-user data or production Supabase credentials through it.
 - Supabase Edge Functions are optional, not a TanStack Start requirement. Use TanStack Start server routes for application backend operations unless a separately justified Supabase-hosted function is required.
 - Keep provider calls and privileged operations server-side. Use user-scoped Supabase clients and RLS for normal user data access.
 
@@ -96,7 +96,7 @@
 
 - Use npm as the single package manager. Keep `package-lock.json` authoritative; remove alternative lockfiles only after a valid npm install/lockfile update and CI verification.
 - Align local, CI and Vercel Node.js versions to the repository's explicitly selected supported version.
-- Keep the app on TanStack Start / React / Vite / Nitro / Vercel unless the user approves a stack change.
+- Keep the primary app on TanStack Start / React / Vite / Nitro / Vercel. The isolated `developer/` application may use its own lightweight React/Vite/Node.js stack and a separate Vercel project rooted at `developer/`.
 - Replace Lovable-specific build/runtime integrations with standard supported Tanstack/Vite/Nitro configuration only after verifying the installed package versions and deployment output.
 - Remove editor preview auth brokers and editor telemetry from the application runtime. Do not remove ordinary application error handling or create a telemetry dependency on the editor.
 - Do not make opportunistic dependency upgrades. Remove only dependencies proven obsolete after checking imports, package scripts, generated code, tests and lockfiles.
