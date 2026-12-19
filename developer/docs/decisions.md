@@ -38,7 +38,10 @@ Last updated: 2026-12-19
 - [x] Read the connected Neon project's base URL, JWKS URL, authentication methods and trusted origins.
 - [ ] Add the verified Neon URLs and explicitly approved user IDs to the isolated developer environment. Add `http://localhost:5173` to trusted origins only if local browser testing is needed.
 - [ ] Provision Neon project, configure email/password and GitHub OAuth, set trusted origins.
-- [ ] Implement Neon schema and migrations for developer workspaces, projects, activity and sandbox metadata.
+- [x] Prepare a non-applied SQL migration for the dedicated `developer_platform` schema.
+- [x] Add a server-only Neon HTTP SQL client.
+- [x] Add user-scoped workspace list and create API endpoints; both require the verified Neon identity.
+- [ ] Create an isolated Neon branch, apply and validate the migration there, then set `DATABASE_URL` to that branch.
 - [ ] Implement E2B sandbox lifecycle, file operations, terminal sessions and preview proxy.
 - [ ] Implement GitHub branch/PR workflows and Vercel preview/deployment workflows with approval gates.
 - [ ] Create separate Vercel project, add `dev.karacterhub.xyz`, and configure isolated environment variables.
