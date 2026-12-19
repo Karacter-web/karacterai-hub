@@ -70,6 +70,16 @@ CREATE TABLE IF NOT EXISTS developer_platform.integration_connections (
   UNIQUE (workspace_id, provider, external_account_id)
 );
 
+CREATE TABLE IF NOT EXISTS developer_platform.preview_tickets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sandbox_session_id uuid NOT NULL REFERENCES developer_platform.sandbox_sessions(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  port integer NOT NULL CHECK (port BETWEEN 3000 AND 9999),
+  token_hash char(64) NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS developer_platform.activity_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id uuid REFERENCES developer_platform.workspaces(id) ON DELETE SET NULL,
@@ -99,6 +109,8 @@ CREATE INDEX IF NOT EXISTS activity_events_workspace_idx
   ON developer_platform.activity_events (workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS activity_events_actor_idx
   ON developer_platform.activity_events (actor_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS preview_tickets_session_expiry_idx
+  ON developer_platform.preview_tickets (sandbox_session_id, expires_at DESC);
 
 COMMENT ON SCHEMA developer_platform IS
   'Private application data for the Building Blocks developer platform.';
@@ -109,5 +121,7 @@ COMMENT ON TABLE developer_platform.integration_connections IS
   'Store a secret-manager reference, never the GitHub, Vercel or OAuth credential itself.';
 COMMENT ON TABLE developer_platform.activity_events IS
   'Append-only audit metadata. Do not store raw secrets, private keys or unredacted secret-bearing command output.';
+COMMENT ON TABLE developer_platform.preview_tickets IS
+  'Short-lived SHA-256 hashes of browser preview capabilities. Never store the raw ticket or E2B traffic-access token.';
 
 COMMIT;
