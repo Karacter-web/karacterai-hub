@@ -194,7 +194,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         "e2b-traffic-access-token": sandbox.trafficAccessToken,
         accept: req.headers.accept || "*/*",
         "accept-encoding": "identity",
-        ...(req.headers["content-type"] ? { "content-type": req.headers.content-type } : {}),
+        ...(req.headers["content-type"] ? { "content-type": req.headers["content-type"] } : {}),
         ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
         ...(req.headers.range ? { range: req.headers.range } : {}),
       },
