@@ -30,9 +30,9 @@ Last updated: 2026-12-19
 - [x] Separate developer environment template; no root `.env` changes.
 - [x] Landing, sign-in, dashboard, workspace, activity and settings UI shells.
 - [x] Mobile-responsive sidebar and workspace layout.
-- [x] Neon Auth client integration point, guarded when configuration is absent.
+- [x] Neon Managed Auth integration point using the current `@neon/auth` SDK (email/password and GitHub OAuth).
 - [ ] Verify dependency versions and run clean install/build/typecheck.
-- [ ] Implement server-side Neon session verification and allowlist enforcement.
+- [ ] Implement server-side Neon session verification and allowlist enforcement before enabling privileged APIs.
 - [ ] Provision Neon project, configure email/password and GitHub OAuth, set trusted origins.
 - [ ] Implement Neon schema and migrations for developer workspaces, projects, activity and sandbox metadata.
 - [ ] Implement E2B sandbox lifecycle, file operations, terminal sessions and preview proxy.
