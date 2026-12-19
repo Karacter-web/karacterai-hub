@@ -24,8 +24,9 @@ The GitHub Actions workflow `.github/workflows/developer-platform.yml` runs thes
 ## Explicitly not validated yet
 
 - Real Neon authentication, GitHub OAuth callback and trusted-origin behavior against the connected project.
-- Live verification of JWKS URL, issuer and Neon Auth JWT algorithm/claims.
-- Runtime allowlist testing using the actual Neon user IDs.
+- Live API request using the verified JWKS URL and issuer against a signed-in Neon session.
+- Runtime allowlist testing using explicitly approved Neon user IDs.
+- Local login flow until localhost is added to Neon Auth trusted origins.
 - Neon schema, migrations or data access (not yet implemented).
 - E2B sandbox lifecycle, terminal, filesystem and preview (not yet implemented).
 - GitHub App permissions and repository actions.
