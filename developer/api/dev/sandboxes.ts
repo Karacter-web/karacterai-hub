@@ -141,6 +141,52 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   if (!project) return res.status(404).json({ error: "Project not found or access denied." });
 
+  try {
+    await sql`
+      UPDATE developer_platform.sandbox_sessions
+      SET status = 'expired', updated_at = now()
+      WHERE owner_user_id = ${auth.user.id}::uuid
+        AND status = 'running'
+        AND expires_at <= now()
+    `;
+
+    const existingRows = await sql`
+      SELECT id, status, started_at, expires_at
+      FROM developer_platform.sandbox_sessions
+      WHERE project_id = ${project.id}::uuid
+        AND owner_user_id = ${auth.user.id}::uuid
+        AND status = 'running'
+        AND expires_at > now()
+      ORDER BY created_at DESC
+      LIMIT 1
+    `;
+    const existing = Array.isArray(existingRows)
+      ? existingRows[0] as { id: string; status: string; started_at: string; expires_at: string } | undefined
+      : undefined;
+    if (existing) {
+      return res.status(200).json({ session: existing, reused: true });
+    }
+
+    const activeRows = await sql`
+      SELECT count(*)::integer AS active_count
+      FROM developer_platform.sandbox_sessions
+      WHERE owner_user_id = ${auth.user.id}::uuid
+        AND status = 'running'
+        AND expires_at > now()
+    `;
+    const activeCount = Array.isArray(activeRows)
+      ? Number((activeRows[0] as { active_count?: number } | undefined)?.active_count ?? 0)
+      : 0;
+    if (activeCount >= 2) {
+      return res.status(429).json({
+        error: "You already have two active development sandboxes. Stop one before starting another.",
+        code: "SANDBOX_CONCURRENCY_LIMIT",
+      });
+    }
+  } catch {
+    return res.status(500).json({ error: "Unable to check your active sandbox sessions." });
+  }
+
   let sandbox: Awaited<ReturnType<typeof createWorkspaceSandbox>>;
   try {
     sandbox = await createWorkspaceSandbox({
