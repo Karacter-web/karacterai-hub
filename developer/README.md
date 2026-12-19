@@ -20,11 +20,11 @@ npm install
 npm run dev
 ```
 
-The landing UI can be explored without credentials. Authentication requires `VITE_NEON_AUTH_URL` and server-side Neon issuer/JWKS/allowlist configuration. The workspace APIs require the isolated Neon schema and server-only database URL. E2B execution additionally requires the E2B API key and a built template.
+The landing UI can be explored without credentials. Authentication requires `VITE_NEON_AUTH_URL` and server-side Neon issuer/JWKS configuration. The workspace APIs require the isolated Neon schema and server-only database URL. E2B execution additionally requires the E2B API key and a built template.
 
 ## Environment variables
 
-See [`.env.example`](./.env.example). Only `VITE_NEON_AUTH_URL` is public configuration. `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, the developer user-ID allowlist, database URLs, E2B keys, GitHub credentials and Vercel tokens remain server-only and must never use a `VITE_` prefix.
+See [`.env.example`](./.env.example). Only `VITE_NEON_AUTH_URL` is public configuration. `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, database URLs, E2B keys, GitHub credentials and Vercel tokens remain server-only and must never use a `VITE_` prefix.
 
 ## Separate Vercel project
 
@@ -40,7 +40,7 @@ A second Vercel project can use the same Git repository. Its Root Directory, bui
 
 ## Authentication status
 
-Email/password sign-up is temporarily enabled on the isolated Neon development branch for owner-led validation. Email verification remains required. The API supports a temporary `KARACTERHUB_DEVELOPER_ACCESS_MODE=authenticated` mode that admits any valid Neon-authenticated identity; this is intentionally broader than the eventual allowlist and MUST be removed before private beta or production. The normal mode uses `KARACTERHUB_DEVELOPER_USER_IDS` as an authorization allowlist. This allowlist is not MFA: it determines who is permitted to use the developer platform after authentication. The client obtains a Neon Auth JWT and calls the protected `/api/dev/session` endpoint before considering a private route authenticated. The API verifies the token signature with the configured Neon JWKS, checks its issuer and expiration, and enforces `KARACTERHUB_DEVELOPER_USER_IDS`. Shared API authorization logic lives in `api/_lib/neon-auth.ts` and must be reused by every future private API route.
+Email/password registration uses six-digit email OTP verification; GitHub OAuth remains available. The server validates Neon Auth JWT signatures using the configured JWKS, exact issuer, allowed signing algorithm and expiration. There is no developer user-ID allowlist and no temporary access-mode bypass. After identity verification, each private API handler must enforce resource-level authorization using workspace membership and ownership in the isolated `developer_platform` database. The JWT subject identifies the authenticated account for those ownership checks; it is not an allowlist. MFA/TOTP, passkeys/WebAuthn, recovery codes, trusted-device controls and fresh authentication for sensitive actions are planned security work and must be implemented before private beta.
 
 The connected Neon project was inspected read-only: `karacter-hub-dev` (`wispy-firefly-82004345`), region `aws-us-east-2`, PostgreSQL 18. Its default branch is `development` (`br-square-cake-bnvj8kvd`). Neon Managed Auth is enabled. Email/password is enabled with sign-up disabled; GitHub OAuth is configured and Google's shared development provider is present. Trusted origins currently include `https://dev.karacterhub.xyz`; localhost is allowed. The branch is not protected. Its `neon_auth` schema exists, while the `public` schema has no application tables. The `developer_platform` migration has not been applied.
 
