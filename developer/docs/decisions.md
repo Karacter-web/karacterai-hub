@@ -37,21 +37,29 @@ Last updated: 2026-12-19
 - [x] Require the client to receive a positive server verification before treating dashboard/workspace routes as authenticated.
 - [x] Read the connected Neon project's base URL, JWKS URL, authentication methods and trusted origins.
 - [ ] Add the verified Neon URLs and explicitly approved user IDs to the isolated developer environment. Add `http://localhost:5173` to trusted origins only if local browser testing is needed.
-- [ ] Provision Neon project, configure email/password and GitHub OAuth, set trusted origins.
+- [x] Inspect connected Neon project and confirm existing-user-only Managed Auth settings; no DB writes performed.
 - [x] Prepare a non-applied SQL migration for the dedicated `developer_platform` schema.
 - [x] Add a server-only Neon HTTP SQL client.
-- [x] Add user-scoped workspace list and create API endpoints; both require the verified Neon identity.
+- [x] Add user-scoped workspace and project list/create API endpoints; both require the verified Neon identity.
 - [ ] Create an isolated Neon branch, apply and validate the migration there, then set `DATABASE_URL` to that branch.
-- [ ] Implement E2B sandbox lifecycle, file operations, terminal sessions and preview proxy.
+- [x] Add server-side E2B sandbox create/stop lifecycle, with Neon persistence and membership checks.
+- [x] Add bounded terminal command and filesystem APIs; reject path traversal and symlink traversal.
+- [x] Add Node 22 E2B template build script and seed starter files.
+- [x] Add 10-minute, session/port-scoped preview tickets; persist only SHA-256 ticket hashes.
+- [x] Add HTTP preview proxy that uses the E2B private traffic token server-side and caps streamed responses at 4 MB.
+- [x] Connect workspace UI to Neon workspace/project APIs, E2B sandbox lifecycle, file editing and terminal execution.
+- [ ] Add WebSocket/HMR proxying and verify preview routing in a live E2B sandbox.
 - [ ] Implement GitHub branch/PR workflows and Vercel preview/deployment workflows with approval gates.
 - [ ] Create separate Vercel project, add `dev.karacterhub.xyz`, and configure isolated environment variables.
 - [ ] Security review, mobile QA and end-to-end testing.
 
 ## Security and correctness notes
 
-- The UI milestone now includes one server-side authentication gate, but it is not yet runtime-validated against the connected Neon project. No sensitive data or sandbox/GitHub/Vercel operations are exposed by the current API.
+- Server auth uses issuer-pinned JWKS verification and a fail-closed Neon user-ID allowlist. It has not yet been runtime-validated against an actual authenticated Neon session.
+- Workspace, project, sandbox and preview handlers require a verified developer JWT before database/E2B operations. Runtime integration still requires the isolated schema/database URL and E2B template/key.
 - A browser session check or hidden navigation item is never sufficient authorization for sandbox, GitHub, Vercel or database operations. Reuse `authenticateDeveloper` on every future private API handler.
 - The backend fails closed until `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` and a non-empty `KARACTERHUB_DEVELOPER_USER_IDS` allowlist are configured.
-- The E2B workspace surfaces explicitly report that no sandbox is connected; Run and terminal execution remain disabled.
+- The workspace UI can start/stop a sandbox, read/write files and run terminal commands once the DB schema/connection and E2B credentials/template exist.
+- HTTP preview uses a random 10-minute ticket stored only as a SHA-256 hash; the E2B traffic token stays server-side. WebSocket/HMR proxying remains pending.
 - A `noindex` directive only asks compliant crawlers not to index content. Real protection comes from authentication, authorization, private deployment controls and server-side checks.
-- No secrets are included in this repository. The Neon connection is owner-reported; the integration could not currently resolve Neon project-listing calls, so no project settings or database state were changed or assumed. E2B/GitHub/Vercel credentials remain unconfigured.
+- No secrets are included in this repository. Neon project/Auth details were inspected read-only; no Neon schema, migration or data was changed. E2B/GitHub/Vercel credentials remain unconfigured.
