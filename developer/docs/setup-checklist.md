@@ -4,16 +4,13 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 
 ## Neon Console
 
-1. Use the dedicated Neon Console project that the owner has connected; do not create a duplicate project.
-2. Confirm its project ID and default branch before any database operation.
-3. Confirm Neon Managed Auth is enabled on that branch.
-4. Enable email/password authentication and configure GitHub OAuth with the intended OAuth application credentials.
-5. Add local development origin `http://localhost:5173` and the eventual production origin `https://dev.karacterhub.xyz` to Neon Auth trusted origins.
-6. Keep user creation invite-only; disable public registration. Only previously provisioned identities should sign in.
-7. Copy the Neon Auth base URL and the JWKS URL from the connected branch's Neon Auth project information.
-8. Add the base URL as both `VITE_NEON_AUTH_URL` (public browser config) and `NEON_AUTH_BASE_URL` (server-only issuer config). Add the JWKS URL as `NEON_AUTH_JWKS_URL`.
-9. Add the exact existing Neon Auth user IDs permitted to use this developer app as comma-separated `KARACTERHUB_DEVELOPER_USER_IDS`. The API intentionally rejects all users when this allowlist is empty.
-10. Keep the PostgreSQL connection string server-only as `DATABASE_URL`. Do not paste credentials into chat or commit them.
+1. Use the verified project `karacterhub-dev` (`super-silence-76036824)); do not create a duplicate project.
+2. Its only observed branch is `production`, which is also the default branch. Do not apply the developer-platform migration to this branch. Create a dedicated development branch before schema changes.
+3. Neon Managed Auth is already enabled. Email/password is enabled and public sign-up is disabled. GitHub OAuth is already configured.
+4. The currently trusted origins are `https://dev.karacterhub.xyz` and `https://dev-server.vercel.app`. Localhost is currently disabled. Add `http://localhost:5173` only when local browser authentication testing is needed.
+5. Use the base URL and JWKS URL shown in `developer/database/README.md`. Add the base URL as both `VITE_NEON_AUTH_URL` (public browser config) and `NEON_AUTH_BASE_URL` (server-only issuer config); add the JWKS URL as `NEON_AUTH_JWKS_URL`.
+6. Add the exact Neon Auth user IDs explicitly approved for developer-platform access as comma-separated `KARACTERHUB_DEVELOPER_USER_IDS`. The API intentionally rejects all users when this allowlist is empty. Do not automatically allow every existing Neon Auth identity.
+7. Keep the PostgreSQL connection string server-only as `DATABASE_URL`. Do not paste credentials into chat or commit them.
 
 ## E2B
 
@@ -40,6 +37,7 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 ## Before enabling real workspace operations
 
 - Configure and runtime-test the server-side Neon session verification and developer allowlist against the connected project.
+- Create a dedicated Neon development branch before applying `database/migrations/0001_developer_platform.sql`; do not run it on the current default `production` branch.
 - Add CSRF/origin checks and rate limits to state-changing APIs.
 - Validate sandbox ownership on every request.
 - Apply E2B timeout, resource and network policies.
