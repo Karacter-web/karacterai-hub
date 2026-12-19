@@ -33,10 +33,10 @@ Last updated: 2026-12-19
 - [x] Neon Managed Auth integration point using the current `@neon/auth` SDK (email/password and GitHub OAuth).
 - [x] Verify dependency installation, TypeScript checks and production build from `developer/` (GitHub Actions passed on commit `1c0b683c91be2bf5578ddb14c31c89df5de83c5f`; the final head also includes a copy-only notification text adjustment).
 - [x] Add a shared server-side Neon JWT verifier using the configured JWKS, exact issuer, EdDSA signature and expiration checks.
-- [x] Add a fail-closed developer user-ID allowlist and protected `GET /api/dev/session` endpoint.
+- [x] Add protected `GET /api/dev/session` endpoint with issuer-pinned Neon JWT verification; do not use developer user-ID allowlists.
 - [x] Require the client to receive a positive server verification before treating dashboard/workspace routes as authenticated.
 - [x] Read the connected Neon project's base URL, JWKS URL, authentication methods and trusted origins.
-- [ ] Add the verified Neon URLs and explicitly approved user IDs to the isolated developer environment. Add `http://localhost:5173` to trusted origins only if local browser testing is needed.
+- [ ] Verify Neon issuer/JWKS environment variables in the isolated developer Vercel project. Add `http://localhost:5173` to trusted origins only if local browser testing is needed.
 - [x] Inspect connected Neon project and confirm existing-user-only Managed Auth settings; no DB writes performed.
 - [x] Prepare a non-applied SQL migration for the dedicated `developer_platform` schema.
 - [x] Add a server-only Neon HTTP SQL client.
@@ -59,10 +59,10 @@ Last updated: 2026-12-19
 
 ## Security and correctness notes
 
-- Server auth uses issuer-pinned JWKS verification and a fail-closed Neon user-ID allowlist. It has not yet been runtime-validated against an actual authenticated Neon session.
+- Server auth verifies Neon JWT signatures, issuer and expiration using JWKS. No developer user-ID allowlist or temporary access-mode bypass is used. Runtime validation against a real authenticated Neon session remains required.
 - Workspace, project, sandbox and preview handlers require a verified developer JWT before database/E2B operations. Runtime integration still requires the isolated schema/database URL and E2B template/key.
-- A browser session check or hidden navigation item is never sufficient authorization for sandbox, GitHub, Vercel or database operations. Reuse `authenticateDeveloper` on every future private API handler.
-- The backend fails closed until `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` and a non-empty `KARACTERHUB_DEVELOPER_USER_IDS` allowlist are configured.
+- A browser session check or hidden navigation item is never sufficient authorization for sandbox, GitHub, Vercel or database operations. Reuse `authenticateDeveloper` on every future private API handler, then enforce resource-level membership/ownership. Implement MFA/TOTP, passkeys/WebAuthn, recovery codes, trusted-device management and fresh authentication before private beta.
+- The backend fails closed until `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` are configured. Each resource API must separately enforce workspace membership and ownership.
 - The workspace UI can start/stop a sandbox, read/write files, run terminal commands and request a private HTTP preview once the DB schema/connection and E2B credentials/template exist.
 - The Gemini coding agent runs tools inside E2B, not the server runtime. Its Google API key remains server-side and is never forwarded into the sandbox. Read-only is default; explicit edit mode unlocks file writes and arbitrary sandbox shell commands.
 - HTTP preview uses a random 10-minute ticket stored only as a SHA-256 hash; the E2B traffic token stays server-side. WebSocket/HMR proxying remains pending.
