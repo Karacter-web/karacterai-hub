@@ -66,5 +66,5 @@ The current workspace UI issues a preview ticket after the user starts a server.
 
 - Vercel WebSockets require Fluid Compute. This project enables it in `vercel.json`.
 - The endpoint uses a 300-second maximum function duration on the current Hobby-compatible setting. Clients must reconnect after the function duration ends.
-- Preview tickets currently expire after 10 minutes. A new ticket is required for a later reconnect after expiry.
+- Preview tickets expire no later than the sandbox session. They are capped at 20 minutes and are valid for reconnects after Vercel's five-minute function-duration boundary, as long as the sandbox remains active.
 - End-to-end verification still requires a live E2B sandbox, a Vite server configured with the returned `previewWsPath`, and a browser edit test.
