@@ -39,7 +39,7 @@ See [`.env.example`](./.env.example). Only `VITE_NEON_AUTH_URL` is public config
 
 The sign-in UI is for existing Neon Auth identities only. There is no public registration flow. The client obtains a Neon Auth JWT and calls the protected `/api/dev/session` endpoint before considering a private route authenticated. The API verifies the token signature with the configured Neon JWKS, checks its issuer and expiration, and enforces `KARACTERHUB_DEVELOPER_USER_IDS`. Shared API authorization logic lives in `api/_lib/neon-auth.ts` and must be reused by every future private API route.
 
-The owner has reported that the Neon Console project is now connected. Its project ID, default branch, Managed Auth settings, JWKS URL, OAuth providers and trusted origins have not yet been independently verified in this work session. Do not treat repository CI as proof that live Neon sign-in works.
+The connected Neon project was inspected successfully: `karacterhub-dev` (`super-silence-76036824`), region `aws-us-east-2`, PostgreSQL 18. Its only observed branch is `production`, also the default branch. Neon Managed Auth is enabled; email/password is enabled, public sign-up is disabled, and GitHub OAuth is configured. The exact base URL/JWKS URL and trusted-origin state are recorded in `developer/database/README.md`. The branch is currently not protected. Do not apply development migrations to this default branch.
 
 ## E2B status
 
