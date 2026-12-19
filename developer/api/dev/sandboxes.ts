@@ -94,6 +94,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         WHERE id = ${sessionId}::uuid
           AND owner_user_id = ${auth.user.id}::uuid
       `;
+      await sql`
+        INSERT INTO developer_platform.activity_events (
+          workspace_id, project_id, actor_user_id, event_type,
+          resource_type, resource_id
+        )
+        SELECT
+          p.workspace_id, ss.project_id, ${auth.user.id}::uuid,
+          'sandbox.stopped', 'sandbox_session', ss.id
+        FROM developer_platform.sandbox_sessions AS ss
+        INNER JOIN developer_platform.projects AS p ON p.id = ss.project_id
+        WHERE ss.id = ${sessionId}::uuid
+      `.catch(() => undefined);
       return res.status(200).json({ stopped: true });
     } catch {
       return res.status(502).json({ error: "The sandbox could not be stopped." });
