@@ -129,6 +129,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return res.status(500).json({ error: "The workspace could not be created." });
     }
 
+    await sql`
+      INSERT INTO developer_platform.activity_events (
+        workspace_id, actor_user_id, event_type, resource_type, resource_id
+      )
+      VALUES (
+        ${workspace.id}::uuid, ${auth.user.id}::uuid,
+        'workspace.created', 'workspace', ${workspace.id}
+      )
+    `.catch(() => undefined);
+
     return res.status(201).json({ workspace });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
