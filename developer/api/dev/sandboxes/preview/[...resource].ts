@@ -27,16 +27,16 @@ function rewritePreviewText(
 
   if (contentType.includes("text/html")) {
     output = output.replace(
-      /((?:src|href|action|poster|data-src)\\s*=\\s*["'])\\/(?!\\/)/gi,
+      /((?:src|href|action|poster|data-src)\s*=\s*["'])\/(?!\/)/gi,
       `$1${prefix}`,
     );
     output = output.replace(
-      /<head(\\s[^>]*)?>/i,
+      /<head(\s[^>]*)?>/i,
       (match) => `${match}<base href="${prefix}">`,
     );
   } else if (contentType.includes("text/css")) {
     output = output.replace(
-      /(url\\(\\s*["']?)\\/(?!\\/)/gi,
+      /(url\(\s*["']?)\/(?!\/)/gi,
       `$1${prefix}`,
     );
   } else if (
@@ -44,7 +44,7 @@ function rewritePreviewText(
     contentType.includes("ecmascript")
   ) {
     output = output.replace(
-      /(["'`])\\/(?!\\/)/g,
+      /(["'`])\/(?!\/)/g,
       `$1${prefix}`,
     );
   }
@@ -74,7 +74,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId) ||
     !Number.isInteger(port) || port < 3000 || port > 9999 ||
     !ticket || ticket.length > 128 ||
-    resourceParts.some(part => part === "." || part === ".." || part.includes("\\") || part.includes("\\0"))
+    resourceParts.some(part => part === "." || part === ".." || part.includes("\\") || part.includes("\0"))
   ) {
     return res.status(400).end("Invalid preview route.");
   }
@@ -155,7 +155,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       if (location) {
         const resolved = new URL(location, upstreamUrl);
         if (resolved.hostname === host) {
-          const routePath = resolved.pathname.replace(/^\\//, "");
+          const routePath = resolved.pathname.replace(/^\//, "");
           res.setHeader("Location", `${prefix}${routePath}${resolved.search}`);
         } else {
           res.setHeader("Location", location);
