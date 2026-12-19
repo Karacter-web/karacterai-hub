@@ -8,7 +8,6 @@ import {
   getDeveloperDatabase,
 } from "../_lib/database";
 import {
-  COMMAND_TIMEOUT_MS,
   MAX_COMMAND_LENGTH,
   MAX_FILE_BYTES,
   resolveWorkspaceFilePath,
