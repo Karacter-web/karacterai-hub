@@ -124,7 +124,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       INNER JOIN membership ON membership.workspace_id = created.id
     `;
 
-    const workspace = Array.isArray(rows) ? rows[0] : null;
+    const workspace = Array.isArray(rows)
+      ? rows[0] as { id: string; name: string; slug: string; description: string | null; created_at: string; updated_at: string; membership_role: string } | undefined
+      : undefined;
     if (!workspace) {
       return res.status(500).json({ error: "The workspace could not be created." });
     }
