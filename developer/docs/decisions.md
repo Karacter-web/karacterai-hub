@@ -35,7 +35,8 @@ Last updated: 2026-12-19
 - [x] Add a shared server-side Neon JWT verifier using the configured JWKS, exact issuer, EdDSA signature and expiration checks.
 - [x] Add a fail-closed developer user-ID allowlist and protected `GET /api/dev/session` endpoint.
 - [x] Require the client to receive a positive server verification before treating dashboard/workspace routes as authenticated.
-- [ ] Configure the connected Neon project's base URL, JWKS URL, trusted origins and allowed developer user IDs in the isolated developer environment.
+- [x] Read the connected Neon project's base URL, JWKS URL, authentication methods and trusted origins.
+- [ ] Add the verified Neon URLs and explicitly approved user IDs to the isolated developer environment. Add `http://localhost:5173` to trusted origins only if local browser testing is needed.
 - [ ] Provision Neon project, configure email/password and GitHub OAuth, set trusted origins.
 - [ ] Implement Neon schema and migrations for developer workspaces, projects, activity and sandbox metadata.
 - [ ] Implement E2B sandbox lifecycle, file operations, terminal sessions and preview proxy.
