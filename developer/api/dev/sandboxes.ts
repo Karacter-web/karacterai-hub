@@ -128,7 +128,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         ${project.workspace_id}::uuid, ${project.id}::uuid,
         ${auth.user.id}::uuid, 'sandbox.started', 'sandbox_session', ${session.id}
       )
-    `;
+    `.catch(() => undefined);
 
     return res.status(201).json({ session });
   } catch {
