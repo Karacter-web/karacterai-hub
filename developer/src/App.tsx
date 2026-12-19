@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Activity, ArrowRight, Bell, Blocks, Check, ChevronDown, ChevronRight, CircleHelp,
+  Code2, File, FileCode2, FilePlus2, Folder, FolderOpen, Github, HardDrive, LayoutDashboard,
+  LogOut, Menu, Monitor, PanelLeftClose, Play, Plus, Settings, ShieldCheck, Sparkles,
+  Terminal, X, Eye,
+} from "lucide-react";
+import { isNeonAuthConfigured, neonAuth, readNeonSession } from "./lib/neon-auth";
+
+type User = { id?: string; email?: string; name?: string; image?: string };
+type Session = { user?: User } | null;
+type Toast = { id: number; message: string };
+
+function usePath() {
+  const [path, setPath] = useState(window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const go = useCallback((to: string) => {
+    window.history.pushState({}, "", to);
+    setPath(to);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, []);
+  return { path, go };
+}
+
+function Brand({ onClick }: { onClick: () => void }) {
+  return <button className="brand" onClick={onClick} aria-label="Open sign in">
+    <span className="brand-mark"><Blocks size={19} strokeWidth={2.2} /></span>
+    <span className="brand-name">building<span>blocks</span></span>
+  </button>;
+}
+
+function Toasts({ items, remove }: { items: Toast[]; remove: (id: number) => void }) {
+  return <div className="toast-stack" aria-live="polite">{items.map(t =>
+    <div className="toast" key={t.id}><span className="toast-dot" />{t.message}
+      <button onClick={() => remove(t.id)} aria-label="Dismiss"><X size={14}/></button>
+    </div>)}</div>;
+}
+
+export default function App() {
+  const { path, go } = usePath();
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [session, setSession] = useState<Session>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
+
+  const notify = useCallback((message: string) => {
+    const id = Date.now() + Math.random();
+    setToasts(items => [...items, { id, message }]);
+    window.setTimeout(() => setToasts(items => items.filter(t => t.id !== id)), 3600);
+  }, []);
+
+  const refreshSession = useCallback(async () => {
+    if (!isNeonAuthConfigured) { setSession(null); setSessionChecked(true); return; }
+    try { setSession(await readNeonSession() as Session); }
+    catch { setSession(null); }
+    finally { setSessionChecked(true); }
+  }, []);
+
+  useEffect(() => { void refreshSession(); }, [refreshSession, path]);
+
+  const signOut = async () => {
+    try { await neonAuth?.auth.signOut(); }
+    finally { setSession(null); go("/"); notify("You have been signed out."); }
+  };
+
+  const privateRoutes = ["/dashboard", "/workspace", "/activity", "/settings"];
+  const isPrivate = privateRoutes.includes(path);
+
+  if (isPrivate && !sessionChecked) return <BootScreen />;
+  if (path === "/auth") return <><AuthPage go={go} onAuthenticated={refreshSession}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
+  if (isPrivate && !isNeonAuthConfigured) return <><SetupRequired go={go}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
+  if (isPrivate && !session?.user) {
+    if (path !== "/auth") go("/auth");
+    return <BootScreen />;
+  }
+  if (path === "/" || path === "") return <><Landing go={go} notify={notify}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
+
+  const user = session?.user ?? {};
+  return <>
+    <AppShell path={path} go={go} user={user} signOut={signOut} mobileMenu={mobileMenu} setMobileMenu={setMobileMenu} notify={notify}>
+      {path === "/dashboard" && <Dashboard user={user} go={go} notify={notify}/>}
+      {path === "/workspace" && <Workspace notify={notify}/>}
+      {path === "/activity" && <ActivityPage/>}
+      {path === "/settings" && <SettingsPage user={user} notify={notify}/>}
+      {!privateRoutes.includes(path) && <Dashboard user={user} go={go} notify={notify}/>}
+    </AppShell>
+    <Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/>
+  </>;
+}
+
+function BootScreen() {
+  return <div className="boot-screen"><span className="brand-mark"><Blocks size={20}/></span><div className="loader"/><p>Opening your room…</p></div>;
+}
+
+function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void }) {
+  return <main className="landing">
+    <header className="landing-top"><Brand onClick={() => go("/auth")}/><button className="icon-button" onClick={() => go("/auth")} aria-label="Sign in"><Blocks size={17}/></button></header>
+    <section className="landing-center">
+      <div className="eyebrow"><span className="live-dot"/> A LITTLE SPACE TO MAKE THINGS</div>
+      <h1>Building <em>Blocks.</em></h1>
+      <p className="landing-subtitle">A gaming room where coding and learning meet.</p>
+      <p className="landing-copy">Pick up an idea. Try a new move. Build something one block at a time.</p>
+      <button className="primary-button landing-start" onClick={() => notify("Coming soon")}>Start playing <ArrowRight size={17}/></button>
+      <div className="landing-footnote"><span><ShieldCheck size={14}/> Private by design</span><span><i/> Made for curious minds</span></div>
+    </section>
+    <footer className="landing-footer"><span>© {new Date().getFullYear()} Building Blocks</span><span>Take your time. Make something.</span></footer>
+  </main>;
+}
+
+function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<void> }) {
+  const [email,setEmail]=useState("");
+  const [password,setPassword]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [showPassword,setShowPassword]=useState(false);
+
+  async function submit(event:FormEvent) {
+    event.preventDefault(); setError("");
+    if (!neonAuth) { setError("Neon Auth is not configured yet. The owner will complete setup before access is enabled."); return; }
+    setBusy(true);
+    try {
+      const result=await neonAuth.auth.signIn.email({email:email.trim(),password});
+      if(result?.error) throw new Error(result.error.message ?? "Sign-in failed.");
+      await onAuthenticated();
+      go("/dashboard");
+    } catch(e) { setError(e instanceof Error?e.message:"Unable to sign in. Check your details and try again."); }
+    finally { setBusy(false); }
+  }
+
+  async function githubLogin() {
+    if(!neonAuth) { setError("GitHub sign-in will be available after Neon Auth is configured."); return; }
+    setError(""); setBusy(true);
+    try {
+      const result=await neonAuth.auth.signIn.social({provider:"github",callbackURL:window.location.origin+"/dashboard"});
+      if(result?.error) throw new Error(result.error.message ?? "GitHub sign-in failed.");
+    } catch(e) { setError(e instanceof Error?e.message:"GitHub sign-in could not be started."); setBusy(false); }
+  }
+
+  return <main className="auth-page">
+    <header className="auth-top"><Brand onClick={()=>go("/")}/><button className="text-button" onClick={()=>go("/")}>Back to room <ArrowRight size={15}/></button></header>
+    <section className="auth-card">
+      <div className="auth-emblem"><Blocks size={22}/></div>
+      <div className="eyebrow">MEMBER ACCESS</div><h1>Welcome back.</h1>
+      <p className="auth-description">Sign in to return to your workspace.</p>
+      <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
+      <div className="separator"><span>or use your email</span></div>
+      <form onSubmit={submit} className="auth-form">
+        <label htmlFor="email">Email address</label>
+        <input id="email" type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
+        <div className="password-label"><label htmlFor="password">Password</label><span>Existing accounts only</span></div>
+        <div className="password-wrap"><input id="password" type={showPassword?"text":"password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}><Eye size={16}/></button></div>
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?"Signing in…":"Sign in"} <ArrowRight size={16}/></button>
+      </form>
+      <p className="auth-footnote"><ShieldCheck size={14}/> Access is limited to invited members. There is no public registration.</p>
+      {!isNeonAuthConfigured&&<div className="setup-note"><span className="status-pulse amber"/> Neon Auth setup is pending. Sign-in is not yet enabled.</div>}
+    </section>
+    <footer className="auth-footer">BUILDING BLOCKS <span>·</span> A PRIVATE WORKSPACE</footer>
+  </main>;
+}
+
+function SetupRequired({go}:{go:(p:string)=>void}) {
+  return <main className="setup-page"><div className="setup-card"><span className="brand-mark"><Blocks size={20}/></span><div className="eyebrow">SETUP REQUIRED</div><h1>Almost there.</h1><p>The private workspace is built, but Neon Auth has not been connected yet. Add the developer environment settings before signing in.</p><button className="primary-button" onClick={()=>go("/auth")}>Return to sign in <ArrowRight size={16}/></button></div></main>;
+}
+
+function AppShell({children,path,go,user,signOut,mobileMenu,setMobileMenu,notify}:{
+ children:ReactNode;path:string;go:(p:string)=>void;user:User;signOut:()=>Promise<void>;mobileMenu:boolean;setMobileMenu:(v:boolean)=>void;notify:(m:string)=>void;
+}) {
+ const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/workspace",label:"Workspace",icon:Code2},{to:"/activity",label:"Activity",icon:Activity}];
+ return <div className="app-shell">
+  <aside className={`sidebar ${mobileMenu?"sidebar--open":""}`}>
+   <div className="sidebar-brand"><Brand onClick={()=>go("/dashboard")}/><button className="sidebar-close" onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>
+   <div className="workspace-switch"><span className="workspace-avatar"><Blocks size={16}/></span><span><b>Personal room</b><small>Developer space</small></span><ChevronDown size={15}/></div>
+   <div className="nav-label">WORKSPACE</div>
+   <nav className="side-nav">{nav.map(item=><button key={item.to} className={`nav-item ${path===item.to?"active":""}`} onClick={()=>{go(item.to);setMobileMenu(false)}}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
+   <div className="nav-label nav-label--bottom">PREFERENCES</div>
+   <nav className="side-nav"><button className={`nav-item ${path==="/settings"?"active":""}`} onClick={()=>{go("/settings");setMobileMenu(false)}}><Settings size={17}/><span>Settings</span></button><button className="nav-item" onClick={()=>notify("Help and support are coming soon.")}><CircleHelp size={17}/><span>Help & support</span></button></nav>
+   <div className="sidebar-bottom"><div className="user-card"><div className="user-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><span className="user-details"><b>{user.name||"Developer"}</b><small>{user.email||"Member account"}</small></span><button className="more-button" onClick={()=>void signOut()} aria-label="Sign out"><LogOut size={16}/></button></div><div className="sidebar-version">BUILDING BLOCKS <span>·</span> PRIVATE BETA</div></div>
+  </aside>
+  {mobileMenu&&<button className="mobile-scrim" onClick={()=>setMobileMenu(false)} aria-label="Close navigation"/>}
+  <div className="main-column">
+   <header className="topbar"><button className="mobile-menu-button" onClick={()=>setMobileMenu(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumbs"><span>Building Blocks</span><ChevronRight size={14}/><b>{nav.find(n=>n.to===path)?.label||"Settings"}</b></div><div className="topbar-actions"><span className="environment-pill"><i/> PRIVATE ENVIRONMENT</span><button className="icon-button" onClick={()=>notify("No new notifications.")} aria-label="Notifications"><Bell size={17}/></button><div className="topbar-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div></div></header>
+   <main className="page-content">{children}</main>
+  </div>
+ </div>;
+}
+
+function PageHeading({eyebrow,title,description,action}:{eyebrow:string;title:string;description:string;action?:ReactNode}) {
+ return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>;
+}
+
+function Dashboard({user,go,notify}:{user:User;go:(p:string)=>void;notify:(m:string)=>void}) {
+ const firstName=(user.name||user.email?.split("@")[0]||"developer").split(/[ ._-]/)[0];
+ return <div className="dashboard-page">
+  <PageHeading eyebrow="YOUR SPACE" title={`Good to see you, ${firstName}.`} description="Your ideas, tools and experiments have a place to land." action={<button className="outline-button" onClick={()=>notify("Your workspace is ready for its first session.")}>Quick guide <ArrowRight size={14}/></button>}/>
+  <section className="welcome-panel"><div className="welcome-content"><div className="welcome-tag"><Sparkles size={14}/> YOUR NEXT BUILD STARTS HERE</div><h2>Make room for<br/><em>what's next.</em></h2><p>Open your workspace, explore an idea and turn small experiments into something real.</p><button className="primary-button" onClick={()=>go("/workspace")}>Open workspace <ArrowRight size={16}/></button></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-cube cube-back"/><div className="art-cube cube-front"><Blocks size={48}/></div><span className="art-spark spark-a">✳</span><span className="art-spark spark-b">✦</span><span className="art-label">IDEAS IN MOTION</span></div></section>
+  <div className="section-heading"><div><div className="eyebrow">AT A GLANCE</div><h2>Your room, at a glance</h2></div><span className="muted-meta">JUST YOU, FOR NOW</span></div>
+  <div className="stats-grid"><StatCard icon={<Code2/>} label="Workspaces" value="01" detail="Your personal environment" tone="violet"/><StatCard icon={<Activity/>} label="Recent activity" value="—" detail="Activity will appear here" tone="mint"/><StatCard icon={<HardDrive/>} label="Storage" value="Ready" detail="Sandbox connection pending" tone="amber"/></div>
+  <div className="dashboard-lower"><section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Your latest work will show up here.</p></div><button className="subtle-link" onClick={()=>go("/activity")}>View all <ArrowRight size={14}/></button></div><div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>A clean slate.</b><p>When you start building, your activity will appear here.</p></div></div></section><section className="panel shortcuts-panel"><div className="panel-heading"><div><h3>Quick actions</h3><p>Pick up where curiosity takes you.</p></div></div><Shortcut icon={<Code2/>} title="Open workspace" description="Editor, files and terminal" onClick={()=>go("/workspace")}/><Shortcut icon={<Plus/>} title="New project" description="Start something from scratch" onClick={()=>notify("Project creation is coming soon.")}/><Shortcut icon={<Settings/>} title="Preferences" description="Manage your account" onClick={()=>go("/settings")}/></section></div>
+ </div>;
+}
+
+function StatCard({icon,label,value,detail,tone}:{icon:ReactNode;label:string;value:string;detail:string;tone:string}) {
+ return <div className="stat-card"><span className={`stat-icon ${tone}`}>{icon}</span><span className="stat-label">{label}</span><strong>{value}</strong><small>{detail}</small></div>;
+}
+
+function Shortcut({icon,title,description,onClick}:{icon:ReactNode;title:string;description:string;onClick:()=>void}) {
+ return <button className="shortcut-row" onClick={onClick}><span className="shortcut-icon">{icon}</span><span><b>{title}</b><small>{description}</small></span><ArrowRight size={16}/></button>;
+}
+
+function Workspace({notify}:{notify:(m:string)=>void}) {
+ const [code,setCode]=useState(`// Welcome to your workspace
+// Your E2B sandbox will power this environment.
+
+function hello() {
+  return "Let's build something.";
+}
+
+hello();
+`);
+ const [showFiles,setShowFiles]=useState(true);
+ return <div className="workspace-page">
+  <PageHeading eyebrow="THE WORKSHOP" title="Workspace" description="A focused place to write, run and see what you're making." action={<button className="primary-button" onClick={()=>notify("E2B setup is pending. No sandbox has been started.")}><Play size={15}/> Start environment</button>}/>
+  <div className="sandbox-status"><span className="status-pulse amber"/><div><b>Sandbox not connected</b><small>Your files and terminal will connect when E2B is configured.</small></div><span className="status-chip">SETUP PENDING</span></div>
+  <div className="workbench">
+   <div className="workbench-toolbar"><div className="project-crumb"><FolderOpen size={16}/><b>my-first-project</b><ChevronDown size={14}/><span className="branch-pill">main</span></div><div className="workbench-toolbar-right"><span className="connection-label"><i/> Offline</span><button className="icon-button" onClick={()=>notify("Sandbox settings will be available after E2B setup.")}><Settings size={16}/></button><button className="run-button" disabled title="Connect E2B to enable execution"><Play size={14}/> Run</button></div></div>
+   <div className="workbench-body">
+    {showFiles&&<aside className="file-explorer"><div className="explorer-heading"><span>EXPLORER</span><div><button onClick={()=>notify("File creation will be enabled when the sandbox is connected.")} aria-label="New file"><FilePlus2 size={15}/></button><button onClick={()=>setShowFiles(false)} aria-label="Hide explorer"><PanelLeftClose size={15}/></button></div></div><div className="tree-root"><div className="tree-folder"><ChevronDown size={14}/><Folder size={15}/><b>my-first-project</b></div><div className="tree-file selected"><FileCode2 size={14}/> index.ts</div><div className="tree-file"><File size={14}/> README.md</div><div className="tree-folder tree-folder-muted"><ChevronRight size={14}/><Folder size={15}/> assets</div></div><div className="explorer-footer"><HardDrive size={13}/> LOCAL PREVIEW</div></aside>}
+    <section className="editor-area"><div className="editor-tabs"><div className="editor-file-tab"><FileCode2 size={14}/>index.ts<span className="unsaved-dot"/></div><div className="editor-tab-spacer"/>{!showFiles&&<button className="icon-button" onClick={()=>setShowFiles(true)}><PanelLeftClose size={15}/></button>}<span className="language-tag">TYPESCRIPT</span></div><div className="editor-content"><div className="code-gutter">{code.split("\n").map((_,i)=><span key={i}>{i+1}</span>)}</div><textarea className="code-editor" spellCheck={false} value={code} onChange={e=>setCode(e.target.value)} aria-label="Code editor sample"/></div><div className="terminal-panel"><div className="terminal-heading"><div><Terminal size={14}/><b>TERMINAL</b><span>· zsh</span></div><span className="terminal-offline">NOT CONNECTED</span></div><div className="terminal-message"><span>›</span>Connect an E2B sandbox to open a live terminal.</div><div className="terminal-input"><span>›</span><input disabled placeholder="Terminal input will be available after connection"/><kbd>↵</kbd></div></div></section>
+    <aside className="preview-area"><div className="preview-heading"><div><Monitor size={15}/><b>PREVIEW</b></div><button className="icon-button" onClick={()=>notify("Live preview will be available after an app server is running in E2B.")}><ArrowRight size={14}/></button></div><div className="preview-canvas"><div className="preview-placeholder"><span className="preview-icon"><Monitor size={24}/></span><b>Your preview lives here.</b><p>Start a sandbox and run your app to see it in real time.</p><span className="preview-waiting"><i/> WAITING FOR SERVER</span></div></div><div className="preview-footer"><span>PORT —</span><span>NO SERVER</span></div></aside>
+   </div>
+   <div className="workbench-bottom"><span><i className="amber"/> Sandbox disconnected</span><span>UTF-8 <i>·</i> TypeScript <i>·</i> Ln 1, Col 1</span></div>
+  </div>
+  <div className="workspace-note"><Sparkles size={15}/><span><b>This is your workspace shell.</b> The editor, terminal, file operations and live preview will connect to an isolated E2B sandbox after credentials are configured. No commands are being executed yet.</span></div>
+ </div>;
+}
+
+function ActivityPage() {
+ return <div className="simple-page"><PageHeading eyebrow="YOUR HISTORY" title="Activity" description="A timeline of the things you make and the work you do."/><div className="panel empty-page-panel"><span className="empty-icon"><Activity size={20}/></span><h3>Nothing to show yet.</h3><p>Your workspace sessions, project changes and recent actions will appear here.</p></div></div>;
+}
+
+function SettingsPage({user,notify}:{user:User;notify:(m:string)=>void}) {
+ return <div className="simple-page"><PageHeading eyebrow="YOUR ACCOUNT" title="Settings" description="A few details about your private developer space."/><div className="settings-grid"><section className="panel settings-panel"><div className="panel-heading"><div><h3>Account</h3><p>Your signed-in identity.</p></div><ShieldCheck size={18}/></div><div className="account-row"><div className="user-avatar large">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><div><b>{user.name||"Developer"}</b><small>{user.email}</small></div></div><div className="settings-divider"/><div className="settings-line"><span>Authentication</span><b>Neon Auth</b></div><div className="settings-line"><span>Registration</span><b>Invite only</b></div></section><section className="panel settings-panel"><div className="panel-heading"><div><h3>Environment</h3><p>Connected services and runtime.</p></div></div><div className="settings-line"><span>Database</span><b className="pending-text">Neon · Pending</b></div><div className="settings-line"><span>Execution</span><b className="pending-text">E2B · Pending</b></div><div className="settings-line"><span>Repository</span><b className="pending-text">GitHub · Pending</b></div><button className="outline-button settings-action" onClick={()=>notify("Integration settings will be enabled after the service connections are configured.")}>Manage connections <ArrowRight size={15}/></button></section></div></div>;
+}
