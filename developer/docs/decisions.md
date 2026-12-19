@@ -49,6 +49,9 @@ Last updated: 2026-12-19
 - [x] Add HTTP preview proxy that uses the E2B private traffic token server-side and caps streamed responses at 4 MB.
 - [x] Connect workspace UI to Neon workspace/project APIs, E2B sandbox lifecycle, file editing and terminal execution.
 - [ ] Add WebSocket/HMR proxying and verify preview routing in a live E2B sandbox.
+- [x] Add a Gemini coding-agent endpoint using AI SDK and the direct Google provider; Vercel AI Gateway is not enabled.
+- [x] Default the agent to read-only file inspection and predefined validation tools; only expose write-file and arbitrary shell tools when the user explicitly enables edit mode.
+- [ ] Configure the server-side Google Gemini API key and model ID, then validate real agent tool-calling in E2B.
 - [ ] Implement GitHub branch/PR workflows and Vercel preview/deployment workflows with approval gates.
 - [ ] Create separate Vercel project, add `dev.karacterhub.xyz`, and configure isolated environment variables.
 - [ ] Security review, mobile QA and end-to-end testing.
@@ -59,7 +62,8 @@ Last updated: 2026-12-19
 - Workspace, project, sandbox and preview handlers require a verified developer JWT before database/E2B operations. Runtime integration still requires the isolated schema/database URL and E2B template/key.
 - A browser session check or hidden navigation item is never sufficient authorization for sandbox, GitHub, Vercel or database operations. Reuse `authenticateDeveloper` on every future private API handler.
 - The backend fails closed until `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` and a non-empty `KARACTERHUB_DEVELOPER_USER_IDS` allowlist are configured.
-- The workspace UI can start/stop a sandbox, read/write files and run terminal commands once the DB schema/connection and E2B credentials/template exist.
+- The workspace UI can start/stop a sandbox, read/write files, run terminal commands and request a private HTTP preview once the DB schema/connection and E2B credentials/template exist.
+- The Gemini coding agent runs tools inside E2B, not the server runtime. Its Google API key remains server-side and is never forwarded into the sandbox. Read-only is default; explicit edit mode unlocks file writes and arbitrary sandbox shell commands.
 - HTTP preview uses a random 10-minute ticket stored only as a SHA-256 hash; the E2B traffic token stays server-side. WebSocket/HMR proxying remains pending.
 - A `noindex` directive only asks compliant crawlers not to index content. Real protection comes from authentication, authorization, private deployment controls and server-side checks.
 - No secrets are included in this repository. Neon project/Auth details were inspected read-only; no Neon schema, migration or data was changed. E2B/GitHub/Vercel credentials remain unconfigured.
