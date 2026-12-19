@@ -312,6 +312,10 @@ hello();
  const [previewPort,setPreviewPort]=useState("5173");
  const [previewUrl,setPreviewUrl]=useState("");
  const [previewBusy,setPreviewBusy]=useState(false);
+ const [agentMessages,setAgentMessages]=useState<Array<{role:"user"|"assistant";content:string}>>([]);
+ const [agentPrompt,setAgentPrompt]=useState("");
+ const [agentBusy,setAgentBusy]=useState(false);
+ const [allowAgentEdits,setAllowAgentEdits]=useState(false);
 
  useEffect(()=>{
   let active=true;
@@ -413,6 +417,62 @@ hello();
   finally{setFileBusy(false);}
  }
 
+ async function askAgent(event:FormEvent){
+  event.preventDefault();
+  const prompt=agentPrompt.trim();
+  if(!prompt||agentBusy)return;
+  if(!sandboxSessionId){notify("Start an E2B environment before asking the coding agent.");return;}
+  const history=agentMessages.slice(-8);
+  const nextMessages=[...history,{role:"user" as const,content:prompt},{role:"assistant" as const,content:""}];
+  setAgentMessages(nextMessages);
+  setAgentPrompt("");
+  setAgentBusy(true);
+  try{
+   const token=await readNeonAccessToken();
+   if(!token)throw new Error("Your Neon sign-in session has expired. Sign in again.");
+   const response=await fetch("/api/dev/agent",{
+    method:"POST",
+    headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
+    body:JSON.stringify({sessionId:sandboxSessionId,prompt,history,allowEdits:allowAgentEdits}),
+    cache:"no-store"
+   });
+   if(!response.ok){
+    const data=await response.json().catch(()=>({}));
+    throw new Error(data.error||`Coding agent request failed (${response.status}).`);
+   }
+   if(!response.body)throw new Error("The coding agent did not return a response stream.");
+   const reader=response.body.getReader();
+   const decoder=new TextDecoder();
+   let answer="";
+   while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    answer+=decoder.decode(value,{stream:true});
+    setAgentMessages(current=>{
+     const next=[...current];
+     const index=next.length-1;
+     if(index>=0&&next[index].role==="assistant")next[index]={...next[index],content:answer};
+     return next;
+    });
+   }
+   answer+=decoder.decode();
+   setAgentMessages(current=>{
+    const next=[...current];
+    const index=next.length-1;
+    if(index>=0&&next[index].role==="assistant")next[index]={...next[index],content:answer};
+    return next;
+   });
+  }catch(error){
+   const message=error instanceof Error?error.message:"The coding agent could not complete this request.";
+   setAgentMessages(current=>{
+    const next=[...current];
+    const index=next.length-1;
+    if(index>=0&&next[index].role==="assistant")next[index]={...next[index],content:message};
+    return next;
+   });
+  }finally{setAgentBusy(false);}
+ }
+
  async function openPreview(){
   if(!sandboxSessionId){notify("Start an E2B environment first.");return;}
   const port=Number(previewPort);
@@ -461,7 +521,13 @@ hello();
    </div>
    <div className="workbench-bottom"><span><i className={connected?"mint":"amber"}/> {connected?"Sandbox connected":"Sandbox disconnected"}</span><span>UTF-8 <i>·</i> Source <i>·</i> {connected?"E2B session active":"No active session"}</span></div>
   </div>
-  <div className="workspace-note"><Sparkles size={15}/><span><b>{connected?"Your isolated environment is running.":"Your workspace is connected to its backend."}</b> Projects and files use Neon-backed ownership checks. E2B terminal/file operations are enabled only after sandbox setup. The private preview proxy remains pending.</span></div>
+  <div className="workspace-note"><Sparkles size={15}/><span><b>{connected?"Your isolated environment is running.":"Your workspace is connected to its backend."}</b> Projects and files use Neon-backed ownership checks. HTTP previews use short-lived private tickets; WebSocket/HMR support and live integration testing remain pending.</span></div>
+  <section className="agent-panel">
+   <div className="agent-panel-heading"><div><Sparkles size={16}/><div><b>Building Blocks Agent</b><small>Gemini · Runs inside your E2B sandbox</small></div></div><span className="agent-mode-tag">{allowAgentEdits?"EDIT MODE":"READ-ONLY MODE"}</span></div>
+   {agentMessages.length===0?<div className="agent-empty"><span className="agent-sparkle"><Sparkles size={21}/></span><b>What are we building?</b><p>Ask the agent to inspect files, explain errors or run project checks. Enable edit mode only when you want it to change files or run custom shell commands.</p></div>:<div className="agent-messages">{agentMessages.map((message,index)=><div className={`agent-message ${message.role}`} key={index}><span>{message.role==="assistant"?"AGENT":"YOU"}</span><pre>{message.content|| (agentBusy&&index===agentMessages.length-1?"Working in your sandbox…":"")}</pre></div>)}</div>}
+   <form className="agent-composer" onSubmit={askAgent}><textarea value={agentPrompt} onChange={e=>setAgentPrompt(e.target.value)} placeholder={connected?"Ask the agent to inspect, build, test or explain…":"Start an E2B environment to use the coding agent."} maxLength={6000} disabled={!connected||agentBusy} rows={3}/><div className="agent-composer-footer"><label className="agent-edit-toggle"><input type="checkbox" checked={allowAgentEdits} onChange={e=>setAllowAgentEdits(e.target.checked)} disabled={agentBusy}/><span>Allow file edits and shell commands</span></label><button className="run-button" type="submit" disabled={!connected||agentBusy||!agentPrompt.trim()}>{agentBusy?"Working…":"Ask agent"} <ArrowRight size={14}/></button></div></form>
+   <div className="agent-safety-note">Read-only is the default. Edit mode is scoped to this disposable sandbox; it does not push code, merge branches or deploy.</div>
+  </section>
  </div>;
 }
 type ActivityEvent = {
