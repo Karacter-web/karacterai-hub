@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS developer_platform.workspace_members (
 CREATE TABLE IF NOT EXISTS developer_platform.projects (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id uuid NOT NULL REFERENCES developer_platform.workspaces(id) ON DELETE CASCADE,
-  created_by_user_id uuid NOT NULL REFERENCES neon_auth."user"(id) ON DELETE RESTRICT,
+  created_by_user_id uuid REFERENCES neon_auth."user"(id) ON DELETE SET NULL,
   name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 120),
   slug text NOT NULL CHECK (slug ~ '^[a-z0-9]+([a-z0-9-]*[a-z0-9])?$'),
   repository_url text,
@@ -102,5 +102,12 @@ CREATE INDEX IF NOT EXISTS activity_events_actor_idx
 
 COMMENT ON SCHEMA developer_platform IS
   'Private application data for the Building Blocks developer platform.';
+
+COMMENT ON TABLE developer_platform.sandbox_sessions IS
+  'Sandbox lifecycle metadata only. Never store sandbox tokens, raw environment secrets or command output containing credentials.';
+COMMENT ON TABLE developer_platform.integration_connections IS
+  'Store a secret-manager reference, never the GitHub, Vercel or OAuth credential itself.';
+COMMENT ON TABLE developer_platform.activity_events IS
+  'Append-only audit metadata. Do not store raw secrets, private keys or unredacted secret-bearing command output.';
 
 COMMIT;
