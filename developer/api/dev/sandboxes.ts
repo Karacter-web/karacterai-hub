@@ -159,7 +159,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       )
       RETURNING id, status, started_at, expires_at
     `;
-    const session = Array.isArray(rows) ? rows[0] : null;
+    const session = Array.isArray(rows)
+      ? rows[0] as { id: string; status: string; started_at: string; expires_at: string } | undefined
+      : undefined;
     if (!session) throw new Error("Sandbox session record was not created.");
 
     await sql`
