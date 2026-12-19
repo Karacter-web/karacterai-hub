@@ -1,0 +1,41 @@
+# Neon database boundary
+
+## Current connected project inspection
+
+- Neon project: `karacterhub-dev`
+- Project ID: `super-silence-76036824`
+- Region: `aws-us-east-2`
+- PostgreSQL: 18
+- Database: `neondb`
+- Only branch observed: `production` (also the default branch)
+- Branch status: ready; currently not protected
+- Neon Managed Auth: enabled on the `production` branch
+- Email/password sign-in: enabled
+- Public sign-up: disabled
+- GitHub OAuth: configured
+- Trusted origins: `https://dev.karacterhub.xyz` and `https://dev-server.vercel.app`
+- Localhost origin: not enabled
+
+The database already contains `neon_auth`, `drizzle`, and several existing `public` application tables. Do not assume it is an empty database. Do not add developer-platform tables to `public`.
+
+## Environment variables
+
+Use the Neon Auth endpoint values retrieved from this project:
+
+- `VITE_NEON_AUTH_URL`: the Neon Auth base URL (public browser config)
+- `NEON_AUTH_BASE_URL`: the same value, server-side, used as the exact JWT issuer
+- `NEON_AUTH_JWKS_URL`: the Neon Auth branch's JWKS URL
+- `KARACTERHUB_DEVELOPER_USER_IDS`: comma-separated UUIDs for identities explicitly authorized to use this developer platform
+- `DATABASE_URL`: the Neon PostgreSQL connection string; server-side only
+
+Do not commit credentials or paste secret values into chat. The base URL and JWKS URL are endpoints, not database passwords; the database connection string is secret.
+
+## Migration policy
+
+`migrations/0001_developer_platform.sql` is a proposed initial schema only. It has not been applied.
+
+The only branch currently observed is named `production`, and it is the default branch. Do not apply this migration there. Before applying schema changes, create and validate a dedicated Neon development branch (or obtain explicit approval for a different target), then apply and verify the migration against that isolated branch.
+
+The proposed schema uses `developer_platform` and references only Neon Auth's user ID table for identity linkage. It does not alter existing `public` or `neon_auth` tables. It stores metadata and secret references, never raw credentials.
+
+The schema is not yet wired to an application database driver. Do not enable data-dependent UI or sandbox operations until the server-side repository layer and authorization checks are implemented.
