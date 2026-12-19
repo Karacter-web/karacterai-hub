@@ -111,6 +111,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
+    await sql`
+      INSERT INTO developer_platform.activity_events (
+        workspace_id, project_id, actor_user_id, event_type, resource_type, resource_id
+      )
+      VALUES (
+        ${input.workspaceId}::uuid, ${project.id}::uuid,
+        ${auth.user.id}::uuid, 'project.created', 'project', ${project.id}
+      )
+    `.catch(() => undefined);
+
     return res.status(201).json({ project });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
