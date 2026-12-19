@@ -11,6 +11,33 @@ type User = { id?: string; email?: string; name?: string; image?: string };
 type Session = { user?: User } | null;
 type Toast = { id: number; message: string };
 
+async function developerApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = await readNeonAccessToken();
+  if (!token) throw new Error("Your Neon sign-in session has expired. Sign in again.");
+
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(path, {
+    ...init,
+    headers,
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({})) as {
+    error?: string;
+    code?: string;
+  };
+
+  if (!response.ok) {
+    const message = data.error || `Request failed (${response.status}).`;
+    throw new Error(data.code ? `${message} [${data.code}]` : message);
+  }
+  return data as T;
+}
+
 function usePath() {
   const [path, setPath] = useState(window.location.pathname);
   useEffect(() => {
@@ -251,7 +278,7 @@ function Shortcut({icon,title,description,onClick}:{icon:ReactNode;title:string;
 
 function Workspace({notify}:{notify:(m:string)=>void}) {
  const [code,setCode]=useState(`// Welcome to your workspace
-// Your E2B sandbox will power this environment.
+// Start an E2B environment to load your project files.
 
 function hello() {
   return "Let's build something.";
@@ -260,22 +287,153 @@ function hello() {
 hello();
 `);
  const [showFiles,setShowFiles]=useState(()=>!window.matchMedia("(max-width: 760px)").matches);
+ const [storageReady,setStorageReady]=useState(false);
+ const [storageError,setStorageError]=useState("");
+ const [projectId,setProjectId]=useState("");
+ const [projectName,setProjectName]=useState("my-first-project");
+ const [sandboxSessionId,setSandboxSessionId]=useState("");
+ const [sandboxBusy,setSandboxBusy]=useState(false);
+ const [fileEntries,setFileEntries]=useState<Array<{path:string;name:string;type:string;size?:number}>>([]);
+ const [selectedFile,setSelectedFile]=useState("index.ts");
+ const [fileBusy,setFileBusy]=useState(false);
+ const [terminalCommand,setTerminalCommand]=useState("npm run start");
+ const [terminalOutput,setTerminalOutput]=useState("");
+ const [terminalBusy,setTerminalBusy]=useState(false);
+
+ useEffect(()=>{
+  let active=true;
+  (async()=>{
+   const initial=await developerApi<{workspaces:Array<{id:string;name:string}>}>("/api/dev/workspaces");
+   let workspace=initial.workspaces?.[0];
+   if(!workspace){
+    const created=await developerApi<{workspace:{id:string;name:string}}>("/api/dev/workspaces",{
+     method:"POST",body:JSON.stringify({name:"Personal room"})
+    });
+    workspace=created.workspace;
+   }
+   const projectData=await developerApi<{projects:Array<{id:string;workspace_id:string;name:string}>}>("/api/dev/projects");
+   let project=projectData.projects?.find(item=>item.workspace_id===workspace?.id);
+   if(!project){
+    const created=await developerApi<{project:{id:string;workspace_id:string;name:string}}>("/api/dev/projects",{
+     method:"POST",body:JSON.stringify({workspaceId:workspace.id,name:"my-first-project"})
+    });
+    project=created.project;
+   }
+   if(active){
+    setProjectId(project.id);
+    setProjectName(project.name);
+    setStorageReady(true);
+    setStorageError("");
+   }
+  })().catch(error=>{
+   if(active){
+    setStorageError(error instanceof Error?error.message:"Developer storage is not ready.");
+    setStorageReady(false);
+   }
+  });
+  return ()=>{active=false;};
+ },[]);
+
+ async function refreshFiles(sessionId:string){
+  const query=new URLSearchParams({sessionId,action:"list",path:""});
+  const data=await developerApi<{entries:Array<{path:string;name:string;type:string;size?:number}>}>(`/api/dev/sandboxes/files?${query.toString()}`);
+  setFileEntries(data.entries??[]);
+ }
+
+ async function startEnvironment(){
+  if(!projectId){notify(storageError||"Project storage is not ready yet.");return;}
+  setSandboxBusy(true);
+  try{
+   const result=await developerApi<{session:{id:string;status:string;expires_at:string}}>("/api/dev/sandboxes",{
+    method:"POST",body:JSON.stringify({projectId})
+   });
+   setSandboxSessionId(result.session.id);
+   await refreshFiles(result.session.id);
+   notify("Your isolated E2B environment is running.");
+  }catch(error){
+   const message=error instanceof Error?error.message:"Unable to start the sandbox.";
+   setStorageError(message);
+   notify(message);
+  }finally{setSandboxBusy(false);}
+ }
+
+ async function stopEnvironment(){
+  if(!sandboxSessionId)return;
+  setSandboxBusy(true);
+  try{
+   await developerApi("/api/dev/sandboxes",{
+    method:"DELETE",body:JSON.stringify({sessionId:sandboxSessionId})
+   });
+   setSandboxSessionId("");
+   setFileEntries([]);
+   setTerminalOutput("");
+   notify("Sandbox stopped.");
+  }catch(error){notify(error instanceof Error?error.message:"Unable to stop sandbox.");}
+  finally{setSandboxBusy(false);}
+ }
+
+ async function openFile(entryPath:string){
+  const relative=entryPath.replace(/^\/workspace\/?/,"");
+  if(!relative || !sandboxSessionId)return;
+  setFileBusy(true);
+  try{
+   const query=new URLSearchParams({sessionId:sandboxSessionId,path:relative});
+   const result=await developerApi<{content:string}>(`/api/dev/sandboxes/files?${query.toString()}`);
+   setSelectedFile(relative);
+   setCode(result.content);
+  }catch(error){notify(error instanceof Error?error.message:"Unable to open file.");}
+  finally{setFileBusy(false);}
+ }
+
+ async function saveFile(){
+  if(!sandboxSessionId || !selectedFile)return;
+  setFileBusy(true);
+  try{
+   await developerApi("/api/dev/sandboxes/files",{
+    method:"PUT",
+    body:JSON.stringify({sessionId:sandboxSessionId,path:selectedFile,content:code})
+   });
+   notify("File saved to your sandbox.");
+   await refreshFiles(sandboxSessionId);
+  }catch(error){notify(error instanceof Error?error.message:"Unable to save file.");}
+  finally{setFileBusy(false);}
+ }
+
+ async function runCommand(){
+  if(!sandboxSessionId){notify("Start an E2B environment first.");return;}
+  if(!terminalCommand.trim())return;
+  setTerminalBusy(true);
+  setTerminalOutput(`$ ${terminalCommand}\nRunning…`);
+  try{
+   const result=await developerApi<{exitCode:number;stdout:string;stderr:string;outputTruncated:boolean}>("/api/dev/sandboxes/command",{
+    method:"POST",body:JSON.stringify({sessionId:sandboxSessionId,command:terminalCommand})
+   });
+   setTerminalOutput(`$ ${terminalCommand}\n${result.stdout}${result.stderr?\n"\n"+result.stderr:""}\n[exit ${result.exitCode}]${result.outputTruncated?"\n[output truncated]":""}`);
+  }catch(error){
+   setTerminalOutput(`$ ${terminalCommand}\n${error instanceof Error?error.message:"Command failed."}`);
+  }finally{setTerminalBusy(false);}
+ }
+
+ const connected=Boolean(sandboxSessionId);
  return <div className="workspace-page">
-  <PageHeading eyebrow="THE WORKSHOP" title="Workspace" description="A focused place to write, run and see what you're making." action={<button className="primary-button" onClick={()=>notify("E2B setup is pending. No sandbox has been started.")}><Play size={15}/> Start environment</button>}/>
-  <div className="sandbox-status"><span className="status-pulse amber"/><div><b>Sandbox not connected</b><small>Your files and terminal will connect when E2B is configured.</small></div><span className="status-chip">SETUP PENDING</span></div>
+  <PageHeading eyebrow="THE WORKSHOP" title="Workspace" description="A focused place to write, run and see what you're making." action={<button className="primary-button" disabled={sandboxBusy||!storageReady} onClick={()=>void (connected?stopEnvironment():startEnvironment())}>{sandboxBusy?"Working…":connected?"Stop environment":"Start environment"} <ArrowRight size={15}/></button>}/>
+  <div className="sandbox-status"><span className={`status-pulse ${connected?"mint":"amber"}`}/><div><b>{connected?"Sandbox running":storageReady?"Ready to start your environment":"Storage setup pending"}</b><small>{connected?"Your project is running in an isolated E2B sandbox.":storageError||"Your private project is being prepared."}</small></div><span className="status-chip">{connected?"CONNECTED":storageReady?"READY":"SETUP PENDING"}</span></div>
   <div className="workbench">
-   <div className="workbench-toolbar"><div className="project-crumb"><FolderOpen size={16}/><b>my-first-project</b><ChevronDown size={14}/><span className="branch-pill">main</span></div><div className="workbench-toolbar-right"><span className="connection-label"><i/> Offline</span><button className="icon-button" onClick={()=>notify("Sandbox settings will be available after E2B setup.")}><Settings size={16}/></button><button className="run-button" disabled title="Connect E2B to enable execution"><Play size={14}/> Run</button></div></div>
+   <div className="workbench-toolbar"><div className="project-crumb"><FolderOpen size={16}/><b>{projectName}</b><ChevronDown size={14}/><span className="branch-pill">main</span></div><div className="workbench-toolbar-right"><span className="connection-label"><i/> {connected?"Connected":"Offline"}</span><button className="icon-button" onClick={()=>notify("Environment settings are managed server-side.")}><Settings size={16}/></button><button className="run-button" disabled={!connected||terminalBusy} onClick={()=>void runCommand()} title={connected?"Run terminal command":"Start E2B to enable execution"}><Play size={14}/> Run</button></div></div>
    <div className="workbench-body">
-    {showFiles&&<aside className={`file-explorer ${showFiles?"mobile-open":""}`}><div className="explorer-heading"><span>EXPLORER</span><div><button onClick={()=>notify("File creation will be enabled when the sandbox is connected.")} aria-label="New file"><FilePlus2 size={15}/></button><button onClick={()=>setShowFiles(false)} aria-label="Hide explorer"><PanelLeftClose size={15}/></button></div></div><div className="tree-root"><div className="tree-folder"><ChevronDown size={14}/><Folder size={15}/><b>my-first-project</b></div><div className="tree-file selected"><FileCode2 size={14}/> index.ts</div><div className="tree-file"><File size={14}/> README.md</div><div className="tree-folder tree-folder-muted"><ChevronRight size={14}/><Folder size={15}/> assets</div></div><div className="explorer-footer"><HardDrive size={13}/> LOCAL PREVIEW</div></aside>}
-    <section className="editor-area"><div className="editor-tabs"><div className="editor-file-tab"><FileCode2 size={14}/>index.ts<span className="unsaved-dot"/></div><button className="mobile-files-button" onClick={()=>setShowFiles(v=>!v)}><FolderOpen size={14}/> Files</button><div className="editor-tab-spacer"/>{!showFiles&&<button className="icon-button" onClick={()=>setShowFiles(true)}><PanelLeftClose size={15}/></button>}<span className="language-tag">TYPESCRIPT</span></div><div className="editor-content"><div className="code-gutter">{code.split("\n").map((_,i)=><span key={i}>{i+1}</span>)}</div><textarea className="code-editor" spellCheck={false} value={code} onChange={e=>setCode(e.target.value)} aria-label="Code editor sample"/></div><div className="terminal-panel"><div className="terminal-heading"><div><Terminal size={14}/><b>TERMINAL</b><span>· zsh</span></div><span className="terminal-offline">NOT CONNECTED</span></div><div className="terminal-message"><span>›</span>Connect an E2B sandbox to open a live terminal.</div><div className="terminal-input"><span>›</span><input disabled placeholder="Terminal input will be available after connection"/><kbd>↵</kbd></div></div></section>
-    <aside className="preview-area"><div className="preview-heading"><div><Monitor size={15}/><b>PREVIEW</b></div><button className="icon-button" onClick={()=>notify("Live preview will be available after an app server is running in E2B.")}><ArrowRight size={14}/></button></div><div className="preview-canvas"><div className="preview-placeholder"><span className="preview-icon"><Monitor size={24}/></span><b>Your preview lives here.</b><p>Start a sandbox and run your app to see it in real time.</p><span className="preview-waiting"><i/> WAITING FOR SERVER</span></div></div><div className="preview-footer"><span>PORT —</span><span>NO SERVER</span></div></aside>
+    {showFiles&&<aside className={`file-explorer ${showFiles?"mobile-open":""}`}><div className="explorer-heading"><span>EXPLORER</span><div><button onClick={()=>notify("Create files from the editor using the Save action after entering a path.")} aria-label="New file"><FilePlus2 size={15}/></button><button onClick={()=>setShowFiles(false)} aria-label="Hide explorer"><PanelLeftClose size={15}/></button></div></div><div className="tree-root"><div className="tree-folder"><ChevronDown size={14}/><Folder size={15}/><b>{projectName}</b></div>{fileEntries.length===0?<div className="tree-file">No files yet</div>:fileEntries.map(entry=>{
+     const relative=entry.path.replace(/^\/workspace\/?/,"");
+     const directory=entry.type==="dir"||entry.type==="directory";
+     return <button key={entry.path} className={directory?"tree-folder tree-entry":"tree-file tree-entry"} onClick={()=>directory?notify("Open a directory by refreshing the file tree after navigation."):void openFile(entry.path)}><span>{directory?<Folder size={14}/>:<FileCode2 size={14}/>}</span>{entry.name||relative}</button>;
+    })}</div><div className="explorer-footer"><HardDrive size={13}/> {connected?"E2B SANDBOX":"SANDBOX OFFLINE"}</div></aside>}
+    <section className="editor-area"><div className="editor-tabs"><div className="editor-file-tab"><FileCode2 size={14}/>{selectedFile}<span className="unsaved-dot"/></div><button className="mobile-files-button" onClick={()=>setShowFiles(v=>!v)}><FolderOpen size={14}/> Files</button><div className="editor-tab-spacer"/>{connected&&<button className="text-button" onClick={()=>void saveFile()} disabled={fileBusy}>{fileBusy?"Saving…":"Save file"}</button>}{!showFiles&&<button className="icon-button" onClick={()=>setShowFiles(true)}><PanelLeftClose size={15}/></button>}<span className="language-tag">SOURCE</span></div><div className="editor-content"><div className="code-gutter">{code.split("\n").map((_,i)=><span key={i}>{i+1}</span>)}</div><textarea className="code-editor" spellCheck={false} value={code} onChange={e=>setCode(e.target.value)} aria-label="Code editor sample" disabled={!connected}/></div><div className="terminal-panel"><div className="terminal-heading"><div><Terminal size={14}/><b>TERMINAL</b><span>· /workspace</span></div><span className="terminal-offline">{connected?"CONNECTED":"NOT CONNECTED"}</span></div>{terminalOutput&&<pre className="terminal-message terminal-output">{terminalOutput}</pre>}<div className="terminal-input"><span>›</span><input disabled={!connected||terminalBusy} value={terminalCommand} onChange={e=>setTerminalCommand(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void runCommand();}} placeholder="Enter a command, e.g. npm run start"/><kbd onClick={()=>void runCommand()}>↵</kbd></div></div></section>
+    <aside className="preview-area"><div className="preview-heading"><div><Monitor size={15}/><b>PREVIEW</b></div><button className="icon-button" onClick={()=>notify("Private preview routing is still being implemented.")}><ArrowRight size={14}/></button></div><div className="preview-canvas"><div className="preview-placeholder"><span className="preview-icon"><Monitor size={24}/></span><b>Your preview lives here.</b><p>Start your app in E2B. Private preview routing is the next integration step.</p><span className="preview-waiting"><i/> {connected?"PREVIEW ROUTING PENDING":"WAITING FOR SERVER"}</span></div></div><div className="preview-footer"><span>PORT —</span><span>NO SERVER</span></div></aside>
    </div>
-   <div className="workbench-bottom"><span><i className="amber"/> Sandbox disconnected</span><span>UTF-8 <i>·</i> TypeScript <i>·</i> Ln 1, Col 1</span></div>
+   <div className="workbench-bottom"><span><i className={connected?"mint":"amber"}/> {connected?"Sandbox connected":"Sandbox disconnected"}</span><span>UTF-8 <i>·</i> Source <i>·</i> {connected?"E2B session active":"No active session"}</span></div>
   </div>
-  <div className="workspace-note"><Sparkles size={15}/><span><b>This is your workspace shell.</b> The editor, terminal, file operations and live preview will connect to an isolated E2B sandbox after credentials are configured. No commands are being executed yet.</span></div>
+  <div className="workspace-note"><Sparkles size={15}/><span><b>{connected?"Your isolated environment is running.":"Your workspace is connected to its backend."}</b> Projects and files use Neon-backed ownership checks. E2B terminal/file operations are enabled only after sandbox setup. The private preview proxy remains pending.</span></div>
  </div>;
 }
-
 function ActivityPage() {
  return <div className="simple-page"><PageHeading eyebrow="YOUR HISTORY" title="Activity" description="A timeline of the things you make and the work you do."/><div className="panel empty-page-panel"><span className="empty-icon"><Activity size={20}/></span><h3>Nothing to show yet.</h3><p>Your workspace sessions, project changes and recent actions will appear here.</p></div></div>;
 }
