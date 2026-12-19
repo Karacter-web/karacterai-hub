@@ -52,6 +52,7 @@ Last updated: 2026-12-19
 - [x] Add a Gemini coding-agent endpoint using AI SDK and the direct Google provider; Vercel AI Gateway is not enabled.
 - [x] Default the agent to read-only file inspection and predefined validation tools; only expose write-file and arbitrary shell tools when the user explicitly enables edit mode.
 - [ ] Configure the server-side Google Gemini API key and model ID, then validate real agent tool-calling in E2B.
+- [x] Configure Vercel function maxDuration to 60 seconds for the agent endpoint and 30 seconds for sandbox operations. Actual plan entitlement must be verified before deployment.
 - [ ] Implement GitHub branch/PR workflows and Vercel preview/deployment workflows with approval gates.
 - [ ] Create separate Vercel project, add `dev.karacterhub.xyz`, and configure isolated environment variables.
 - [ ] Security review, mobile QA and end-to-end testing.
