@@ -41,4 +41,4 @@ The only branch currently observed is named `production`, and it is the default 
 
 The proposed schema uses `developer_platform` and references only Neon Auth's user ID table for identity linkage. It does not alter existing `public` or `neon_auth` tables. It stores metadata and secret references, never raw credentials.
 
-The schema is not yet wired to an application database driver. Do not enable data-dependent UI or sandbox operations until the server-side repository layer and authorization checks are implemented.
+The server-side Neon HTTP SQL driver and user-scoped workspace list/create endpoints are implemented in `developer/api/`. They remain inactive until `DATABASE_URL` points to an isolated branch where the proposed schema has been applied. Every future database endpoint must authenticate the Neon JWT first, then scope its query by the verified user ID or workspace membership.
