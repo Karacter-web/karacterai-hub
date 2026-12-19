@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { Sandbox } from "e2b";
-import { createHash, timingSafeEqual } from "node:crypto";
-import { WebSocket, WebSocketServer } from "ws";
+import { createHash } from "node:crypto";
+import { WebSocket, WebSocketServer, type RawData } from "ws";
 import { getDeveloperDatabase } from "../../../_lib/database";
 
 const server = createServer((_request, response) => {
@@ -26,12 +26,6 @@ function reject(socket: import("node:net").Socket, status: number, message: stri
   if (socket.destroyed) return;
   socket.write(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n`);
   socket.destroy();
-}
-
-function safeEqual(left: string, right: string) {
-  const a = Buffer.from(left);
-  const b = Buffer.from(right);
-  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 async function resolveSandbox(sessionId: string, port: number, ticket: string) {
@@ -138,7 +132,7 @@ server.on("upgrade", (request, socket, head) => {
         perMessageDeflate: false,
       });
 
-      const pending: Array<{ data: WebSocket.RawData; binary: boolean }> = [];
+      const pending: Array<{ data: RawData; binary: boolean }> = [];
       let pendingBytes = 0;
       let closed = false;
 
