@@ -18,8 +18,9 @@ The GitHub Actions workflow `.github/workflows/developer-platform.yml` runs thes
 - No sign-up UI is present.
 - Unauthenticated visitors are redirected away from the client-side dashboard/workspace routes.
 - Mobile navigation opens, closes and routes correctly.
-- Workspace shows a clear disconnected state; Run and terminal controls cannot execute until the E2B backend exists.
-- All private data and privileged actions remain unavailable until server-side session checks and authorization are implemented.
+- Workspace loads or creates only the signed-in user's workspace and project.
+- Sandbox start/stop, terminal, file read/write and preview-ticket controls show clear errors when server configuration is absent.
+- Unauthorized users cannot access another user's projects or sandbox sessions.
 
 ## Explicitly not validated yet
 
@@ -27,8 +28,11 @@ The GitHub Actions workflow `.github/workflows/developer-platform.yml` runs thes
 - Live API request using the verified JWKS URL and issuer against a signed-in Neon session.
 - Runtime allowlist testing using explicitly approved Neon user IDs.
 - Local login flow until localhost is added to Neon Auth trusted origins.
-- Neon schema, migrations or data access (not yet implemented).
-- E2B sandbox lifecycle, terminal, filesystem and preview (not yet implemented).
+- Neon schema and migration application on an isolated development branch (migration is prepared but unapplied).
+- Live workspace/project database calls against the isolated branch.
+- E2B template build, sandbox lifecycle, 30-second command timeout, output cap, file size/path/symlink rules and cleanup.
+- Preview ticket expiration and replay behavior, SHA-256 ticket storage, HTTP proxy auth header, streamed 4 MB body cap, MIME/path rewrites.
+- Preview WebSockets/HMR (not implemented).
 - GitHub App permissions and repository actions.
 - Vercel project isolation, custom domain and deployment protection.
 - End-to-end security review.
