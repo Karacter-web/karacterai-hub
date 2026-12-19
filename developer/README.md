@@ -34,16 +34,17 @@ See [`.env.example`](./.env.example). Only `VITE_NEON_AUTH_URL` is public config
 4. Add `dev.karacterhub.xyz` to this developer project only.
 5. Add the developer environment variables after the Neon/E2B integrations are provisioned.
 6. Keep the primary `karacter-hub` Vercel project, its root directory, root environment variables and production domain unchanged.
+7. For this app's API handlers, retain the `api/` directory at the project root (`developer/api/`) so Vercel deploys the serverless functions alongside the Vite output.
 
 ## Authentication status
 
 The sign-in UI is for existing Neon Auth identities only. There is no public registration flow. The client obtains a Neon Auth JWT and calls the protected `/api/dev/session` endpoint before considering a private route authenticated. The API verifies the token signature with the configured Neon JWKS, checks its issuer and expiration, and enforces `KARACTERHUB_DEVELOPER_USER_IDS`. Shared API authorization logic lives in `api/_lib/neon-auth.ts` and must be reused by every future private API route.
 
-The connected Neon project was inspected successfully: `karacterhub-dev` (`super-silence-76036824`), region `aws-us-east-2`, PostgreSQL 18. Its only observed branch is `production`, also the default branch. Neon Managed Auth is enabled; email/password is enabled, public sign-up is disabled, and GitHub OAuth is configured. The exact base URL/JWKS URL and trusted-origin state are recorded in `developer/database/README.md`. The branch is currently not protected. Do not apply development migrations to this default branch.
+The connected Neon project was inspected successfully: `karacterhub-dev` (`super-silence-76036824`), region `aws-us-east-2`, PostgreSQL 18. Its only observed branch is `production`, also the default branch. Neon Managed Auth is enabled; email/password is enabled, public sign-up is disabled, and GitHub OAuth is configured. The verified browser Auth URL and server JWKS endpoint are prefilled in `.env.example`. The current trusted origins are recorded in `developer/database/README.md`; localhost is not yet allowed. The branch is currently not protected. Do not apply development migrations to this default branch.
 
 ## E2B status
 
-The E2B server foundation is implemented. Build a Node 22 template from this directory with `npm run e2b:build-template` after setting server-only `E2B_API_KEY`. The default name is `building-blocks-node22`; configure `E2B_TEMPLATE_ID` to the resulting template. Runtime handlers require the isolated `developer_platform` schema and `DATABASE_URL`.
+The E2B server foundation is implemented. Build a Node 22 template from this directory with `npm run e2b:build-template` after setting server-only `E2B_API_KEY`. The default name is `building-blocks-node22`; set server-only `E2B_TEMPLATE_ID` to the template name/ID returned by E2B. Runtime handlers require the isolated `developer_platform` schema and the connection string for its branch in server-only `DATABASE_URL`.
 
 The preview uses a short-lived (10-minute) random ticket scoped to one active sandbox session and port. Only its SHA-256 hash is stored in Neon. The proxy attaches E2B's private `e2b-traffic-access-token` header server-side; that token is never sent to the browser. HTTP asset path rewriting is included, and proxy responses are streamed with a 4 MB cap. WebSocket/HMR forwarding is not implemented yet, and the preview has not been runtime-tested.
 
