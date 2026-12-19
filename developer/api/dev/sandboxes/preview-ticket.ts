@@ -54,7 +54,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   try {
     const rows = await sql`
-      SELECT ss.id
+      SELECT ss.id, ss.expires_at
       FROM developer_platform.sandbox_sessions AS ss
       INNER JOIN developer_platform.projects AS p ON p.id = ss.project_id
       INNER JOIN developer_platform.workspace_members AS wm ON wm.workspace_id = p.workspace_id
@@ -66,12 +66,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         AND ss.expires_at > now()
       LIMIT 1
     `;
-    const session = Array.isArray(rows) ? rows[0] : undefined;
+    const session = Array.isArray(rows) ? rows[0] as { id: string; expires_at: string } | undefined : undefined;
     if (!session) return res.status(404).json({ error: "Sandbox session not found or access denied." });
 
     const ticket = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(ticket).digest("hex");
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1_000);
+    const sandboxExpiresAt = new Date(session.expires_at).getTime();
+    const expiresAt = new Date(Math.min(Date.now() + 20 * 60 * 1_000, sandboxExpiresAt));
 
     await sql`
       INSERT INTO developer_platform.preview_tickets (
