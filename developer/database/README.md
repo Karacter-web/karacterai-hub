@@ -39,6 +39,8 @@ Do not commit credentials or paste secret values into chat. The base URL and JWK
 
 The only branch currently observed is named `production`, and it is the default branch. Do not apply this migration there. Before applying schema changes, create and validate a dedicated Neon development branch (or obtain explicit approval for a different target), then apply and verify the migration against that isolated branch.
 
-The proposed schema uses `developer_platform` and references only Neon Auth's user ID table for identity linkage. It does not alter existing `public` or `neon_auth` tables. It stores metadata and secret references, never raw credentials.
+The proposed schema uses `developer_platform` and references only Neon Auth's user ID table for identity linkage. It does not alter existing `public` or `neon_auth` tables. It stores metadata and secret references, never raw credentials. The migration includes a `preview_tickets` table which stores only SHA-256 hashes of short-lived browser preview capabilities, never raw ticket values or E2B traffic tokens.
+
+The server-side APIs now include owner-scoped workspace and project access, E2B sandbox session creation/stop, bounded command and file operations, and an HTTP preview proxy. These remain inactive until the migration has been applied to an isolated development branch and the app is configured to use that branch's server-only `DATABASE_URL`.
 
 The server-side Neon HTTP SQL driver and user-scoped workspace list/create endpoints are implemented in `developer/api/`. They remain inactive until `DATABASE_URL` points to an isolated branch where the proposed schema has been applied. Every future database endpoint must authenticate the Neon JWT first, then scope its query by the verified user ID or workspace membership.
