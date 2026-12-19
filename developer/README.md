@@ -24,7 +24,7 @@ The UI can be explored without Neon or E2B credentials. Until `VITE_NEON_AUTH_UR
 
 ## Environment variables
 
-See [`.env.example`](./.env.example). Only `VITE_NEON_AUTH_URL` is public configuration. Database URLs, E2B keys, GitHub credentials and Vercel tokens must remain server-only and must never use a `VITE_` prefix.
+See [`.env.example`](./.env.example). Only `VITE_NEON_AUTH_URL` is public configuration. `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, the developer user-ID allowlist, database URLs, E2B keys, GitHub credentials and Vercel tokens remain server-only and must never use a `VITE_` prefix.
 
 ## Separate Vercel project (manual setup later)
 
@@ -37,9 +37,9 @@ See [`.env.example`](./.env.example). Only `VITE_NEON_AUTH_URL` is public config
 
 ## Authentication status
 
-The sign-in UI is for existing Neon Auth identities only. There is no public registration flow. Client-side route gating is a navigation convenience, not a security boundary. Before any private data or privileged service is exposed, implement and test server-side Neon session verification and an explicit developer allowlist on every API endpoint.
+The sign-in UI is for existing Neon Auth identities only. There is no public registration flow. The client obtains a Neon Auth JWT and calls the protected `/api/dev/session` endpoint before considering a private route authenticated. The API verifies the token signature with the configured Neon JWKS, checks its issuer and expiration, and enforces `KARACTERHUB_DEVELOPER_USER_IDS`. Shared API authorization logic lives in `api/_lib/neon-auth.ts` and must be reused by every future private API route.
 
-The current client uses the maintained `@neon/auth` package. The Neon Auth URL and trusted-origin list will be configured when the Neon project is provisioned.
+The owner has reported that the Neon Console project is now connected. Its project ID, default branch, Managed Auth settings, JWKS URL, OAuth providers and trusted origins have not yet been independently verified in this work session. Do not treat repository CI as proof that live Neon sign-in works.
 
 ## E2B status
 
