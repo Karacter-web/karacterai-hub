@@ -169,16 +169,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return res.status(204).end();
     }
 
-    let requestBody: Uint8Array | undefined;
+    let requestBody: string | undefined;
     if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && req.body !== undefined) {
       if (typeof req.body === "string") {
-        requestBody = Buffer.from(req.body, "utf8");
-      } else if (req.body instanceof Uint8Array) {
-        requestBody = new Uint8Array(req.body);
+        requestBody = req.body;
+      } else if (req.body instanceof Uint8Array || req.body instanceof ArrayBuffer) {
+        return res.status(415).end("Binary preview request bodies are not supported.");
       } else {
-        requestBody = Buffer.from(JSON.stringify(req.body), "utf8");
+        const serialized = JSON.stringify(req.body);
+        if (typeof serialized !== "string") {
+          return res.status(400).end("Preview request body could not be serialized.");
+        }
+        requestBody = serialized;
       }
-      if (requestBody.byteLength > 2 * 1024 * 1024) {
+      if (Buffer.byteLength(requestBody, "utf8") > 2 * 1024 * 1024) {
         return res.status(413).end("Preview request body exceeds 2 MB.");
       }
     }
@@ -190,7 +194,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         "e2b-traffic-access-token": sandbox.trafficAccessToken,
         accept: req.headers.accept || "*/*",
         "accept-encoding": "identity",
-        ...(req.headers.content-type ? { "content-type": req.headers.content-type } : {}),
+        ...(req.headers["content-type"] ? { "content-type": req.headers.content-type } : {}),
         ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
         ...(req.headers.range ? { range: req.headers.range } : {}),
       },
