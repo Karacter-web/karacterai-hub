@@ -408,7 +408,8 @@ hello();
    const result=await developerApi<{exitCode:number;stdout:string;stderr:string;outputTruncated:boolean}>("/api/dev/sandboxes/command",{
     method:"POST",body:JSON.stringify({sessionId:sandboxSessionId,command:terminalCommand})
    });
-   setTerminalOutput(`$ ${terminalCommand}\n${result.stdout}${result.stderr?\n"\n"+result.stderr:""}\n[exit ${result.exitCode}]${result.outputTruncated?"\n[output truncated]":""}`);
+   const output=[result.stdout,result.stderr].filter(Boolean).join("\n");
+   setTerminalOutput(`$ ${terminalCommand}\n${output}\n[exit ${result.exitCode}]${result.outputTruncated?"\n[output truncated]":""}`);
   }catch(error){
    setTerminalOutput(`$ ${terminalCommand}\n${error instanceof Error?error.message:"Command failed."}`);
   }finally{setTerminalBusy(false);}
