@@ -1,26 +1,32 @@
-# Manual Setup Checklist — When the UI Milestone Is Ready
+# Setup Checklist — Building Blocks
 
 Do not perform these steps in the primary Karacter Hub Vercel project or Supabase project.
 
-## Neon Console
+## Neon — connected isolated project
 
-1. Use the verified project `karacterhub-dev` (`super-silence-76036824`); do not create a duplicate project.
-2. Its only observed branch is `production`, which is also the default branch. Do not apply the developer-platform migration to this branch. Create a dedicated development branch before schema changes.
-3. Neon Managed Auth is already enabled. Email/password is enabled and public sign-up is disabled. GitHub OAuth is already configured.
-4. The currently trusted origins are `https://dev.karacterhub.xyz` and `https://dev-server.vercel.app`. Localhost is currently disabled. Add `http://localhost:5173` only when local browser authentication testing is needed.
-5. Use the base URL and JWKS URL shown in `developer/database/README.md`. Add the base URL as both `VITE_NEON_AUTH_URL` (public browser config) and `NEON_AUTH_BASE_URL` (server-only issuer config); add the JWKS URL as `NEON_AUTH_JWKS_URL`.
-6. Add the exact Neon Auth user IDs explicitly approved for developer-platform access as comma-separated `KARACTERHUB_DEVELOPER_USER_IDS`. The API intentionally rejects all users when this allowlist is empty. Do not automatically allow every existing Neon Auth identity.
-7. Create the dedicated Neon development branch, apply the reviewed migration there, and verify the `developer_platform` tables before enabling workspace storage.
-8. Obtain the connection string for that isolated branch (not the current default `production` branch) and add it only as server-side `DATABASE_URL`.
-9. Do not paste credentials into chat or commit them.
+- Project: `karacter-hub-dev` (`wispy-firefly-82004345`)
+- Region: `aws-us-east-2`; PostgreSQL 18.
+- Default branch: `development` (`br-square-cake-bnvj8kvd`); currently unprotected.
+- Neon Auth is enabled. Email/password is enabled and public sign-up is disabled. GitHub OAuth is configured; Google's shared development provider is present.
+- Trusted origin: `https://dev.karacterhub.xyz`. Localhost is allowed.
+- The `neon_auth` schema exists. The `public` schema has no application tables. The `developer_platform` migration has not been applied.
+
+1. Use this project; do not create a duplicate.
+2. Keep developer-platform tables in the dedicated `developer_platform` schema. Do not modify Neon Auth tables or create app tables in `public`.
+3. Review the proposed `database/migrations/0001_developer_platform.sql`, then apply it only to the `development` branch after explicit approval. Verify the resulting tables.
+4. Obtain the connection string for this branch and add it only as server-side `DATABASE_URL`.
+5. Add `VITE_NEON_AUTH_URL` using the verified Neon Auth base URL from `.env.example`; add the same issuer as `NEON_AUTH_BASE_URL` and the JWKS endpoint as `NEON_AUTH_JWKS_URL`.
+6. Add only explicitly approved Neon Auth user IDs to `KARACTERHUB_DEVELOPER_USER_IDS`. The API fails closed when this list is empty.
+7. Do not paste credentials into chat or commit them.
 
 ## E2B
 
 1. Create or select the E2B organization/project for this developer platform.
 2. Create a dedicated API key with the minimum available scope.
-3. Add it only as the server-side `E2B_API_KEY` environment variable.
+3. Add it only as the server-side `E2B_API_KEY` environment variable in the new Vercel project.
 4. Build the Node 22 template from `developer/` using `npm run e2b:build-template`.
 5. Set server-only `E2B_TEMPLATE_ID` to the resulting template name or ID.
+6. Keep `E2B_ALLOW_INTERNET_ACCESS=false` unless outbound access is required and its security implications are accepted.
 
 ## GitHub
 
@@ -28,20 +34,20 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 2. Grant only required repository metadata, contents, pull-request and checks permissions.
 3. Keep the private key server-side. Do not use a broad personal access token unless the GitHub App route is unavailable and the owner approves the narrower fallback.
 
-## Vercel
+## Separate Vercel project
 
-1. Create a new Vercel project from the existing repository.
-2. Set Root Directory to `developer`.
-3. Configure the build from this directory: `npm install`, `npm run build`, output `dist`.
-4. Assign `dev.karacterhub.xyz` to this project, not to the existing primary app project.
-5. Add `VITE_NEON_AUTH_URL` as the public auth endpoint.
-6. Add database, E2B, GitHub and Vercel API credentials only when their server-side integrations are implemented.
-7. Keep Preview and Production variables separate. Never copy primary Supabase production secrets into this project.
+1. Create a new Vercel project connected to the same `Karacter-web/karacterai-hub` repository.
+2. Set Root Directory to `developer`; this keeps the existing primary app's repository-root Vercel project independent.
+3. Select Vite, build command `npm run build`, output directory `dist`. Ensure `developer/api/` remains included as the Vercel Functions directory.
+4. Add `dev.karacterhub.xyz` to this new project only.
+5. Add `VITE_NEON_AUTH_URL` and the server-side Neon, E2B, Gemini, GitHub and optional Vercel variables to this project's Environment Variables. Never copy the primary app's Supabase production secrets.
+6. Add `E2B_API_KEY` as a sensitive server-side variable, not a `VITE_` variable. Add it to Preview and Production scopes only where required.
+7. Keep Preview and Production values separate. Redeploy after changing environment variables.
 
 ## Before enabling real workspace operations
 
-- Configure and runtime-test the server-side Neon session verification and developer allowlist against the connected project.
-- Create a dedicated Neon development branch before applying `database/migrations/0001_developer_platform.sql`; do not run it on the current default `production` branch.
+- Configure and runtime-test server-side Neon JWT verification and the developer user allowlist.
+- Apply and verify the migration only on the isolated `development` branch.
 - Add CSRF/origin checks and rate limits to state-changing APIs.
 - Validate sandbox ownership on every request.
 - Apply E2B timeout, resource and network policies.
