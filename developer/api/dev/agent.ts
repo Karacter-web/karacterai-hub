@@ -31,6 +31,7 @@ type ApiResponse = {
 type ChatTurn = { role: "user" | "assistant"; content: string };
 
 const MAX_TOOL_OUTPUT = 12 * 1_024;
+const AGENT_COMMAND_TIMEOUT_MS = 15 * 1_000;
 
 function parseRequest(body: unknown): {
   sessionId: string;
@@ -116,7 +117,7 @@ async function runBoundedCommand(sandbox: Sandbox, command: string) {
 
   const result = await sandbox.commands.run(command, {
     cwd: "/workspace",
-    timeoutMs: COMMAND_TIMEOUT_MS,
+    timeoutMs: AGENT_COMMAND_TIMEOUT_MS,
     retainOutput: false,
     onStdout: (chunk) => { stdout = append(stdout, chunk); },
     onStderr: (chunk) => { stderr = append(stderr, chunk); },
@@ -347,13 +348,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     "The environment is separate from production. Never push branches, open or merge pull requests, or deploy. Those actions require a separate GitHub/Vercel integration and explicit human approval.",
   ].join("\n");
 
+  let responseStarted = false;
   try {
     const result = streamText({
       model: google(process.env.GOOGLE_GENERATIVE_AI_MODEL!.trim()),
       instructions,
       messages,
       tools,
-      stopWhen: isStepCount(6),
+      stopWhen: isStepCount(4),
       maxOutputTokens: 2_000,
     });
 
@@ -361,13 +363,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.setHeader("Cache-Control", "private, no-store, no-transform");
     res.setHeader("X-Accel-Buffering", "no");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    responseStarted = true;
 
     for await (const textChunk of result.textStream) {
       res.write(textChunk);
     }
     res.end();
   } catch {
-    if (!res.write) return res.status(502).json({ error: "The coding agent could not complete this request." });
+    if (!responseStarted) {
+      return res.status(502).json({ error: "The coding agent could not complete this request." });
+    }
+    res.write("\n[The agent run was interrupted. Review the sandbox before continuing.]");
     res.end();
   }
 }
