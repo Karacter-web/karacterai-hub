@@ -9,8 +9,6 @@ type AuthResult =
 type AuthConfig = {
   issuer: string;
   jwksUrl: URL;
-  allowedUserIds: Set<string>;
-  allowAnyAuthenticatedUser: boolean;
 };
 
 let cachedJwksUrl: string | undefined;
@@ -19,15 +17,7 @@ let cachedJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 function readConfig(): AuthConfig | null {
   const baseUrl = process.env.NEON_AUTH_BASE_URL?.trim();
   const jwksUrl = process.env.NEON_AUTH_JWKS_URL?.trim();
-  const allowedUserIds = new Set(
-    (process.env.KARACTERHUB_DEVELOPER_USER_IDS ?? "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean),
-  );
-
-  const allowAnyAuthenticatedUser = process.env.KARACTERHUB_DEVELOPER_ACCESS_MODE === "authenticated";
-  if (!baseUrl || !jwksUrl || (allowedUserIds.size === 0 && !allowAnyAuthenticatedUser)) return null;
+  if (!baseUrl || !jwksUrl) return null;
 
   try {
     const issuerUrl = new URL(baseUrl);
@@ -37,8 +27,6 @@ function readConfig(): AuthConfig | null {
     return {
       issuer: issuerUrl.toString().replace(/\/$/, ""),
       jwksUrl: keysUrl,
-      allowedUserIds,
-      allowAnyAuthenticatedUser,
     };
   } catch {
     return null;
@@ -59,9 +47,9 @@ function getJwks(url: URL) {
 }
 
 /**
- * Verifies a Neon Managed Auth JWT and checks the resulting user ID against
- * the server-side developer allowlist. This helper is intended for every
- * private developer-platform API route.
+ * Verifies a Neon Managed Auth JWT using the configured issuer and JWKS.
+ * Resource-level authorization is enforced separately by workspace membership
+ * and ownership checks in each private API handler.
  */
 export async function authenticateDeveloper(
   authorization: HeaderValue,
@@ -95,9 +83,6 @@ export async function authenticateDeveloper(
       return { ok: false, status: 401, error: "The sign-in session is invalid or expired." };
     }
 
-    if (!config.allowAnyAuthenticatedUser && !config.allowedUserIds.has(payload.sub)) {
-      return { ok: false, status: 403, error: "This identity is not authorized for the developer platform." };
-    }
 
     return { ok: true, user: { id: payload.sub } };
   } catch (error) {

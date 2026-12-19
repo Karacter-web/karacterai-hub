@@ -11,7 +11,7 @@
 - Branch ID: `br-square-cake-bnvj8kvd`
 - Branch status: ready; currently not protected
 - Neon Managed Auth: enabled on this branch
-- Email/password sign-in: enabled; public sign-up disabled
+- Email/password sign-in and sign-up: enabled temporarily for owner-led registration and OTP verification testing
 - OAuth: GitHub configured; Google's shared development provider present
 - Trusted origins: `https://dev.karacterhub.xyz`
 - Localhost: allowed
@@ -27,7 +27,6 @@ The verified Neon Auth endpoints are recorded in `../.env.example`:
 - `VITE_NEON_AUTH_URL`: public browser Auth endpoint
 - `NEON_AUTH_BASE_URL`: same base URL, server-side, used as the exact JWT issuer
 - `NEON_AUTH_JWKS_URL`: server-side JWKS endpoint
-- `KARACTERHUB_DEVELOPER_USER_IDS`: comma-separated IDs explicitly authorized for developer-platform access
 - `DATABASE_URL`: connection string for this isolated project's development branch; server-side only
 
 The base URL and JWKS URL are endpoints, not passwords. The Postgres connection string is secret. Do not commit credentials or paste secret values into chat.
@@ -42,4 +41,4 @@ The proposed schema uses `developer_platform` and references Neon Auth's user id
 
 The server-side APIs include owner-scoped workspace and project access, E2B sandbox session creation/stop, bounded command and file operations, and an HTTP preview proxy. These remain inactive until the migration is applied and `DATABASE_URL` points to this project's development branch.
 
-Every database endpoint must authenticate the Neon JWT first, then scope its query by the verified user ID or workspace membership.
+Every database endpoint must authenticate the Neon JWT first, then scope its query by the verified user ID or workspace membership. The JWT subject is used as the authenticated account identity for ownership; it is not compared against a static developer-user allowlist.

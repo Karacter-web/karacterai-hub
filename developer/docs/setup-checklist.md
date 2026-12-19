@@ -7,7 +7,7 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 - Project: `karacter-hub-dev` (`wispy-firefly-82004345`)
 - Region: `aws-us-east-2`; PostgreSQL 18.
 - Default branch: `development` (`br-square-cake-bnvj8kvd`); currently unprotected.
-- Neon Auth is enabled. Email/password is enabled and public sign-up is disabled. GitHub OAuth is configured; Google's shared development provider is present.
+- Neon Auth is enabled. Email/password sign-in and sign-up are temporarily enabled for OTP registration testing. GitHub OAuth is configured; Google's shared development provider is present.
 - Trusted origin: `https://dev.karacterhub.xyz`. Localhost is allowed.
 - The `neon_auth` schema exists. The `public` schema has no application tables. The `developer_platform` migration has not been applied.
 
@@ -16,7 +16,7 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 3. Review the proposed `database/migrations/0001_developer_platform.sql`, then apply it only to the `development` branch after explicit approval. Verify the resulting tables.
 4. Obtain the connection string for this branch and add it only as server-side `DATABASE_URL`.
 5. Add `VITE_NEON_AUTH_URL` using the verified Neon Auth base URL from `.env.example`; add the same issuer as `NEON_AUTH_BASE_URL` and the JWKS endpoint as `NEON_AUTH_JWKS_URL`.
-6. Add only explicitly approved Neon Auth user IDs to `KARACTERHUB_DEVELOPER_USER_IDS`. The API fails closed when this list is empty.
+6. Do not configure a developer user-ID allowlist or temporary access-mode variable. The API validates the Neon JWT; database handlers enforce ownership and workspace membership.
 7. Do not paste credentials into chat or commit them.
 
 ## E2B
@@ -46,7 +46,7 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 
 ## Before enabling real workspace operations
 
-- Configure and runtime-test server-side Neon JWT verification and the developer user allowlist.
+- Configure and runtime-test server-side Neon JWT signature, issuer and expiry verification. Confirm each database/E2B handler enforces ownership and workspace membership.
 - Apply and verify the migration only on the isolated `development` branch.
 - Add CSRF/origin checks and rate limits to state-changing APIs.
 - Validate sandbox ownership on every request.
