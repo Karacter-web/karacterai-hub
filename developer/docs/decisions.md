@@ -32,7 +32,10 @@ Last updated: 2026-12-19
 - [x] Mobile-responsive sidebar and workspace layout.
 - [x] Neon Managed Auth integration point using the current `@neon/auth` SDK (email/password and GitHub OAuth).
 - [x] Verify dependency installation, TypeScript checks and production build from `developer/` (GitHub Actions passed on commit `1c0b683c91be2bf5578ddb14c31c89df5de83c5f`; the final head also includes a copy-only notification text adjustment).
-- [ ] Implement server-side Neon session verification and allowlist enforcement before enabling privileged APIs.
+- [x] Add a shared server-side Neon JWT verifier using the configured JWKS, exact issuer, EdDSA signature and expiration checks.
+- [x] Add a fail-closed developer user-ID allowlist and protected `GET /api/dev/session` endpoint.
+- [x] Require the client to receive a positive server verification before treating dashboard/workspace routes as authenticated.
+- [ ] Configure the connected Neon project's base URL, JWKS URL, trusted origins and allowed developer user IDs in the isolated developer environment.
 - [ ] Provision Neon project, configure email/password and GitHub OAuth, set trusted origins.
 - [ ] Implement Neon schema and migrations for developer workspaces, projects, activity and sandbox metadata.
 - [ ] Implement E2B sandbox lifecycle, file operations, terminal sessions and preview proxy.
@@ -42,8 +45,9 @@ Last updated: 2026-12-19
 
 ## Security and correctness notes
 
-- The first UI scaffold is not a security-complete developer platform. No sensitive data or privileged API is served by these client-side routes.
-- A browser session check or hidden navigation item is never sufficient authorization for sandbox, GitHub, Vercel or database operations.
+- The UI milestone now includes one server-side authentication gate, but it is not yet runtime-validated against the connected Neon project. No sensitive data or sandbox/GitHub/Vercel operations are exposed by the current API.
+- A browser session check or hidden navigation item is never sufficient authorization for sandbox, GitHub, Vercel or database operations. Reuse `authenticateDeveloper` on every future private API handler.
+- The backend fails closed until `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` and a non-empty `KARACTERHUB_DEVELOPER_USER_IDS` allowlist are configured.
 - The E2B workspace surfaces explicitly report that no sandbox is connected; Run and terminal execution remain disabled.
 - A `noindex` directive only asks compliant crawlers not to index content. Real protection comes from authentication, authorization, private deployment controls and server-side checks.
-- Neon/E2B/GitHub/Vercel credentials have not been supplied or configured by this implementation. No secrets are included in this repository.
+- No secrets are included in this repository. The Neon connection is owner-reported; the integration could not currently resolve Neon project-listing calls, so no project settings or database state were changed or assumed. E2B/GitHub/Vercel credentials remain unconfigured.
