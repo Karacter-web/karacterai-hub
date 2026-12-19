@@ -31,6 +31,47 @@ function bodyInput(body: unknown): Record<string, unknown> | null {
     : null;
 }
 
+class UnsafeWorkspacePathError extends Error {
+  constructor() {
+    super("Workspace paths cannot traverse symbolic links or non-directory parents.");
+    this.name = "UnsafeWorkspacePathError";
+  }
+}
+
+async function assertNoSymlinkTraversal(
+  sandbox: Sandbox,
+  absolutePath: string,
+  allowMissing: boolean,
+) {
+  const parts = absolutePath === "/workspace"
+    ? []
+    : absolutePath.slice("/workspace/".length).split("/");
+  let current = "/workspace";
+
+  const root = await sandbox.files.getInfo(current);
+  if (root.type !== "dir" || root.symlinkTarget) throw new UnsafeWorkspacePathError();
+
+  for (let i = 0; i < parts.length; i++) {
+    current = `${current}/${parts[i]}`;
+    let info;
+    try {
+      info = await sandbox.files.getInfo(current);
+    } catch (error) {
+      if (allowMissing && /not found|404/i.test(error instanceof Error ? error.message : "")) {
+        break;
+      }
+      throw error;
+    }
+
+    if (info.type === "symlink" || info.symlinkTarget) {
+      throw new UnsafeWorkspacePathError();
+    }
+    if (i < parts.length - 1 && info.type !== "dir") {
+      throw new UnsafeWorkspacePathError();
+    }
+  }
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader("Cache-Control", "private, no-store, max-age=0");
   res.setHeader("Vary", "Authorization");
@@ -111,6 +152,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   try {
     const sandbox = await Sandbox.connect(session.provider_sandbox_id);
+    await assertNoSymlinkTraversal(sandbox, filePath, req.method === "PUT");
     if (action === "list") {
       if (req.method !== "GET") return res.status(400).json({ error: "Invalid file operation." });
       const entries = await sandbox.files.list(filePath, { depth: 3 });
@@ -150,6 +192,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     `;
     return res.status(200).json({ saved: true, path: pathValue });
   } catch (error) {
+    if (error instanceof UnsafeWorkspacePathError) {
+      return res.status(400).json({ error: error.message });
+    }
     const message = error instanceof Error ? error.message : "";
     if (/not found/i.test(message)) return res.status(404).json({ error: "Workspace file not found." });
     return res.status(502).json({ error: "Sandbox file operation failed." });
