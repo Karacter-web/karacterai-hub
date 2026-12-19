@@ -4,14 +4,16 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 
 ## Neon Console
 
-1. Create a separate Neon project for the developer platform.
-2. Enable Neon Managed Auth.
-3. Enable email/password authentication.
-4. Enable GitHub OAuth and configure the GitHub OAuth application credentials in Neon.
+1. Use the dedicated Neon Console project that the owner has connected; do not create a duplicate project.
+2. Confirm its project ID and default branch before any database operation.
+3. Confirm Neon Managed Auth is enabled on that branch.
+4. Enable email/password authentication and configure GitHub OAuth with the intended OAuth application credentials.
 5. Add local development origin `http://localhost:5173` and the eventual production origin `https://dev.karacterhub.xyz` to Neon Auth trusted origins.
-6. Keep user creation invite-only; do not enable public registration.
-7. Copy the Neon Auth URL. It is the only Neon value currently required by the browser client.
-8. Keep the PostgreSQL connection string server-only for the later backend/data layer.
+6. Keep user creation invite-only; disable public registration. Only previously provisioned identities should sign in.
+7. Copy the Neon Auth base URL and the JWKS URL from the connected branch's Neon Auth project information.
+8. Add the base URL as both `VITE_NEON_AUTH_URL` (public browser config) and `NEON_AUTH_BASE_URL` (server-only issuer config). Add the JWKS URL as `NEON_AUTH_JWKS_URL`.
+9. Add the exact existing Neon Auth user IDs permitted to use this developer app as comma-separated `KARACTERHUB_DEVELOPER_USER_IDS`. The API intentionally rejects all users when this allowlist is empty.
+10. Keep the PostgreSQL connection string server-only as `DATABASE_URL`. Do not paste credentials into chat or commit them.
 
 ## E2B
 
@@ -37,7 +39,7 @@ Do not perform these steps in the primary Karacter Hub Vercel project or Supabas
 
 ## Before enabling real workspace operations
 
-- Complete server-side Neon session verification and developer allowlist enforcement.
+- Configure and runtime-test the server-side Neon session verification and developer allowlist against the connected project.
 - Add CSRF/origin checks and rate limits to state-changing APIs.
 - Validate sandbox ownership on every request.
 - Apply E2B timeout, resource and network policies.
