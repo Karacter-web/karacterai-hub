@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { Sandbox } from "e2b";
 import { createHash } from "node:crypto";
+import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 import { getDeveloperDatabase } from "../../../_lib/database";
 
@@ -35,7 +36,7 @@ function validCloseCode(code: number) {
     : 1000;
 }
 
-function reject(socket: import("node:net").Socket, status: number, message: string) {
+function reject(socket: Duplex, status: number, message: string) {
   if (socket.destroyed) return;
   socket.write(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n`);
   socket.destroy();
