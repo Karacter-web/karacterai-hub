@@ -200,7 +200,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
       const result=await neonAuth.signIn.email({email:email.trim(),password});
       if(result?.error) throw new Error(result.error.message ?? "Sign-in failed.");
       const authorized = await onAuthenticated();
-      if (!authorized) throw new Error("Your Neon session was created, but the developer API did not authorize it. Check the temporary access-mode setting and server-side Neon issuer/JWKS configuration.");
+      if (!authorized) throw new Error("Your email is verified, but the developer API could not validate the Neon session. Check the server-side Neon issuer and JWKS configuration.");
       go("/dashboard");
     } catch(e) { setError(e instanceof Error?e.message:"Authentication failed. Check your details and try again."); }
     finally { setBusy(false); }
