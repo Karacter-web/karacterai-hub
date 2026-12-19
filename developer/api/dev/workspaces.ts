@@ -124,7 +124,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       INNER JOIN membership ON membership.workspace_id = created.id
     `;
 
-    return res.status(201).json({ workspace: rows[0] });
+    const workspace = Array.isArray(rows) ? rows[0] : null;
+    if (!workspace) {
+      return res.status(500).json({ error: "The workspace could not be created." });
+    }
+
+    return res.status(201).json({ workspace });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (/relation .* does not exist|schema .* does not exist/i.test(message)) {
