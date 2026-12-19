@@ -34,5 +34,19 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/dev/agent.ts": {
+      "maxDuration": 60
+    },
+    "api/dev/sandboxes/**/*.ts": {
+      "maxDuration": 30
+    },
+    "api/dev/sandboxes.ts": {
+      "maxDuration": 30
+    },
+    "api/dev/*.ts": {
+      "maxDuration": 15
+    }
+  }
 }
