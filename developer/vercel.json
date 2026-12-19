@@ -47,6 +47,9 @@
     },
     "api/dev/*.ts": {
       "maxDuration": 15
+    },
+    "api/dev/sandboxes/preview-ws/**/*.ts": {
+      "maxDuration": 300
     }
   }
 }
