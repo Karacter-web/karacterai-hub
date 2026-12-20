@@ -86,11 +86,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader("Cache-Control", "private, no-store, max-age=0");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Range");
-  res.setHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
   res.setHeader("Vary", "Origin");
+  const requestOrigin = typeof req.headers.origin === "string" ? req.headers.origin : "";
+  if (requestOrigin === "https://dev.karacterhub.xyz") {
+    res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+    res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Range");
+    res.setHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
+  }
 
   const method = req.method?.toUpperCase();
   const allowedMethods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
@@ -135,6 +138,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         AND pt.port = ${port}
         AND pt.token_hash = ${tokenHash}
         AND pt.expires_at > now()
+        AND pt.revoked_at IS NULL
         AND ss.status = 'running'
         AND ss.expires_at > now()
       LIMIT 1
@@ -165,6 +169,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     if (method === "OPTIONS") {
+      if (requestOrigin !== "https://dev.karacterhub.xyz") return res.status(403).end("Origin not allowed.");
       res.setHeader("Access-Control-Max-Age", "600");
       return res.status(204).end();
     }
