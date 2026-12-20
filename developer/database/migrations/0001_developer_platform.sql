@@ -62,6 +62,22 @@ CREATE TABLE IF NOT EXISTS developer_platform.sandbox_sessions (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+
+CREATE TABLE IF NOT EXISTS developer_platform.preview_tickets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sandbox_session_id uuid NOT NULL REFERENCES developer_platform.sandbox_sessions(id) ON DELETE CASCADE,
+  issued_by_user_id uuid REFERENCES neon_auth."user"(id) ON DELETE SET NULL,
+  port integer NOT NULL CHECK (port BETWEEN 3000 AND 9999),
+  token_hash text NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS preview_tickets_session_port_expiry_idx
+  ON developer_platform.preview_tickets (sandbox_session_id, port, expires_at)
+  WHERE revoked_at IS NULL;
+
 CREATE TABLE IF NOT EXISTS developer_platform.agent_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   repository_id uuid NOT NULL REFERENCES developer_platform.repositories(id) ON DELETE CASCADE,
@@ -140,6 +156,8 @@ COMMENT ON TABLE developer_platform.repositories IS
   'Central registry of Karacter Hub-owned repositories. Repository visibility is not per-user.';
 COMMENT ON TABLE developer_platform.sandbox_sessions IS
   'Shared development sessions. created_by_user_id is audit attribution, not exclusive ownership.';
+COMMENT ON TABLE developer_platform.preview_tickets IS
+  'Short-lived capability tickets scoped to one shared sandbox session and port. Only token hashes are stored.';
 COMMENT ON TABLE developer_platform.activity_events IS
   'Shared append-only activity history attributed to the authenticated team member.';
 COMMENT ON TABLE developer_platform.integration_connections IS
