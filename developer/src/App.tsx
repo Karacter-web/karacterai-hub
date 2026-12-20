@@ -354,7 +354,7 @@ hello();
  useEffect(()=>{
   let active=true;
   (async()=>{
-   const data=await developerApi<{repositories:Array<{id:string;full_name:string;default_branch:string}>}>("/api/dev/repositories");
+   const data=await developerApi<{repositories:Array<{id:string;full_name:string;default_branch:string}>;warning?:string}>("/api/dev/repositories");
    if(!active)return;
    const items=data.repositories??[];
    setRepositories(items);
@@ -364,7 +364,7 @@ hello();
    const current=sessions.sessions?.find(item=>item.status==="running");
    if(current){setSandboxSessionId(current.id);setRepositoryId(current.repository_id);setRepositoryName(current.repository);await refreshFiles(current.id);}
    setStorageReady(items.length>0);
-   setStorageError(items.length?"":"No Karacter-web repositories are available from the platform GitHub App.");
+   setStorageError(data.warning??(items.length?"":"No Karacter-web repositories are registered yet."));
   })().catch(error=>{if(active){setStorageError(error instanceof Error?error.message:"Shared repository registry is unavailable.");setStorageReady(false);}});
   return ()=>{active=false;};
  },[]);
