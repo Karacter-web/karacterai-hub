@@ -3,7 +3,7 @@ import {
   Activity, ArrowRight, Bell, Blocks, ChevronDown, ChevronRight, CircleHelp,
   Code2, FileCode2, FilePlus2, Folder, FolderOpen, Github, HardDrive, LayoutDashboard,
   LogOut, Menu, Monitor, PanelLeftClose, Play, Plus, Settings, ShieldCheck, Sparkles,
-  Terminal, X, Eye,
+  Terminal, X,
 } from "lucide-react";
 import { isNeonAuthConfigured, neonAuth, readNeonAccessToken, readNeonSession } from "./lib/neon-auth";
 
