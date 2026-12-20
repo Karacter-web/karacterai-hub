@@ -128,7 +128,7 @@ export default function App() {
     finally { setSession(null); go("/"); notify("You have been signed out."); }
   };
 
-  const privateRoutes = ["/dashboard", "/workspace", "/activity", "/settings"];
+  const privateRoutes = ["/dashboard", "/workspace", "/activity", "/settings", "/tasks"];
   const isPrivate = privateRoutes.includes(path);
 
   if (isPrivate && !sessionChecked) return <BootScreen />;
@@ -147,6 +147,7 @@ export default function App() {
       {path === "/dashboard" && <Dashboard user={user} go={go} notify={notify}/>}
       {path === "/workspace" && <Workspace notify={notify}/>}
       {path === "/activity" && <ActivityPage/>}
+      {path === "/tasks" && <TasksPage notify={notify}/>}
       {path === "/settings" && <SettingsPage user={user} notify={notify}/>}
       {!privateRoutes.includes(path) && <Dashboard user={user} go={go} notify={notify}/>}
     </AppShell>
@@ -266,16 +267,16 @@ function SetupRequired({go}:{go:(p:string)=>void}) {
 function AppShell({children,path,go,user,signOut,mobileMenu,setMobileMenu,notify}:{
  children:ReactNode;path:string;go:(p:string)=>void;user:User;signOut:()=>Promise<void>;mobileMenu:boolean;setMobileMenu:(v:boolean)=>void;notify:(m:string)=>void;
 }) {
- const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/workspace",label:"Workspace",icon:Code2},{to:"/activity",label:"Activity",icon:Activity}];
+ const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/workspace",label:"Repositories",icon:Code2},{to:"/tasks",label:"Tasks",icon:FileCode2},{to:"/activity",label:"Activity",icon:Activity}];
  return <div className="app-shell">
   <aside className={`sidebar ${mobileMenu?"sidebar--open":""}`}>
    <div className="sidebar-brand"><Brand onClick={()=>go("/dashboard")}/><button className="sidebar-close" onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>
-   <div className="workspace-switch"><span className="workspace-avatar"><Blocks size={16}/></span><span><b>Personal room</b><small>Developer space</small></span><ChevronDown size={15}/></div>
-   <div className="nav-label">WORKSPACE</div>
+   <div className="workspace-switch"><span className="workspace-avatar"><Blocks size={16}/></span><span><b>Karacter Hub</b><small>Engineering control plane</small></span><ChevronDown size={15}/></div>
+   <div className="nav-label">INFRASTRUCTURE</div>
    <nav className="side-nav">{nav.map(item=><button key={item.to} className={`nav-item ${path===item.to?"active":""}`} onClick={()=>{go(item.to);setMobileMenu(false)}}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
    <div className="nav-label nav-label--bottom">PREFERENCES</div>
    <nav className="side-nav"><button className={`nav-item ${path==="/settings"?"active":""}`} onClick={()=>{go("/settings");setMobileMenu(false)}}><Settings size={17}/><span>Settings</span></button><button className="nav-item" onClick={()=>notify("Help and support are coming soon.")}><CircleHelp size={17}/><span>Help & support</span></button></nav>
-   <div className="sidebar-bottom"><div className="user-card"><div className="user-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><span className="user-details"><b>{user.name||"Developer"}</b><small>{user.email||"Member account"}</small></span><button className="more-button" onClick={()=>void signOut()} aria-label="Sign out"><LogOut size={16}/></button></div><div className="sidebar-version">BUILDING BLOCKS <span>·</span> PRIVATE BETA</div></div>
+   <div className="sidebar-bottom"><div className="user-card"><div className="user-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><span className="user-details"><b>{user.name||"Developer"}</b><small>{user.email||"Member account"}</small></span><button className="more-button" onClick={()=>void signOut()} aria-label="Sign out"><LogOut size={16}/></button></div><div className="sidebar-version">KARACTER HUB <span>·</span> INTERNAL</div></div>
   </aside>
   {mobileMenu&&<button className="mobile-scrim" onClick={()=>setMobileMenu(false)} aria-label="Close navigation"/>}
   <div className="main-column">
@@ -302,11 +303,11 @@ function Dashboard({user,go,notify}:{user:User;go:(p:string)=>void;notify:(m:str
  },[]);
  const firstName=(user.name||user.email?.split("@")[0]||"developer").split(/[ ._-]/)[0];
  return <div className="dashboard-page">
-  <PageHeading eyebrow="YOUR SPACE" title={`Good to see you, ${firstName}.`} description="Your ideas, tools and experiments have a place to land." action={<button className="outline-button" onClick={()=>notify("Your workspace is ready for its first session.")}>Quick guide <ArrowRight size={14}/></button>}/>
-  <section className="welcome-panel"><div className="welcome-content"><div className="welcome-tag"><Sparkles size={14}/> YOUR NEXT BUILD STARTS HERE</div><h2>Make room for<br/><em>what's next.</em></h2><p>Open your workspace, explore an idea and turn small experiments into something real.</p><button className="primary-button" onClick={()=>go("/workspace")}>Open workspace <ArrowRight size={16}/></button></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-cube cube-back"/><div className="art-cube cube-front"><Blocks size={48}/></div><span className="art-spark spark-a">✳</span><span className="art-spark spark-b">✦</span><span className="art-label">IDEAS IN MOTION</span></div></section>
-  <div className="section-heading"><div><div className="eyebrow">AT A GLANCE</div><h2>Your room, at a glance</h2></div><span className="muted-meta">JUST YOU, FOR NOW</span></div>
-  <div className="stats-grid"><StatCard icon={<Code2/>} label="Workspaces" value="01" detail="Your personal environment" tone="violet"/><StatCard icon={<Activity/>} label="Recent activity" value="—" detail="Activity will appear here" tone="mint"/><StatCard icon={<HardDrive/>} label="Storage" value="Ready" detail="Sandbox connection pending" tone="amber"/></div>
-  <div className="dashboard-lower"><section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Your latest work will show up here.</p></div><button className="subtle-link" onClick={()=>go("/activity")}>View all <ArrowRight size={14}/></button></div>{recentLoading?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>Loading activity…</b><p>Your latest workspace events are being fetched.</p></div></div>:recentEvents.length===0?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>A clean slate.</b><p>When you start building, your activity will appear here.</p></div></div>:<div className="dashboard-activity-list">{recentEvents.map(event=><div className="dashboard-activity-row" key={event.id}><span className="dashboard-activity-dot"/><div><b>{activityLabel(event.event_type)}</b><small>{event.project_name||event.workspace_name||"Personal room"}</small></div><time>{new Date(event.created_at).toLocaleDateString()}</time></div>)}</div>}</section><section className="panel shortcuts-panel"><div className="panel-heading"><div><h3>Quick actions</h3><p>Pick up where curiosity takes you.</p></div></div><Shortcut icon={<Code2/>} title="Open workspace" description="Editor, files and terminal" onClick={()=>go("/workspace")}/><Shortcut icon={<Plus/>} title="New project" description="Start something from scratch" onClick={()=>notify("Project creation is coming soon.")}/><Shortcut icon={<Settings/>} title="Preferences" description="Manage your account" onClick={()=>go("/settings")}/></section></div>
+  <PageHeading eyebrow="KARACTER HUB INFRASTRUCTURE" title={`Good to see you, ${firstName}.`} description="Shared repositories, engineering tasks, development sessions and operational history." action={<button className="outline-button" onClick={()=>notify("Your workspace is ready for its first session.")}>Quick guide <ArrowRight size={14}/></button>}/>
+  <section className="welcome-panel"><div className="welcome-content"><div className="welcome-tag"><Sparkles size={14}/> SHARED ENGINEERING CONTROL PLANE</div><h2>Make room for<br/><em>what's next.</em></h2><p>Choose any Karacter Hub repository, inspect its development state, and coordinate agent-assisted engineering work.</p><button className="primary-button" onClick={()=>go("/workspace")}>Open workspace <ArrowRight size={16}/></button></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-cube cube-back"/><div className="art-cube cube-front"><Blocks size={48}/></div><span className="art-spark spark-a">✳</span><span className="art-spark spark-b">✦</span><span className="art-label">IDEAS IN MOTION</span></div></section>
+  <div className="section-heading"><div><div className="eyebrow">AT A GLANCE</div><h2>Infrastructure overview</h2></div><span className="muted-meta">SHARED TEAM VIEW</span></div>
+  <div className="stats-grid"><StatCard icon={<Code2/>} label="Repositories" value="—" detail="Connected GitHub repositories" tone="violet"/><StatCard icon={<Activity/>} label="Engineering tasks" value="—" detail="Shared task queue" tone="mint"/><StatCard icon={<HardDrive/>} label="Development sessions" value="—" detail="Shared E2B environments" tone="amber"/></div>
+  <div className="dashboard-lower"><section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Latest actions across the Karacter Hub team.</p></div><button className="subtle-link" onClick={()=>go("/activity")}>View all <ArrowRight size={14}/></button></div>{recentLoading?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>Loading activity…</b><p>Your latest workspace events are being fetched.</p></div></div>:recentEvents.length===0?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>A clean slate.</b><p>When you start building, your activity will appear here.</p></div></div>:<div className="dashboard-activity-list">{recentEvents.map(event=><div className="dashboard-activity-row" key={event.id}><span className="dashboard-activity-dot"/><div><b>{activityLabel(event.event_type)}</b><small>{event.repository_name||event.actor_email||"Karacter Hub infrastructure"}</small></div><time>{new Date(event.created_at).toLocaleDateString()}</time></div>)}</div>}</section><section className="panel shortcuts-panel"><div className="panel-heading"><div><h3>Quick actions</h3><p>Pick up where curiosity takes you.</p></div></div><Shortcut icon={<Code2/>} title="Open workspace" description="Editor, files and terminal" onClick={()=>go("/workspace")}/><Shortcut icon={<Plus/>} title="Engineering tasks" description="View and create shared work items" onClick={()=>go("/tasks")}/><Shortcut icon={<Settings/>} title="Preferences" description="Manage your account" onClick={()=>go("/settings")}/></section></div>
  </div>;
 }
 
@@ -568,6 +569,21 @@ function activityLabel(eventType:string) {
   "workspace.created":"Created a workspace",
  };
  return labels[eventType] || eventType.replace(/[._]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+}
+
+type SharedTask={id:string;title:string;description:string|null;status:string;priority:string;repository:string|null;requested_by_email:string|null;created_at:string};
+function TasksPage({notify}:{notify:(m:string)=>void}){
+ const [tasks,setTasks]=useState<SharedTask[]>([]);
+ const [title,setTitle]=useState("");
+ const [description,setDescription]=useState("");
+ const [priority,setPriority]=useState("normal");
+ const [loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{tasks:SharedTask[]}>("/api/dev/tasks");setTasks(data.tasks??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared tasks.");}finally{setLoading(false);}},[]);
+ useEffect(()=>{void load();},[load]);
+ async function createTask(event:FormEvent){event.preventDefault();if(!title.trim()||busy)return;setBusy(true);try{await developerApi("/api/dev/tasks",{method:"POST",body:JSON.stringify({title,description,priority})});setTitle("");setDescription("");setPriority("normal");await load();notify("Shared engineering task created.");}catch(e){notify(e instanceof Error?e.message:"Task creation failed.");}finally{setBusy(false);}}
+ return <div className="simple-page"><PageHeading eyebrow="SHARED ENGINEERING QUEUE" title="Tasks" description="One task queue for all Karacter Hub team members and agent runs."/><section className="panel settings-panel"><div className="panel-heading"><div><h3>Create a task</h3><p>Record an audit, fix, investigation or improvement.</p></div></div><form className="auth-form" onSubmit={createTask}><label htmlFor="task-title">Task title</label><input id="task-title" value={title} onChange={e=>setTitle(e.target.value)} maxLength={240} required placeholder="e.g. Audit authentication flow"/><label htmlFor="task-description">Details</label><textarea id="task-description" value={description} onChange={e=>setDescription(e.target.value)} rows={3} placeholder="Scope, expected outcome and constraints"/><label htmlFor="task-priority">Priority</label><select id="task-priority" value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select><button className="primary-button" type="submit" disabled={busy||!title.trim()}>{busy?"Creating…":"Add shared task"} <ArrowRight size={15}/></button></form></section><section className="panel activity-feed-panel"><div className="panel-heading"><div><h3>Team task queue</h3><p>Visible to every authorized team member.</p></div><button className="subtle-link" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button></div>{loading?<div className="activity-state">Loading shared tasks…</div>:error?<div className="activity-state activity-error">{error}</div>:tasks.length===0?<div className="empty-page-panel"><h3>No tasks recorded.</h3><p>Create the first engineering task above.</p></div>:<div className="activity-feed">{tasks.map(task=><div className="activity-feed-row" key={task.id}><span className="activity-feed-icon"><FileCode2 size={16}/></span><div className="activity-feed-copy"><b>{task.title}</b><small>{[task.repository,task.requested_by_email,task.description].filter(Boolean).join(" · ")}</small></div><span className="status-chip">{task.status.replace("_"," ").toUpperCase()}</span></div>)}</div>}</section></div>;
 }
 
 function ActivityPage() {
