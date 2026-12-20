@@ -2,6 +2,13 @@
 
 ## Required identity tests
 
+- Email/password sign-in is disabled at the Neon provider level and absent from the UI.
+- Email OTP is the only email sign-in path; no password, registration or magic-link path is exposed.
+- OTP requests are issued only for existing, verified, non-banned Neon team records, with a generic outward response for unknown addresses.
+- The approved GitHub identity is exactly `Karacter-web` (account ID `202744330`, email `karacterbhad@gmail.com`).
+- A different GitHub account cannot access any private API, even if it obtains a Neon Auth session.
+- Verify whether Managed Better Auth blocks all unapproved social identity creation before calling the identity/session behavior fully restricted; see limitation in the PR description.
+
 - Neon sign-up is disabled at the provider configuration level.
 - Only pre-provisioned Neon Auth users can authenticate.
 - JWT signature, issuer, algorithm, expiry and subject are validated server-side.
