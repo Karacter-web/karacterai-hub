@@ -128,7 +128,7 @@ export default function App() {
     finally { setSession(null); go("/"); notify("You have been signed out."); }
   };
 
-  const privateRoutes = ["/dashboard", "/workspace", "/activity", "/settings", "/tasks"];
+  const privateRoutes = ["/dashboard", "/workspace", "/activity", "/settings", "/tasks", "/sessions"];
   const isPrivate = privateRoutes.includes(path);
 
   if (isPrivate && !sessionChecked) return <BootScreen />;
@@ -148,6 +148,7 @@ export default function App() {
       {path === "/workspace" && <Workspace notify={notify}/>}
       {path === "/activity" && <ActivityPage/>}
       {path === "/tasks" && <TasksPage notify={notify}/>}
+      {path === "/sessions" && <SessionsPage/>}
       {path === "/settings" && <SettingsPage user={user} notify={notify}/>}
       {!privateRoutes.includes(path) && <Dashboard user={user} go={go} notify={notify}/>}
     </AppShell>
@@ -267,7 +268,7 @@ function SetupRequired({go}:{go:(p:string)=>void}) {
 function AppShell({children,path,go,user,signOut,mobileMenu,setMobileMenu,notify}:{
  children:ReactNode;path:string;go:(p:string)=>void;user:User;signOut:()=>Promise<void>;mobileMenu:boolean;setMobileMenu:(v:boolean)=>void;notify:(m:string)=>void;
 }) {
- const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/workspace",label:"Repositories",icon:Code2},{to:"/tasks",label:"Tasks",icon:FileCode2},{to:"/activity",label:"Activity",icon:Activity}];
+ const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/workspace",label:"Repositories",icon:Code2},{to:"/tasks",label:"Tasks",icon:FileCode2},{to:"/sessions",label:"Sessions",icon:HardDrive},{to:"/activity",label:"Activity",icon:Activity}];
  return <div className="app-shell">
   <aside className={`sidebar ${mobileMenu?"sidebar--open":""}`}>
    <div className="sidebar-brand"><Brand onClick={()=>go("/dashboard")}/><button className="sidebar-close" onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>
@@ -571,6 +572,14 @@ function activityLabel(eventType:string) {
   "agent.validation.completed":"Agent completed validation",
  };
  return labels[eventType] || eventType.replace(/[._]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+}
+
+type SharedSession={id:string;repository_id:string;repository:string;provider_sandbox_id:string|null;status:string;created_by_user_id:string|null;created_by_email:string|null;started_at:string|null;expires_at:string|null;stopped_at:string|null;created_at:string};
+function SessionsPage(){
+ const [sessions,setSessions]=useState<SharedSession[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
+ const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{sessions:SharedSession[]}>("/api/dev/sandboxes");setSessions(data.sessions??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared sessions.");}finally{setLoading(false);}},[]);
+ useEffect(()=>{void load();},[load]);
+ return <div className="simple-page"><PageHeading eyebrow="SHARED DEVELOPMENT ENVIRONMENTS" title="Sessions" description="E2B sessions are shared infrastructure. The creator is recorded for accountability, not ownership." action={<button className="outline-button" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button>}/><section className="panel activity-feed-panel"><div className="panel-heading"><div><h3>Development session history</h3><p>All team members can inspect the same session list.</p></div><span className="status-chip">{sessions.length} RECORDS</span></div>{loading?<div className="activity-state">Loading sessions…</div>:error?<div className="activity-state activity-error">{error}</div>:sessions.length===0?<div className="empty-page-panel"><h3>No development sessions yet.</h3><p>Open a repository and start an E2B session to create the first record.</p></div>:<div className="activity-feed">{sessions.map(session=><div className="activity-feed-row" key={session.id}><span className="activity-feed-icon"><HardDrive size={16}/></span><div className="activity-feed-copy"><b>{session.repository}</b><small>{[session.created_by_email?`Started by ${session.created_by_email}`:null,session.started_at?new Date(session.started_at).toLocaleString():null,session.expires_at?`Expires ${new Date(session.expires_at).toLocaleString()}`:null].filter(Boolean).join(" · ")}</small></div><span className="status-chip">{session.status.toUpperCase()}</span></div>)}</div>}</section></div>;
 }
 
 type SharedTask={id:string;title:string;description:string|null;status:string;priority:string;repository:string|null;requested_by_email:string|null;created_at:string};
