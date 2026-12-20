@@ -1,45 +1,51 @@
-# Build and Security Validation Plan
+# Building Blocks Validation Plan
 
-## Current build gate
+## Required identity tests
 
-The isolated app is validated from `developer/` only:
+- Neon sign-up is disabled at the provider configuration level.
+- Only pre-provisioned Neon Auth users can authenticate.
+- JWT signature, issuer, algorithm, expiry and subject are validated server-side.
+- The JWT subject resolves to an existing Neon user with verified email and no active ban.
+- Email OTP sign-in and the requirement for a fresh OTP on every new authentication are verified separately; do not treat email verification-once as proof of per-login OTP.
+- GitHub OAuth callback returns to the application and cannot create or authorize an account outside the pre-provisioned Neon team directory.
+- Expired/revoked sessions fail both frontend refresh and every protected API request.
 
-1. `npm install --no-audit --no-fund`
-2. `npm run typecheck`
-3. `npm run build`
+## Shared control-plane tests
 
-The GitHub Actions workflow `.github/workflows/developer-platform.yml` runs these checks when developer-platform files change.
+- All authorized team accounts see the same repository registry, task queue, development sessions, agent runs and activity history.
+- Account A can see a task/session created by Account B; actor attribution remains accurate.
+- No API query filters shared resources by `owner_user_id`, personal workspace membership or personal project ownership.
+- All repository and sandbox identifiers are validated against the central registry server-side.
+- Read-only agent audits work across each registered repository.
+- Repository writes, pull-request changes and deployment actions require explicit approval and are audited.
+- Concurrent sessions against one repository have a defined coordination/locking strategy.
 
-## Manual QA after a preview deployment
+## Database migration tests
 
-- Public landing route renders without a Neon connection.
-- Logo routes to `/auth`; Start displays the Coming Soon notice.
-- Email/password and GitHub login are only enabled after Neon Auth is configured.
-- No sign-up UI is present.
-- Unauthenticated visitors are redirected away from the client-side dashboard/workspace routes.
-- Mobile navigation opens, closes and routes correctly.
-- Workspace loads or creates only the signed-in user's workspace and project.
-- Sandbox start/stop, terminal, file read/write and preview-ticket controls show clear errors when server configuration is absent.
-- Unauthorized users cannot access another user's projects or sandbox sessions.
+- Apply `database/migrations/0001_developer_platform.sql` to a disposable Neon branch first.
+- Verify every table, foreign key, unique constraint and index.
+- Verify the migration touches only `developer_platform`; do not modify `neon_auth` or `public`.
+- Do not apply to the development parent branch until API/UI migration is complete and reviewed.
 
-## Explicitly not validated yet
+## Frontend, routing and security tests
 
-- Real Neon authentication, GitHub OAuth callback and trusted-origin behavior against the connected project.
-- Live API request using the verified JWKS URL and issuer against a signed-in Neon session.
-- Runtime allowlist testing using explicitly approved Neon user IDs.
-- Local login flow until localhost is added to Neon Auth trusted origins.
-- Neon schema and migration application on an isolated development branch (migration is prepared but unapplied).
-- Live workspace/project database calls against the isolated branch.
-- E2B template build, sandbox lifecycle, 30-second command timeout, output cap, file size/path/symlink rules and cleanup.
-- Preview ticket expiration and replay behavior, SHA-256 ticket storage, HTTP proxy auth header, streamed 4 MB body cap, MIME/path rewrites.
-- JSON/text preview requests preserve method, content type, body and authorization headers within the 2 MB request cap; multipart is not supported.
-- Vercel function maxDuration settings are accepted by the selected deployment plan.
-- Preview WebSockets/HMR (not implemented).
-- Gemini agent works only for an allowlisted Neon identity with an owned active E2B session.
-- Read-only mode exposes file listing/reading and predefined checks, but no write-file or arbitrary shell tools.
-- Edit mode exposes bounded file writes and 15-second shell commands only inside the disposable sandbox.
-- Google API key is never included in client bundles, HTTP responses or E2B environment variables.
-- Agent stops after at most four model/tool steps and bounded output is returned to the model.
-- GitHub App permissions and repository actions.
-- Vercel project isolation, custom domain and deployment protection.
-- End-to-end security review.
+- Direct navigation and refresh work for every explicit route.
+- Unknown paths render a real 404, not the dashboard.
+- OAuth callback behavior is verified in a deployed preview.
+- Private API responses are no-store and carry appropriate security headers.
+- CSP is tested against auth, fonts, assets, API calls, OAuth redirects and sandbox preview before production enforcement.
+- HSTS, nosniff, frame denial, referrer policy and permissions policy are present on the developer deployment.
+
+## Execution and audit tests
+
+- E2B sessions are shared control-plane resources with actor attribution, not personal sandbox ownership.
+- Sandbox lifecycle, command limits, file path/symlink rules, output caps, expiry and cleanup are verified.
+- Agent read-only mode cannot write files or execute arbitrary commands.
+- Edit mode and remote repository writes are approval-gated.
+- Agent runs, task state changes, session lifecycle events and repository actions appear in shared activity history.
+- GitHub App installation is restricted to the approved Karacter Hub repositories.
+- Vercel project integration is limited to the intended developer project and approved deployment actions.
+
+## Current validation status
+
+The current main-branch frontend/API still implements personal workspaces and per-user resource filtering. The replacement schema is a target definition, not yet applied. The React/Vite SPA's client route guard is not a security boundary. The current Vercel headers do not yet include CSP. Do not call this application production-ready until the shared-model API/UI refactor and the tests above pass.
