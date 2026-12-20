@@ -14,6 +14,11 @@ The five (and future) Karacter Hub repositories must be represented in a central
 
 ## Identity and authorization
 
+- Primary sign-in is passwordless email OTP. Email/password and magic-link authentication are disabled in the connected Neon development branch; the frontend contains no password field or registration route.
+- OTP requests are preflighted against existing, verified, non-banned Neon team records. The browser receives a generic response so the endpoint does not disclose whether an email is in the internal directory.
+- The existing GitHub OAuth identity is the only approved GitHub identity: login `Karacter-web`, GitHub numeric account ID `202744330`, verified email `karacterbhad@gmail.com`. The corresponding existing Neon Auth account link was verified in `neon_auth.account`.
+- Private API authorization permits existing credential-backed Neon accounts for OTP sign-in and the one exact pre-linked GitHub account. A newly created GitHub-only Neon user does not pass the API identity check.
+
 - Neon Managed Auth is the identity provider and `neon_auth."user"` is the authoritative internal team-member directory.
 - Public sign-up is disabled. Accounts are provisioned by the platform owner; an arbitrary authenticated public user must not be able to create an account.
 - Email OTP remains required as the email ownership / sign-in verification mechanism. GitHub OAuth is an additional sign-in method, not a way around the internal Neon account requirement.
@@ -57,13 +62,15 @@ Read-only inspection of Neon project `karacter-hub-dev`:
 - The previous migration was not applied.
 
 Authentication settings were corrected on this Neon development branch during this task:
-- email/password authentication remains enabled;
+- email/password authentication is disabled;
 - public sign-up is disabled;
-- email OTP remains the configured verification method;
-- email verification is required;
-- verification email on sign-in is enabled;
-- automatic sign-in after verification is disabled;
+- magic-link authentication is disabled;
+- passwordless email OTP sign-in is implemented through the Neon Email OTP API;
+- email verification remains required;
+- automatic sign-in after email verification is disabled;
 - session revocation on password reset remains enabled.
+
+The live Neon user directory currently has two email-verified users: `karacterbhad@gmail.com` and `cryptovestbot@gmail.com`. `karacterhub@outlook.com` was not present as an email-verified Neon user during this inspection, so it is not hardcoded or assumed to exist.
 
 Important distinction: the above configuration requests verification when an account is unverified. It does **not by itself prove that every login by an already-verified account receives a fresh OTP**. That stricter requirement must be implemented and tested as an explicit sign-in challenge. The GitHub OAuth flow must be checked against the same internal-account policy.
 
