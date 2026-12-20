@@ -124,6 +124,14 @@ CREATE TABLE IF NOT EXISTS developer_platform.activity_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+
+CREATE TABLE IF NOT EXISTS developer_platform.otp_rate_limits (
+  key_hash text PRIMARY KEY CHECK (length(key_hash) = 64),
+  request_count integer NOT NULL DEFAULT 0 CHECK (request_count >= 0),
+  window_started_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS developer_platform.platform_settings (
   setting_key text PRIMARY KEY CHECK (length(btrim(setting_key)) BETWEEN 1 AND 120),
   setting_value jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(setting_value) = 'object'),
@@ -160,6 +168,7 @@ COMMENT ON TABLE developer_platform.preview_tickets IS
   'Short-lived capability tickets scoped to one shared sandbox session and port. Only token hashes are stored.';
 COMMENT ON TABLE developer_platform.activity_events IS
   'Shared append-only activity history attributed to the authenticated team member.';
+COMMENT ON TABLE developer_platform.otp_rate_limits IS 'Hashed rolling-window counters for OTP abuse prevention; no email address or IP is stored.';
 COMMENT ON TABLE developer_platform.integration_connections IS
   'Platform-level integrations. Store secret-manager references, never raw credentials.';
 
