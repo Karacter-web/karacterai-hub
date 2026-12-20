@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, errors as joseErrors, jwtVerify } from "jose";
+import { DatabaseNotConfiguredError, getDeveloperDatabase } from "./database";
 
 type HeaderValue = string | string[] | undefined;
 
@@ -83,6 +84,42 @@ export async function authenticateDeveloper(
       return { ok: false, status: 401, error: "The sign-in session is invalid or expired." };
     }
 
+
+    // The Neon Auth user directory is the internal team-member registry.
+    // A signed JWT for a deleted, unverified or banned account is not sufficient.
+    let sql: ReturnType<typeof getDeveloperDatabase>;
+    try {
+      sql = getDeveloperDatabase();
+      const members = await sql`
+        SELECT id
+        FROM neon_auth."user"
+        WHERE id = ${payload.sub}::uuid
+          AND "emailVerified" = true
+          AND COALESCE(banned, false) = false
+          AND ("banExpires" IS NULL OR "banExpires" <= now())
+        LIMIT 1
+      `;
+      if (!Array.isArray(members) || members.length === 0) {
+        return {
+          ok: false,
+          status: 403,
+          error: "This account is not an active, verified Karacter Hub team account.",
+        };
+      }
+    } catch (error) {
+      if (error instanceof DatabaseNotConfiguredError) {
+        return {
+          ok: false,
+          status: 503,
+          error: "The internal team directory is not configured.",
+        };
+      }
+      return {
+        ok: false,
+        status: 503,
+        error: "The internal team directory could not be checked.",
+      };
+    }
 
     return { ok: true, user: { id: payload.sub } };
   } catch (error) {
