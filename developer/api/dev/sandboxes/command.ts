@@ -56,17 +56,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(500).json({ error: "Unable to initialize developer storage." });
   }
 
-  let session: { provider_sandbox_id: string; project_id: string; workspace_id: string } | undefined;
+  let session: { provider_sandbox_id: string; repository_id: string } | undefined;
   try {
     const rows = await sql`
-      SELECT ss.provider_sandbox_id, ss.project_id, p.workspace_id
+      SELECT ss.provider_sandbox_id, ss.repository_id
       FROM developer_platform.sandbox_sessions AS ss
-      INNER JOIN developer_platform.projects AS p ON p.id = ss.project_id
-      INNER JOIN developer_platform.workspace_members AS wm ON wm.workspace_id = p.workspace_id
       WHERE ss.id = ${input.sessionId}::uuid
-        AND ss.owner_user_id = ${auth.user.id}::uuid
-        AND wm.user_id = ${auth.user.id}::uuid
-        AND wm.membership_role IN ('owner', 'editor')
         AND ss.status = 'running'
         AND ss.expires_at > now()
       LIMIT 1
@@ -104,11 +99,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     await sql`
       INSERT INTO developer_platform.activity_events (
-        workspace_id, project_id, actor_user_id, event_type,
+        repository_id, sandbox_session_id, actor_user_id, event_type,
         resource_type, resource_id, metadata
       )
       VALUES (
-        ${session.workspace_id}::uuid, ${session.project_id}::uuid,
+        ${session.repository_id}::uuid, ${input.sessionId}::uuid,
         ${auth.user.id}::uuid, 'sandbox.command.completed',
         'sandbox_session', ${input.sessionId},
         ${JSON.stringify({ exitCode: result.exitCode, outputTruncated: clipped })}::jsonb

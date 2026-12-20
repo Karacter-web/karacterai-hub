@@ -1,4 +1,5 @@
 import { Sandbox } from "e2b";
+import { getInstallationTokenForClone } from "./github";
 
 export const SANDBOX_TIMEOUT_MS = 20 * 60 * 1_000;
 export const COMMAND_TIMEOUT_MS = 30 * 1_000;
@@ -20,37 +21,34 @@ export function getE2BTemplateId(): string {
 }
 
 export async function createWorkspaceSandbox(input: {
-  ownerUserId: string;
-  workspaceId: string;
-  projectId: string;
+  actorUserId: string;
+  repositoryFullName: string;
 }) {
   const templateId = getE2BTemplateId();
   const allowInternetAccess = process.env.E2B_ALLOW_INTERNET_ACCESS === "true";
+  const [owner, name] = input.repositoryFullName.split("/");
+  if (!owner || !name || owner.toLowerCase() !== "karacter-web") {
+    throw new Error("Only Karacter-web repositories can be opened.");
+  }
+  const token = await getInstallationTokenForClone();
   const sandbox = await Sandbox.create(templateId, {
     timeoutMs: SANDBOX_TIMEOUT_MS,
     allowInternetAccess,
     metadata: {
       application: "building-blocks",
-      ownerUserId: input.ownerUserId,
-      workspaceId: input.workspaceId,
-      projectId: input.projectId,
+      repository: input.repositoryFullName,
+      createdByUserId: input.actorUserId,
     },
   });
 
   try {
-    await sandbox.files.makeDir("/workspace");
-    await sandbox.files.write(
-      "/workspace/README.md",
-      "# Building Blocks project\n\nYour files run inside an isolated E2B sandbox.\n",
+    const clone = await sandbox.commands.run(
+      `git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" clone --depth 1 https://github.com/${owner}/${name}.git /workspace && git -C /workspace remote set-url origin https://github.com/${owner}/${name}.git && git -C /workspace status --short --branch`,
+      { timeoutMs: 120_000, retainOutput: false, envs: { GITHUB_TOKEN: token } },
     );
-    await sandbox.files.write(
-      "/workspace/index.ts",
-      'function hello() {\n  return "Hello from Building Blocks";\n}\n\nconsole.log(hello());\n',
-    );
-    await sandbox.files.write(
-      "/workspace/package.json",
-      JSON.stringify({ name: "building-blocks-project", private: true, type: "module", scripts: { start: "node index.ts" } }, null, 2) + "\n",
-    );
+    if (clone.exitCode !== 0) {
+      throw new Error("The selected GitHub repository could not be cloned into E2B.");
+    }
     return sandbox;
   } catch (error) {
     await sandbox.kill().catch(() => undefined);

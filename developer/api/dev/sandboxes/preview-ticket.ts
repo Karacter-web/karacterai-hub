@@ -56,12 +56,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const rows = await sql`
       SELECT ss.id
       FROM developer_platform.sandbox_sessions AS ss
-      INNER JOIN developer_platform.projects AS p ON p.id = ss.project_id
-      INNER JOIN developer_platform.workspace_members AS wm ON wm.workspace_id = p.workspace_id
       WHERE ss.id = ${input.sessionId}::uuid
-        AND ss.owner_user_id = ${auth.user.id}::uuid
-        AND wm.user_id = ${auth.user.id}::uuid
-        AND wm.membership_role IN ('owner', 'editor', 'viewer')
         AND ss.status = 'running'
         AND ss.expires_at > now()
       LIMIT 1
@@ -75,7 +70,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     await sql`
       INSERT INTO developer_platform.preview_tickets (
-        sandbox_session_id, user_id, port, token_hash, expires_at
+        sandbox_session_id, issued_by_user_id, port, token_hash, expires_at
       )
       VALUES (
         ${input.sessionId}::uuid, ${auth.user.id}::uuid,

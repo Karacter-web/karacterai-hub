@@ -172,38 +172,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   let sandboxId: string | undefined;
-  let projectId: string | undefined;
-  let workspaceId: string | undefined;
+  let repositoryId: string | undefined;
   try {
     const rows = await sql`
-      SELECT ss.provider_sandbox_id, ss.project_id, p.workspace_id
+      SELECT ss.provider_sandbox_id, ss.repository_id
       FROM developer_platform.sandbox_sessions AS ss
-      INNER JOIN developer_platform.projects AS p ON p.id = ss.project_id
-      INNER JOIN developer_platform.workspace_members AS wm ON wm.workspace_id = p.workspace_id
       WHERE ss.id = ${input.sessionId}::uuid
-        AND ss.owner_user_id = ${auth.user.id}::uuid
-        AND wm.user_id = ${auth.user.id}::uuid
-        AND wm.membership_role IN ('owner', 'editor')
         AND ss.status = 'running'
         AND ss.expires_at > now()
       LIMIT 1
     `;
     const session = Array.isArray(rows)
-      ? rows[0] as { provider_sandbox_id: string; project_id: string; workspace_id: string } | undefined
+      ? rows[0] as { provider_sandbox_id: string; repository_id: string } | undefined
       : undefined;
     sandboxId = session?.provider_sandbox_id;
-    projectId = session?.project_id;
-    workspaceId = session?.workspace_id;
+    repositoryId = session?.repository_id;
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (/relation .* does not exist|schema .* does not exist/i.test(message)) {
       return res.status(503).json({ error: "Developer storage has not been initialized.", code: "DATABASE_SCHEMA_NOT_READY" });
     }
-    return res.status(500).json({ error: "Unable to validate sandbox access." });
+    return res.status(500).json({ error: "Unable to validate shared sandbox access." });
   }
 
-  if (!sandboxId || !projectId || !workspaceId) {
-    return res.status(404).json({ error: "Sandbox session not found, expired or access denied." });
+  if (!sandboxId || !repositoryId) {
+    return res.status(404).json({ error: "Shared sandbox session not found or expired." });
   }
 
   let sandbox: Sandbox;
@@ -213,14 +206,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(502).json({ error: "The isolated sandbox is unavailable." });
   }
 
+  const selectedModel = process.env.GOOGLE_GENERATIVE_AI_MODEL!.trim();
+  let agentRunId: string;
+  try {
+    const runRows = await sql`
+      INSERT INTO developer_platform.agent_runs (
+        repository_id, sandbox_session_id, requested_by_user_id, provider, model, status, prompt, started_at
+      ) VALUES (
+        ${repositoryId}::uuid, ${input.sessionId}::uuid, ${auth.user.id}::uuid,
+        'google', ${selectedModel}, 'running', ${input.prompt}, now()
+      ) RETURNING id
+    `;
+    const run = Array.isArray(runRows) ? runRows[0] as { id: string } | undefined : undefined;
+    if (!run?.id) throw new Error("Agent run record was not created.");
+    agentRunId = run.id;
+  } catch {
+    return res.status(503).json({ error: "Agent run history is not available." });
+  }
   const activity = async (eventType: string, resourceType: string, resourceId: string, metadata: Record<string, unknown> = {}) => {
     await sql`
       INSERT INTO developer_platform.activity_events (
-        workspace_id, project_id, actor_user_id, event_type,
+        repository_id, sandbox_session_id, agent_run_id, actor_user_id, event_type,
         resource_type, resource_id, metadata
       )
       VALUES (
-        ${workspaceId}::uuid, ${projectId}::uuid, ${auth.user.id}::uuid,
+        ${repositoryId}::uuid, ${input.sessionId}::uuid, ${agentRunId}::uuid, ${auth.user.id}::uuid,
         ${eventType}, ${resourceType}, ${resourceId},
         ${JSON.stringify(metadata)}::jsonb
       )
@@ -343,7 +353,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   ];
 
   const instructions = [
-    "You are the Building Blocks coding agent operating inside one user's isolated E2B development sandbox.",
+    "You are the Building Blocks coding agent operating inside a shared Karacter Hub E2B development session. Every team member is authorized to inspect and operate this shared session; the authenticated actor is recorded for audit.",
     "Project file tools are restricted to /workspace. Shell commands start in /workspace inside a disposable E2B VM; do not read or write outside the project directory. Never claim you inspected, changed, or tested something unless a tool result confirms it.",
     "Start by inspecting the project files relevant to the task. Make small, coherent changes and run the most relevant validation scripts.",
     "Do not read .env files, private keys, credentials, .git internals, or secret material. Do not attempt to access production databases, the primary Karacter Hub Supabase project, user data, or external services.",
@@ -357,7 +367,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let responseStarted = false;
   try {
     const result = streamText({
-      model: google(process.env.GOOGLE_GENERATIVE_AI_MODEL!.trim()),
+      model: google(selectedModel),
       instructions,
       messages,
       tools,
@@ -374,8 +384,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     for await (const textChunk of result.textStream) {
       res.write(textChunk);
     }
+    await sql`UPDATE developer_platform.agent_runs SET status='completed',finished_at=now(),updated_at=now() WHERE id=${agentRunId}::uuid`;
+    await activity("agent.run.completed","agent_run",agentRunId);
     res.end();
   } catch {
+    await sql`UPDATE developer_platform.agent_runs SET status='failed',finished_at=now(),updated_at=now() WHERE id=${agentRunId}::uuid`.catch(()=>undefined);
+    await activity("agent.run.failed","agent_run",agentRunId);
     if (!responseStarted) {
       return res.status(502).json({ error: "The coding agent could not complete this request." });
     }

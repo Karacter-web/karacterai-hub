@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity, ArrowRight, Bell, Blocks, ChevronDown, ChevronRight, CircleHelp,
-  Code2, FileCode2, FilePlus2, Folder, FolderOpen, Github, HardDrive, LayoutDashboard,
+  Code2, FileCode2, FilePlus2, Folder, FolderOpen, HardDrive, LayoutDashboard,
   LogOut, Menu, Monitor, PanelLeftClose, Play, Plus, Settings, ShieldCheck, Sparkles,
-  Terminal, X, Eye,
+  Terminal, X,
 } from "lucide-react";
 import { isNeonAuthConfigured, neonAuth, readNeonAccessToken, readNeonSession } from "./lib/neon-auth";
 
@@ -128,7 +128,7 @@ export default function App() {
     finally { setSession(null); go("/"); notify("You have been signed out."); }
   };
 
-  const privateRoutes = ["/dashboard", "/workspace", "/activity", "/settings"];
+  const privateRoutes = ["/dashboard", "/repositories", "/workspace", "/sandboxes", "/agents", "/integrations", "/activity", "/settings", "/tasks", "/sessions"];
   const isPrivate = privateRoutes.includes(path);
 
   if (isPrivate && !sessionChecked) return <BootScreen />;
@@ -139,13 +139,19 @@ export default function App() {
     return <BootScreen />;
   }
   if (path === "/" || path === "") return <><Landing go={go} notify={notify}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
+  if (!privateRoutes.includes(path)) return <><main className="simple-page"><PageHeading eyebrow="NOT FOUND" title="Page not found" description="The requested Building Blocks route does not exist."/><button className="primary-button" onClick={() => go(session?.user ? "/dashboard" : "/")}>Return to Building Blocks <ArrowRight size={16}/></button></main><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
 
   const user = session?.user ?? {};
   return <>
     <AppShell path={path} go={go} user={user} signOut={signOut} mobileMenu={mobileMenu} setMobileMenu={setMobileMenu} notify={notify}>
       {path === "/dashboard" && <Dashboard user={user} go={go} notify={notify}/>}
-      {path === "/workspace" && <Workspace notify={notify}/>}
+      {(path === "/repositories" || path === "/workspace") && <ComingSoonPage module="Repositories" eyebrow="SOURCE CONTROL" description="Browse the Karacter-web repositories, inspect branches and commits, and launch an audited agent session against a selected codebase." dependencies={["Platform GitHub App installation","Repository inventory synchronization"]}/>}
+      {path === "/sandboxes" && <ComingSoonPage module="Sandboxes" eyebrow="ISOLATED EXECUTION" description="Create and inspect shared E2B development environments, terminal sessions and live previews." dependencies={["Published E2B template","Shared repository clone pipeline"]}/>}
+      {path === "/agents" && <ComingSoonPage module="AI Agents" eyebrow="ENGINEERING AUTOMATION" description="Run coding agents against approved Karacter Hub repositories, review proposed changes and track execution history." dependencies={["Configured model provider and model","Repository and sandbox execution pipeline"]}/>}
+      {path === "/integrations" && <ComingSoonPage module="Integrations" eyebrow="PLATFORM CONNECTIONS" description="Manage centrally owned GitHub, database, model and MCP connections with scoped permissions and an auditable tool gateway." dependencies={["Platform integration registry","Credential vault and provider authorization"]}/>}
       {path === "/activity" && <ActivityPage/>}
+      {path === "/tasks" && <TasksPage notify={notify}/>}
+      {path === "/sessions" && <SessionsPage/>}
       {path === "/settings" && <SettingsPage user={user} notify={notify}/>}
       {!privateRoutes.includes(path) && <Dashboard user={user} go={go} notify={notify}/>}
     </AppShell>
@@ -163,9 +169,9 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
     <section className="landing-center">
       <div className="eyebrow"><span className="live-dot"/> A LITTLE SPACE TO MAKE THINGS</div>
       <h1>Building <em>Blocks.</em></h1>
-      <p className="landing-subtitle">A gaming room where coding and learning meet.</p>
-      <p className="landing-copy">Pick up an idea. Try a new move. Build something one block at a time.</p>
-      <button className="primary-button landing-start" onClick={() => notify("Coming Soon")}>Start playing <ArrowRight size={17}/></button>
+      <p className="landing-subtitle">A private control room for Karacter Hub infrastructure.</p>
+      <p className="landing-copy">One shared place to inspect repositories, coordinate engineering work and oversee development.</p>
+      <button className="primary-button landing-start" onClick={() => notify("Coming Soon")}>Team sign in <ArrowRight size={17}/></button>
       <div className="landing-footnote"><span><ShieldCheck size={14}/> Private by design</span><span><i/> Made for curious minds</span></div>
     </section>
     <footer className="landing-footer"><span>© {new Date().getFullYear()} Building Blocks</span><span>Take your time. Make something.</span></footer>
@@ -173,117 +179,79 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
 }
 
 function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<boolean> }) {
-  const [mode,setMode]=useState<"signin"|"signup">("signin");
-  const [name,setName]=useState("");
   const [email,setEmail]=useState("");
-  const [password,setPassword]=useState("");
+  const [otp,setOtp]=useState("");
+  const [otpSent,setOtpSent]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
-  const [showPassword,setShowPassword]=useState(false);
-  const [verificationPending,setVerificationPending]=useState(false);
-  const [otp,setOtp]=useState("");
 
-  async function submit(event:FormEvent) {
+  async function sendOtp(event:FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
     if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
+    const normalizedEmail=email.trim().toLowerCase();
+    if (!normalizedEmail) { setError("Enter your provisioned team email address."); return; }
     setBusy(true);
     try {
-      if (mode === "signup") {
-        const result=await neonAuth.signUp.email({email:email.trim(),password,name:name.trim()});
-        if(result?.error) throw new Error(result.error.message ?? "Sign-up failed.");
-        setOtp("");
-        setVerificationPending(true);
-        setNotice("We sent a six-digit verification code to your email. Enter it below to verify your account.");
-        return;
-      }
-      const result=await neonAuth.signIn.email({email:email.trim(),password});
-      if(result?.error) throw new Error(result.error.message ?? "Sign-in failed.");
-      const authorized = await onAuthenticated();
-      if (!authorized) throw new Error("Your email is verified, but the developer API could not validate the Neon session. Check the server-side Neon issuer and JWKS configuration.");
-      go("/dashboard");
-    } catch(e) { setError(e instanceof Error?e.message:"Authentication failed. Check your details and try again."); }
+      // The API checks the Neon team directory before requesting an OTP.
+      const preflight=await fetch("/api/dev/auth/otp",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({email:normalizedEmail})
+      });
+      const payload=await preflight.json().catch(()=>({}));
+      if(!preflight.ok) throw new Error(payload.error??"The sign-in code could not be requested.");
+      setEmail(normalizedEmail);setOtpSent(true);
+      setNotice(payload.message??"If this is a provisioned team email, a sign-in code has been sent.");
+    } catch(e) { setError(e instanceof Error?e.message:"Could not send the sign-in code."); }
     finally { setBusy(false); }
   }
 
-  async function verifyEmail(event:FormEvent) {
-    event.preventDefault(); setError(""); setNotice("");
-    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
+  async function verifyOtp(event:FormEvent) {
+    event.preventDefault();setError("");setNotice("");
+    if(!neonAuth){setError("Neon Auth is not configured.");return;}
     const code=otp.replace(/\s/g,"");
-    if (!/^\d{6}$/.test(code)) { setError("Enter the six-digit code from your email."); return; }
+    if(!/^\d{6}$/.test(code)){setError("Enter the six-digit code from your email.");return;}
     setBusy(true);
     try {
-      const result=await neonAuth.emailOtp.verifyEmail({email:email.trim(),otp:code});
-      if(result?.error) throw new Error(result.error.message ?? "The verification code could not be accepted.");
+      const result=await neonAuth.signIn.emailOtp({email:email.trim().toLowerCase(),otp:code});
+      if(result?.error) throw new Error(result.error.message??"The sign-in code could not be accepted.");
       const authorized=await onAuthenticated();
-      if(!authorized) throw new Error("Your email is verified, but the developer API did not authorize the new session. Check the server-side Neon issuer/JWKS and temporary access-mode configuration.");
+      if(!authorized) throw new Error("This identity is not an authorized Karacter Hub team account.");
       go("/dashboard");
-    } catch(e) { setError(e instanceof Error?e.message:"Email verification failed. Request a new code and try again."); }
-    finally { setBusy(false); }
+    } catch(e){setError(e instanceof Error?e.message:"Sign-in failed. Request a new code and try again.");}
+    finally{setBusy(false);}
   }
 
-  async function resendCode() {
-    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
-    setError(""); setNotice(""); setBusy(true);
-    try {
-      const result=await neonAuth.emailOtp.sendVerificationOtp({email:email.trim(),type:"email-verification"});
-      if(result?.error) throw new Error(result.error.message ?? "A new verification code could not be sent.");
-      setNotice("A new verification code has been sent. Check your inbox.");
-    } catch(e) { setError(e instanceof Error?e.message:"Could not resend the verification code. Wait a moment and try again."); }
-    finally { setBusy(false); }
-  }
-
-  async function githubLogin() {
-    if(!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
-    setError(""); setNotice(""); setBusy(true);
-    try {
-      const result=await neonAuth.signIn.social({provider:"github",callbackURL:window.location.origin+"/dashboard"});
-      if(result?.error) throw new Error(result.error.message ?? "GitHub sign-in failed.");
-    } catch(e) { setError(e instanceof Error?e.message:"GitHub sign-in could not be started."); setBusy(false); }
-  }
 
   return <main className="auth-page">
     <header className="auth-top"><Brand onClick={()=>go("/")}/><button className="text-button" onClick={()=>go("/")}>Back to room <ArrowRight size={15}/></button></header>
     <section className="auth-card">
       <div className="auth-emblem"><Blocks size={22}/></div>
-      <div className="eyebrow">DEVELOPER ACCOUNT</div><h1>{mode==="signup"?"Create your account.":"Welcome back."}</h1>
-      <p className="auth-description">{mode==="signup"?"Create an account to test the Building Blocks authentication flow.":"Sign in to return to your developer workspace."}</p>
-      {verificationPending ? <>
-        <div className="otp-intro">
-          <span className="otp-mail-icon"><ShieldCheck size={22}/></span>
-          <p>We sent a six-digit code to <b>{email}</b>. Enter the code to verify your email and finish creating your account.</p>
-        </div>
-        <form onSubmit={verifyEmail} className="auth-form otp-form">
-          <label htmlFor="verification-code">Email verification code</label>
-          <input id="verification-code" className="otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} aria-describedby="otp-help" required/>
-          <span className="otp-help" id="otp-help">The code expires after 10 minutes.</span>
-          {notice&&<div className="form-success" role="status">{notice}</div>}
-          {error&&<div className="form-error" role="alert">{error}</div>}
-          <button className="primary-button auth-submit" type="submit" disabled={busy||otp.length!==6}>{busy?"Verifying…":"Verify email"} <ArrowRight size={16}/></button>
-        </form>
+      <div className="eyebrow">PRIVATE TEAM ACCESS</div><h1>Welcome back.</h1>
+      <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using your registered team email.</p>
+      <div className="separator"><span>EMAIL VERIFICATION</span></div>
+      {!otpSent ? <form onSubmit={sendOtp} className="auth-form">
+        <label htmlFor="email">Registered team email</label>
+        <input id="email" type="email" autoComplete="email" placeholder="Enter your registered email" value={email} onChange={e=>setEmail(e.target.value)} required/>
+        {notice&&<div className="form-success" role="status">{notice}</div>}
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?"Sending code…":"Send sign-in code"} <ArrowRight size={16}/></button>
+      </form> : <form onSubmit={verifyOtp} className="auth-form otp-form">
+        <p className="otp-help">Enter the six-digit code sent to <b>{email}</b>.</p>
+        <label htmlFor="verification-code">One-time sign-in code</label>
+        <input id="verification-code" className="otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} required/>
+        {notice&&<div className="form-success" role="status">{notice}</div>}
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        <button className="primary-button auth-submit" type="submit" disabled={busy||otp.length!==6}>{busy?"Verifying…":"Verify and sign in"} <ArrowRight size={16}/></button>
         <div className="otp-actions">
-          <button className="text-button" type="button" onClick={()=>void resendCode()} disabled={busy}>Resend code</button>
-          <button className="text-button" type="button" onClick={()=>{setVerificationPending(false);setMode("signup");setOtp("");setError("");setNotice("");}} disabled={busy}>Change email</button>
+          <button className="text-button" type="button" onClick={()=>void sendOtp(new Event("submit") as unknown as FormEvent)} disabled={busy}>Resend code</button>
+          <button className="text-button" type="button" onClick={()=>{setOtpSent(false);setOtp("");setError("");setNotice("");}} disabled={busy}>Change email</button>
         </div>
-      </> : <>
-        <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
-        <div className="separator"><span>or use your email</span></div>
-        <form onSubmit={submit} className="auth-form">
-          {mode==="signup"&&<><label htmlFor="name">Full name</label><input id="name" autoComplete="name" placeholder="Your name" value={name} onChange={e=>setName(e.target.value)} required/></>}
-          <label htmlFor="email">Email address</label>
-          <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
-          <div className="password-label"><label htmlFor="password">Password</label><span>{mode==="signup"?"Create a strong password":"Your account password"}</span></div>
-          <div className="password-wrap"><input id="password" type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} placeholder={mode==="signup"?"Create a password":"Enter your password"} value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}><Eye size={16}/></button></div>
-          {notice&&<div className="form-success" role="status">{notice}</div>}
-          {error&&<div className="form-error" role="alert">{error}</div>}
-          <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?(mode==="signup"?"Creating account…":"Signing in…"):(mode==="signup"?"Create account":"Sign in")} <ArrowRight size={16}/></button>
-        </form>
-        <p className="auth-footnote"><ShieldCheck size={14}/> Temporary registration is enabled for authentication testing. Restrict access again after validation.</p>
-        <button className="text-button" type="button" onClick={()=>{setMode(mode==="signup"?"signin":"signup");setError("");setNotice("");}} disabled={busy}>{mode==="signup"?"Already registered? Sign in":"New here? Create an account"}</button>
-      </>}
+      </form>}
+      <p className="auth-footnote"><ShieldCheck size={14}/> Access is limited to provisioned, verified Karacter Hub team accounts.</p>
       {!isNeonAuthConfigured&&<div className="setup-note"><span className="status-pulse amber"/> Neon Auth is not configured. Check the public auth URL.</div>}
     </section>
-    <footer className="auth-footer">BUILDING BLOCKS <span>·</span> DEVELOPER PREVIEW</footer>
+    <footer className="auth-footer">BUILDING BLOCKS <span>·</span> PRIVATE INTERNAL CONTROL PLANE</footer>
   </main>;
 }
 
@@ -294,20 +262,20 @@ function SetupRequired({go}:{go:(p:string)=>void}) {
 function AppShell({children,path,go,user,signOut,mobileMenu,setMobileMenu,notify}:{
  children:ReactNode;path:string;go:(p:string)=>void;user:User;signOut:()=>Promise<void>;mobileMenu:boolean;setMobileMenu:(v:boolean)=>void;notify:(m:string)=>void;
 }) {
- const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/workspace",label:"Workspace",icon:Code2},{to:"/activity",label:"Activity",icon:Activity}];
+ const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/repositories",label:"Repositories",icon:Code2},{to:"/sandboxes",label:"Sandboxes",icon:HardDrive},{to:"/agents",label:"AI Agents",icon:Sparkles},{to:"/tasks",label:"Tasks",icon:FileCode2},{to:"/sessions",label:"Sessions",icon:Monitor},{to:"/activity",label:"Activity",icon:Activity}];
  return <div className="app-shell">
   <aside className={`sidebar ${mobileMenu?"sidebar--open":""}`}>
    <div className="sidebar-brand"><Brand onClick={()=>go("/dashboard")}/><button className="sidebar-close" onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>
-   <div className="workspace-switch"><span className="workspace-avatar"><Blocks size={16}/></span><span><b>Personal room</b><small>Developer space</small></span><ChevronDown size={15}/></div>
-   <div className="nav-label">WORKSPACE</div>
+   <div className="workspace-switch"><span className="workspace-avatar"><Blocks size={16}/></span><span><b>Karacter Hub</b><small>Engineering control plane</small></span><ChevronDown size={15}/></div>
+   <div className="nav-label">INFRASTRUCTURE</div>
    <nav className="side-nav">{nav.map(item=><button key={item.to} className={`nav-item ${path===item.to?"active":""}`} onClick={()=>{go(item.to);setMobileMenu(false)}}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
-   <div className="nav-label nav-label--bottom">PREFERENCES</div>
+   <div className="nav-label">PLATFORM</div><nav className="side-nav"><button className={`nav-item ${path==="/integrations"?"active":""}`} onClick={()=>{go("/integrations");setMobileMenu(false)}}><Blocks size={17}/><span>Integrations</span><span className="nav-soon">SOON</span></button></nav><div className="nav-label nav-label--bottom">PREFERENCES</div>
    <nav className="side-nav"><button className={`nav-item ${path==="/settings"?"active":""}`} onClick={()=>{go("/settings");setMobileMenu(false)}}><Settings size={17}/><span>Settings</span></button><button className="nav-item" onClick={()=>notify("Help and support are coming soon.")}><CircleHelp size={17}/><span>Help & support</span></button></nav>
-   <div className="sidebar-bottom"><div className="user-card"><div className="user-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><span className="user-details"><b>{user.name||"Developer"}</b><small>{user.email||"Member account"}</small></span><button className="more-button" onClick={()=>void signOut()} aria-label="Sign out"><LogOut size={16}/></button></div><div className="sidebar-version">BUILDING BLOCKS <span>·</span> PRIVATE BETA</div></div>
+   <div className="sidebar-bottom"><div className="user-card"><div className="user-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><span className="user-details"><b>{user.name||"Developer"}</b><small>{user.email||"Member account"}</small></span><button className="more-button" onClick={()=>void signOut()} aria-label="Sign out"><LogOut size={16}/></button></div><div className="sidebar-version">KARACTER HUB <span>·</span> INTERNAL</div></div>
   </aside>
   {mobileMenu&&<button className="mobile-scrim" onClick={()=>setMobileMenu(false)} aria-label="Close navigation"/>}
   <div className="main-column">
-   <header className="topbar"><button className="mobile-menu-button" onClick={()=>setMobileMenu(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumbs"><span>Building Blocks</span><ChevronRight size={14}/><b>{nav.find(n=>n.to===path)?.label||"Settings"}</b></div><div className="topbar-actions"><span className="environment-pill"><i/> PRIVATE ENVIRONMENT</span><button className="icon-button" onClick={()=>notify("No new notifications.")} aria-label="Notifications"><Bell size={17}/></button><div className="topbar-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div></div></header>
+   <header className="topbar"><button className="mobile-menu-button" onClick={()=>setMobileMenu(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumbs"><span>Building Blocks</span><ChevronRight size={14}/><b>{nav.find(n=>n.to===path)?.label||(path==="/integrations"?"Integrations":path==="/workspace"?"Repositories":"Settings")}</b></div><div className="topbar-actions"><span className="environment-pill"><i/> PRIVATE ENVIRONMENT</span><button className="icon-button" onClick={()=>notify("No new notifications.")} aria-label="Notifications"><Bell size={17}/></button><div className="topbar-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div></div></header>
    <main className="page-content">{children}</main>
   </div>
  </div>;
@@ -320,21 +288,36 @@ function PageHeading({eyebrow,title,description,action}:{eyebrow:string;title:st
 function Dashboard({user,go,notify}:{user:User;go:(p:string)=>void;notify:(m:string)=>void}) {
  const [recentEvents,setRecentEvents]=useState<ActivityEvent[]>([]);
  const [recentLoading,setRecentLoading]=useState(true);
+ const [overview,setOverview]=useState({repositories:"—",tasks:"—",sessions:"—"});
  useEffect(()=>{
   let active=true;
-  developerApi<{events:ActivityEvent[]}>("/api/dev/activity")
-   .then(data=>{if(active)setRecentEvents((data.events??[]).slice(0,3));})
-   .catch(()=>undefined)
-   .finally(()=>{if(active)setRecentLoading(false);});
+  (async()=>{
+   const requests=await Promise.allSettled([
+    developerApi<{events:ActivityEvent[]}>("/api/dev/activity"),
+    developerApi<{repositories:unknown[]}>("/api/dev/repositories"),
+    developerApi<{tasks:unknown[]}>("/api/dev/tasks"),
+    developerApi<{sessions:unknown[]}>("/api/dev/sandboxes"),
+   ]);
+   if(active){
+    const [activity,repositories,tasks,sessions]=requests;
+    if(activity.status==="fulfilled")setRecentEvents((activity.value.events??[]).slice(0,5));
+    setOverview({
+     repositories:repositories.status==="fulfilled"?String(repositories.value.repositories?.length??0):"—",
+     tasks:tasks.status==="fulfilled"?String(tasks.value.tasks?.length??0):"—",
+     sessions:sessions.status==="fulfilled"?String(sessions.value.sessions?.length??0):"—",
+    });
+    setRecentLoading(false);
+   }
+  })();
   return ()=>{active=false;};
  },[]);
  const firstName=(user.name||user.email?.split("@")[0]||"developer").split(/[ ._-]/)[0];
  return <div className="dashboard-page">
-  <PageHeading eyebrow="YOUR SPACE" title={`Good to see you, ${firstName}.`} description="Your ideas, tools and experiments have a place to land." action={<button className="outline-button" onClick={()=>notify("Your workspace is ready for its first session.")}>Quick guide <ArrowRight size={14}/></button>}/>
-  <section className="welcome-panel"><div className="welcome-content"><div className="welcome-tag"><Sparkles size={14}/> YOUR NEXT BUILD STARTS HERE</div><h2>Make room for<br/><em>what's next.</em></h2><p>Open your workspace, explore an idea and turn small experiments into something real.</p><button className="primary-button" onClick={()=>go("/workspace")}>Open workspace <ArrowRight size={16}/></button></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-cube cube-back"/><div className="art-cube cube-front"><Blocks size={48}/></div><span className="art-spark spark-a">✳</span><span className="art-spark spark-b">✦</span><span className="art-label">IDEAS IN MOTION</span></div></section>
-  <div className="section-heading"><div><div className="eyebrow">AT A GLANCE</div><h2>Your room, at a glance</h2></div><span className="muted-meta">JUST YOU, FOR NOW</span></div>
-  <div className="stats-grid"><StatCard icon={<Code2/>} label="Workspaces" value="01" detail="Your personal environment" tone="violet"/><StatCard icon={<Activity/>} label="Recent activity" value="—" detail="Activity will appear here" tone="mint"/><StatCard icon={<HardDrive/>} label="Storage" value="Ready" detail="Sandbox connection pending" tone="amber"/></div>
-  <div className="dashboard-lower"><section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Your latest work will show up here.</p></div><button className="subtle-link" onClick={()=>go("/activity")}>View all <ArrowRight size={14}/></button></div>{recentLoading?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>Loading activity…</b><p>Your latest workspace events are being fetched.</p></div></div>:recentEvents.length===0?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>A clean slate.</b><p>When you start building, your activity will appear here.</p></div></div>:<div className="dashboard-activity-list">{recentEvents.map(event=><div className="dashboard-activity-row" key={event.id}><span className="dashboard-activity-dot"/><div><b>{activityLabel(event.event_type)}</b><small>{event.project_name||event.workspace_name||"Personal room"}</small></div><time>{new Date(event.created_at).toLocaleDateString()}</time></div>)}</div>}</section><section className="panel shortcuts-panel"><div className="panel-heading"><div><h3>Quick actions</h3><p>Pick up where curiosity takes you.</p></div></div><Shortcut icon={<Code2/>} title="Open workspace" description="Editor, files and terminal" onClick={()=>go("/workspace")}/><Shortcut icon={<Plus/>} title="New project" description="Start something from scratch" onClick={()=>notify("Project creation is coming soon.")}/><Shortcut icon={<Settings/>} title="Preferences" description="Manage your account" onClick={()=>go("/settings")}/></section></div>
+  <PageHeading eyebrow="KARACTER HUB INFRASTRUCTURE" title={`Good to see you, ${firstName}.`} description="Shared repositories, engineering tasks, development sessions and operational history." action={<button className="outline-button" onClick={()=>notify("Your workspace is ready for its first session.")}>Quick guide <ArrowRight size={14}/></button>}/>
+  <section className="welcome-panel"><div className="welcome-content"><div className="welcome-tag"><Sparkles size={14}/> SHARED ENGINEERING CONTROL PLANE</div><h2>Make room for<br/><em>what's next.</em></h2><p>Choose any Karacter Hub repository, inspect its development state, and coordinate agent-assisted engineering work.</p><button className="primary-button" onClick={()=>go("/repositories")}>Browse repositories <ArrowRight size={16}/></button></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-cube cube-back"/><div className="art-cube cube-front"><Blocks size={48}/></div><span className="art-spark spark-a">✳</span><span className="art-spark spark-b">✦</span><span className="art-label">IDEAS IN MOTION</span></div></section>
+  <div className="section-heading"><div><div className="eyebrow">AT A GLANCE</div><h2>Infrastructure overview</h2></div><span className="muted-meta">SHARED TEAM VIEW</span></div>
+  <div className="stats-grid"><StatCard icon={<Code2/>} label="Repositories" value={overview.repositories} detail="Registered platform repositories" tone="violet"/><StatCard icon={<Activity/>} label="Engineering tasks" value={overview.tasks} detail="Shared team task queue" tone="mint"/><StatCard icon={<HardDrive/>} label="Development sessions" value={overview.sessions} detail="Shared environment history" tone="amber"/></div>
+  <div className="dashboard-lower"><section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Latest actions across the Karacter Hub team.</p></div><button className="subtle-link" onClick={()=>go("/activity")}>View all <ArrowRight size={14}/></button></div>{recentLoading?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>Loading activity…</b><p>Your latest workspace events are being fetched.</p></div></div>:recentEvents.length===0?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>A clean slate.</b><p>When you start building, your activity will appear here.</p></div></div>:<div className="dashboard-activity-list">{recentEvents.map(event=><div className="dashboard-activity-row" key={event.id}><span className="dashboard-activity-dot"/><div><b>{activityLabel(event.event_type)}</b><small>{event.repository_name||event.actor_email||"Karacter Hub infrastructure"}</small></div><time>{new Date(event.created_at).toLocaleDateString()}</time></div>)}</div>}</section><section className="panel shortcuts-panel"><div className="panel-heading"><div><h3>Quick actions</h3><p>Pick up where curiosity takes you.</p></div></div><Shortcut icon={<Code2/>} title="Repositories" description="Browse the platform codebases" onClick={()=>go("/repositories")}/><Shortcut icon={<HardDrive/>} title="Sandboxes" description="Shared execution environments" onClick={()=>go("/sandboxes")}/><Shortcut icon={<Sparkles/>} title="AI Agents" description="Agent runs and review workflows" onClick={()=>go("/agents")}/><Shortcut icon={<Plus/>} title="Engineering tasks" description="View and create shared work items" onClick={()=>go("/tasks")}/><Shortcut icon={<Settings/>} title="Preferences" description="Manage your account" onClick={()=>go("/settings")}/></section></div>
  </div>;
 }
 
@@ -359,8 +342,9 @@ hello();
  const [showFiles,setShowFiles]=useState(()=>!window.matchMedia("(max-width: 760px)").matches);
  const [storageReady,setStorageReady]=useState(false);
  const [storageError,setStorageError]=useState("");
- const [projectId,setProjectId]=useState("");
- const [projectName,setProjectName]=useState("my-first-project");
+ const [repositoryId,setRepositoryId]=useState("");
+ const [repositories,setRepositories]=useState<Array<{id:string;full_name:string;default_branch:string}>>([]);
+ const [repositoryName,setRepositoryName]=useState("Select repository");
  const [sandboxSessionId,setSandboxSessionId]=useState("");
  const [sandboxBusy,setSandboxBusy]=useState(false);
  const [fileEntries,setFileEntries]=useState<Array<{path:string;name:string;type:string;size?:number}>>([]);
@@ -380,34 +364,18 @@ hello();
  useEffect(()=>{
   let active=true;
   (async()=>{
-   const initial=await developerApi<{workspaces:Array<{id:string;name:string}>}>("/api/dev/workspaces");
-   let workspace=initial.workspaces?.[0];
-   if(!workspace){
-    const created=await developerApi<{workspace:{id:string;name:string}}>("/api/dev/workspaces",{
-     method:"POST",body:JSON.stringify({name:"Personal room"})
-    });
-    workspace=created.workspace;
-   }
-   const projectData=await developerApi<{projects:Array<{id:string;workspace_id:string;name:string}>}>("/api/dev/projects");
-   let project=projectData.projects?.find(item=>item.workspace_id===workspace?.id);
-   if(!project){
-    const created=await developerApi<{project:{id:string;workspace_id:string;name:string}}>("/api/dev/projects",{
-     method:"POST",body:JSON.stringify({workspaceId:workspace.id,name:"my-first-project"})
-    });
-    project=created.project;
-   }
-   if(active){
-    setProjectId(project.id);
-    setProjectName(project.name);
-    setStorageReady(true);
-    setStorageError("");
-   }
-  })().catch(error=>{
-   if(active){
-    setStorageError(error instanceof Error?error.message:"Developer storage is not ready.");
-    setStorageReady(false);
-   }
-  });
+   const data=await developerApi<{repositories:Array<{id:string;full_name:string;default_branch:string}>;warning?:string}>("/api/dev/repositories");
+   if(!active)return;
+   const items=data.repositories??[];
+   setRepositories(items);
+   if(items.length){setRepositoryId(items[0].id);setRepositoryName(items[0].full_name);}
+   const sessions=await developerApi<{sessions:Array<{id:string;repository_id:string;repository:string;status:string}>}>("/api/dev/sandboxes");
+   if(!active)return;
+   const current=sessions.sessions?.find(item=>item.status==="running");
+   if(current){setSandboxSessionId(current.id);setRepositoryId(current.repository_id);setRepositoryName(current.repository);await refreshFiles(current.id);}
+   setStorageReady(items.length>0);
+   setStorageError(data.warning??(items.length?"":"No Karacter-web repositories are registered yet."));
+  })().catch(error=>{if(active){setStorageError(error instanceof Error?error.message:"Shared repository registry is unavailable.");setStorageReady(false);}});
   return ()=>{active=false;};
  },[]);
 
@@ -418,11 +386,11 @@ hello();
  }
 
  async function startEnvironment(){
-  if(!projectId){notify(storageError||"Project storage is not ready yet.");return;}
+  if(!repositoryId){notify(storageError||"Select a registered repository first.");return;}
   setSandboxBusy(true);
   try{
    const result=await developerApi<{session:{id:string;status:string;expires_at:string}}>("/api/dev/sandboxes",{
-    method:"POST",body:JSON.stringify({projectId})
+    method:"POST",body:JSON.stringify({repositoryId})
    });
    setSandboxSessionId(result.session.id);
    await refreshFiles(result.session.id);
@@ -566,12 +534,12 @@ hello();
 
  const connected=Boolean(sandboxSessionId);
  return <div className="workspace-page">
-  <PageHeading eyebrow="THE WORKSHOP" title="Workspace" description="A focused place to write, run and see what you're making." action={<button className="primary-button" disabled={sandboxBusy||!storageReady} onClick={()=>void (connected?stopEnvironment():startEnvironment())}>{sandboxBusy?"Working…":connected?"Stop environment":"Start environment"} <ArrowRight size={15}/></button>}/>
-  <div className="sandbox-status"><span className={`status-pulse ${connected?"mint":"amber"}`}/><div><b>{connected?"Sandbox running":storageReady?"Ready to start your environment":"Storage setup pending"}</b><small>{connected?"Your project is running in an isolated E2B sandbox.":storageError||"Your private project is being prepared."}</small></div><span className="status-chip">{connected?"CONNECTED":storageReady?"READY":"SETUP PENDING"}</span></div>
+  <PageHeading eyebrow="SHARED ENGINEERING" title="Repository workspace" description="Work on centrally managed Karacter Hub repositories." action={<button className="primary-button" disabled={sandboxBusy||!storageReady} onClick={()=>void (connected?stopEnvironment():startEnvironment())}>{sandboxBusy?"Working…":connected?"Stop environment":"Start environment"} <ArrowRight size={15}/></button>}/>
+  <div className="sandbox-status"><span className={`status-pulse ${connected?"mint":"amber"}`}/><div><b>{connected?"Sandbox running":storageReady?"Ready to start your environment":"Storage setup pending"}</b><small>{connected?"The selected Karacter Hub repository is open in a shared E2B session.":storageError||"Select a Karacter Hub repository to begin."}</small></div><span className="status-chip">{connected?"CONNECTED":storageReady?"READY":"SETUP PENDING"}</span></div>
   <div className="workbench">
-   <div className="workbench-toolbar"><div className="project-crumb"><FolderOpen size={16}/><b>{projectName}</b><ChevronDown size={14}/><span className="branch-pill">main</span></div><div className="workbench-toolbar-right"><span className="connection-label"><i/> {connected?"Connected":"Offline"}</span><button className="icon-button" onClick={()=>notify("Environment settings are managed server-side.")}><Settings size={16}/></button><button className="run-button" disabled={!connected||terminalBusy} onClick={()=>void runCommand()} title={connected?"Run terminal command":"Start E2B to enable execution"}><Play size={14}/> Run</button></div></div>
+   <div className="workbench-toolbar"><div className="project-crumb"><FolderOpen size={16}/><select aria-label="Select repository" value={repositoryId} onChange={e=>{const r=repositories.find(x=>x.id===e.target.value);setRepositoryId(e.target.value);if(r)setRepositoryName(r.full_name);}} disabled={connected||repositories.length===0}>{repositories.map(r=><option key={r.id} value={r.id}>{r.full_name}</option>)}</select><span className="branch-pill">shared</span></div><div className="workbench-toolbar-right"><span className="connection-label"><i/> {connected?"Connected":"Offline"}</span><button className="icon-button" onClick={()=>notify("Environment settings are managed server-side.")}><Settings size={16}/></button><button className="run-button" disabled={!connected||terminalBusy} onClick={()=>void runCommand()} title={connected?"Run terminal command":"Start E2B to enable execution"}><Play size={14}/> Run</button></div></div>
    <div className="workbench-body">
-    {showFiles&&<aside className={`file-explorer ${showFiles?"mobile-open":""}`}><div className="explorer-heading"><span>EXPLORER</span><div><button onClick={()=>notify("Create files from the editor using the Save action after entering a path.")} aria-label="New file"><FilePlus2 size={15}/></button><button onClick={()=>setShowFiles(false)} aria-label="Hide explorer"><PanelLeftClose size={15}/></button></div></div><div className="tree-root"><div className="tree-folder"><ChevronDown size={14}/><Folder size={15}/><b>{projectName}</b></div>{fileEntries.length===0?<div className="tree-file">No files yet</div>:fileEntries.map(entry=>{
+    {showFiles&&<aside className={`file-explorer ${showFiles?"mobile-open":""}`}><div className="explorer-heading"><span>EXPLORER</span><div><button onClick={()=>notify("Create files from the editor using the Save action after entering a path.")} aria-label="New file"><FilePlus2 size={15}/></button><button onClick={()=>setShowFiles(false)} aria-label="Hide explorer"><PanelLeftClose size={15}/></button></div></div><div className="tree-root"><div className="tree-folder"><ChevronDown size={14}/><Folder size={15}/><b>{repositoryName}</b></div>{fileEntries.length===0?<div className="tree-file">No repository files yet</div>:fileEntries.map(entry=>{
      const relative=entry.path.replace(/^\/workspace\/?/,"");
      const directory=entry.type==="dir"||entry.type==="directory";
      return <button key={entry.path} className={directory?"tree-folder tree-entry":"tree-file tree-entry"} onClick={()=>directory?notify("Open a directory by refreshing the file tree after navigation."):void openFile(entry.path)}><span>{directory?<Folder size={14}/>:<FileCode2 size={14}/>}</span>{entry.name||relative}</button>;
@@ -581,7 +549,7 @@ hello();
    </div>
    <div className="workbench-bottom"><span><i className={connected?"mint":"amber"}/> {connected?"Sandbox connected":"Sandbox disconnected"}</span><span>UTF-8 <i>·</i> Source <i>·</i> {connected?"E2B session active":"No active session"}</span></div>
   </div>
-  <div className="workspace-note"><Sparkles size={15}/><span><b>{connected?"Your isolated environment is running.":"Your workspace is connected to its backend."}</b> Projects and files use Neon-backed ownership checks. HTTP previews use short-lived private tickets; WebSocket/HMR support and live integration testing remain pending.</span></div>
+  <div className="workspace-note"><Sparkles size={15}/><span><b>{connected?"Your isolated environment is running.":"Your shared engineering control plane is connected."}</b> Repositories and sessions are shared across authorized team members; actor identity is retained for audit. HTTP previews use short-lived private tickets; WebSocket/HMR support and live integration testing remain pending.</span></div>
   <section className="agent-panel">
    <div className="agent-panel-heading"><div><Sparkles size={16}/><div><b>Building Blocks Agent</b><small>Gemini · Runs inside your E2B sandbox</small></div></div><span className="agent-mode-tag">{allowAgentEdits?"EDIT MODE":"READ-ONLY MODE"}</span></div>
    {agentMessages.length===0?<div className="agent-empty"><span className="agent-sparkle"><Sparkles size={21}/></span><b>What are we building?</b><p>Ask the agent to inspect files, explain errors or run project checks. Enable edit mode only when you want it to change files or run custom shell commands.</p></div>:<div className="agent-messages">{agentMessages.map((message,index)=><div className={`agent-message ${message.role}`} key={index}><span>{message.role==="assistant"?"AGENT":"YOU"}</span><pre>{message.content|| (agentBusy&&index===agentMessages.length-1?"Working in your sandbox…":"")}</pre></div>)}</div>}
@@ -597,20 +565,48 @@ type ActivityEvent = {
  resource_id?: string | null;
  metadata?: Record<string, unknown>;
  created_at: string;
- workspace_name?: string | null;
- project_name?: string | null;
+ repository_name?: string | null;
+ actor_email?: string | null;
 };
 
 function activityLabel(eventType:string) {
  const labels:Record<string,string> = {
-  "sandbox.started":"Started a sandbox",
-  "sandbox.stopped":"Stopped a sandbox",
+  "sandbox.started":"Started a shared development session",
+  "sandbox.stopped":"Stopped a shared development session",
   "sandbox.command.completed":"Ran a terminal command",
-  "sandbox.file.updated":"Saved a workspace file",
-  "project.created":"Created a project",
-  "workspace.created":"Created a workspace",
+  "sandbox.file.updated":"Updated a repository file",
+  "task.created":"Created an engineering task",
+  "agent.file.updated":"Agent updated a repository file",
+  "agent.command.completed":"Agent ran a command",
+  "agent.validation.completed":"Agent completed validation",
  };
  return labels[eventType] || eventType.replace(/[._]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+}
+
+// Retain the previous editor implementation in source while the repository module is being rebuilt.
+void Workspace;
+
+type SharedSession={id:string;repository_id:string;repository:string;provider_sandbox_id:string|null;status:string;created_by_user_id:string|null;created_by_email:string|null;started_at:string|null;expires_at:string|null;stopped_at:string|null;created_at:string};
+function SessionsPage(){
+ const [sessions,setSessions]=useState<SharedSession[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
+ const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{sessions:SharedSession[]}>("/api/dev/sandboxes");setSessions(data.sessions??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared sessions.");}finally{setLoading(false);}},[]);
+ useEffect(()=>{void load();},[load]);
+ return <div className="simple-page"><PageHeading eyebrow="SHARED DEVELOPMENT ENVIRONMENTS" title="Sessions" description="E2B sessions are shared infrastructure. The creator is recorded for accountability, not ownership." action={<button className="outline-button" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button>}/><section className="panel activity-feed-panel"><div className="panel-heading"><div><h3>Development session history</h3><p>All team members can inspect the same session list.</p></div><span className="status-chip">{sessions.length} RECORDS</span></div>{loading?<div className="activity-state">Loading sessions…</div>:error?<div className="activity-state activity-error">{error}</div>:sessions.length===0?<div className="empty-page-panel"><h3>No development sessions yet.</h3><p>Open a repository and start an E2B session to create the first record.</p></div>:<div className="activity-feed">{sessions.map(session=><div className="activity-feed-row" key={session.id}><span className="activity-feed-icon"><HardDrive size={16}/></span><div className="activity-feed-copy"><b>{session.repository}</b><small>{[session.created_by_email?`Started by ${session.created_by_email}`:null,session.started_at?new Date(session.started_at).toLocaleString():null,session.expires_at?`Expires ${new Date(session.expires_at).toLocaleString()}`:null].filter(Boolean).join(" · ")}</small></div><span className="status-chip">{session.status.toUpperCase()}</span></div>)}</div>}</section></div>;
+}
+
+type SharedTask={id:string;title:string;description:string|null;status:string;priority:string;repository:string|null;requested_by_email:string|null;created_at:string};
+function TasksPage({notify}:{notify:(m:string)=>void}){
+ const [tasks,setTasks]=useState<SharedTask[]>([]);
+ const [title,setTitle]=useState("");
+ const [description,setDescription]=useState("");
+ const [priority,setPriority]=useState("normal");
+ const [loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{tasks:SharedTask[]}>("/api/dev/tasks");setTasks(data.tasks??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared tasks.");}finally{setLoading(false);}},[]);
+ useEffect(()=>{void load();},[load]);
+ async function createTask(event:FormEvent){event.preventDefault();if(!title.trim()||busy)return;setBusy(true);try{await developerApi("/api/dev/tasks",{method:"POST",body:JSON.stringify({title,description,priority})});setTitle("");setDescription("");setPriority("normal");await load();notify("Shared engineering task created.");}catch(e){notify(e instanceof Error?e.message:"Task creation failed.");}finally{setBusy(false);}}
+ return <div className="simple-page"><PageHeading eyebrow="SHARED ENGINEERING QUEUE" title="Tasks" description="One task queue for all Karacter Hub team members and agent runs."/><section className="panel settings-panel"><div className="panel-heading"><div><h3>Create a task</h3><p>Record an audit, fix, investigation or improvement.</p></div></div><form className="auth-form" onSubmit={createTask}><label htmlFor="task-title">Task title</label><input id="task-title" value={title} onChange={e=>setTitle(e.target.value)} maxLength={240} required placeholder="e.g. Audit authentication flow"/><label htmlFor="task-description">Details</label><textarea id="task-description" value={description} onChange={e=>setDescription(e.target.value)} rows={3} placeholder="Scope, expected outcome and constraints"/><label htmlFor="task-priority">Priority</label><select id="task-priority" value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select><button className="primary-button" type="submit" disabled={busy||!title.trim()}>{busy?"Creating…":"Add shared task"} <ArrowRight size={15}/></button></form></section><section className="panel activity-feed-panel"><div className="panel-heading"><div><h3>Team task queue</h3><p>Visible to every authorized team member.</p></div><button className="subtle-link" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button></div>{loading?<div className="activity-state">Loading shared tasks…</div>:error?<div className="activity-state activity-error">{error}</div>:tasks.length===0?<div className="empty-page-panel"><h3>No tasks recorded.</h3><p>Create the first engineering task above.</p></div>:<div className="activity-feed">{tasks.map(task=><div className="activity-feed-row" key={task.id}><span className="activity-feed-icon"><FileCode2 size={16}/></span><div className="activity-feed-copy"><b>{task.title}</b><small>{[task.repository,task.requested_by_email,task.description].filter(Boolean).join(" · ")}</small></div><span className="status-chip">{task.status.replace("_"," ").toUpperCase()}</span></div>)}</div>}</section></div>;
 }
 
 function ActivityPage() {
@@ -628,19 +624,31 @@ function ActivityPage() {
  },[]);
 
  return <div className="simple-page">
-  <PageHeading eyebrow="YOUR HISTORY" title="Activity" description="A timeline of the things you make and the work you do."/>
+  <PageHeading eyebrow="TEAM-WIDE AUDIT TRAIL" title="Activity" description="A team-wide audit trail of repository, task, agent and development-session activity."/>
   <div className="panel activity-feed-panel">
    {loading?<div className="activity-state">Loading your activity…</div>:
     error?<div className="activity-state activity-error">{error}</div>:
-    events.length===0?<div className="empty-page-panel"><span className="empty-icon"><Activity size={20}/></span><h3>Nothing to show yet.</h3><p>Your workspace sessions, project changes and recent actions will appear here.</p></div>:
+    events.length===0?<div className="empty-page-panel"><span className="empty-icon"><Activity size={20}/></span><h3>Nothing to show yet.</h3><p>Repository operations, agent runs, tasks and session changes will appear here.</p></div>:
     <div className="activity-feed">{events.map(event=><div className="activity-feed-row" key={event.id}>
       <span className="activity-feed-icon"><Activity size={16}/></span>
-      <div className="activity-feed-copy"><b>{activityLabel(event.event_type)}</b><small>{[event.project_name,event.workspace_name].filter(Boolean).join(" · ")||"Personal room"}</small></div>
+      <div className="activity-feed-copy"><b>{activityLabel(event.event_type)}</b><small>{[event.repository_name,event.actor_email].filter(Boolean).join(" · ")||"Karacter Hub infrastructure"}</small></div>
       <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time>
      </div>)}</div>}
   </div>
  </div>;
 }
+function ComingSoonPage({module,eyebrow,description,dependencies}:{module:string;eyebrow:string;description:string;dependencies:string[]}) {
+ return <div className="simple-page">
+  <PageHeading eyebrow={eyebrow} title={module} description={description}/>
+  <section className="coming-soon-panel">
+   <div className="coming-soon-icon"><Blocks size={24}/></div>
+   <span className="coming-soon-label">MODULE IN DEVELOPMENT</span>
+   <h2>{module} is coming soon.</h2>
+   <p>This section is reserved in the shared Karacter Hub control plane. It will become active when its backend integration and security checks are complete.</p>
+   <div className="coming-soon-dependencies"><b>Implementation dependencies</b>{dependencies.map(item=><div key={item}><span className="coming-soon-dot"/>{item}</div>)}</div>
+  </section>
+ </div>;
+}
 function SettingsPage({user,notify}:{user:User;notify:(m:string)=>void}) {
- return <div className="simple-page"><PageHeading eyebrow="YOUR ACCOUNT" title="Settings" description="A few details about your private developer space."/><div className="settings-grid"><section className="panel settings-panel"><div className="panel-heading"><div><h3>Account</h3><p>Your signed-in identity.</p></div><ShieldCheck size={18}/></div><div className="account-row"><div className="user-avatar large">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><div><b>{user.name||"Developer"}</b><small>{user.email}</small></div></div><div className="settings-divider"/><div className="settings-line"><span>Authentication</span><b>Neon Auth</b></div><div className="settings-line"><span>Registration</span><b>Invite only</b></div></section><section className="panel settings-panel"><div className="panel-heading"><div><h3>Environment</h3><p>Connected services and runtime.</p></div></div><div className="settings-line"><span>Database</span><b className="pending-text">Neon · Pending</b></div><div className="settings-line"><span>Execution</span><b className="pending-text">E2B · Pending</b></div><div className="settings-line"><span>Repository</span><b className="pending-text">GitHub · Pending</b></div><button className="outline-button settings-action" onClick={()=>notify("Integration settings will be enabled after the service connections are configured.")}>Manage connections <ArrowRight size={15}/></button></section></div></div>;
+ return <div className="simple-page"><PageHeading eyebrow="YOUR ACCOUNT" title="Settings" description="Centrally managed Karacter Hub integrations and runtime configuration."/><div className="settings-grid"><section className="panel settings-panel"><div className="panel-heading"><div><h3>Account</h3><p>Your account is used for sign-in and audit attribution.</p></div><ShieldCheck size={18}/></div><div className="account-row"><div className="user-avatar large">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><div><b>{user.name||"Developer"}</b><small>{user.email}</small></div></div><div className="settings-divider"/><div className="settings-line"><span>Authentication</span><b>Neon Auth</b></div><div className="settings-line"><span>Sign-in</span><b>Email OTP only</b></div><div className="settings-line"><span>Registration</span><b>Existing verified accounts only</b></div></section><section className="panel settings-panel"><div className="panel-heading"><div><h3>Environment</h3><p>Shared platform-level connections.</p></div></div><div className="settings-line"><span>Database</span><b>Neon · Schema applied</b></div><div className="settings-line"><span>Execution</span><b className="pending-text">E2B · Setup pending</b></div><div className="settings-line"><span>Source control</span><b className="pending-text">GitHub App · Setup pending</b></div><button className="outline-button settings-action" onClick={()=>notify("Integration settings will be enabled after the service connections are configured.")}>Manage connections <ArrowRight size={15}/></button></section></div></div>;
 }

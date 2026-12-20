@@ -1,31 +1,42 @@
-# Karacter Hub Developer Platform — Scoped Agent Rules
+# Building Blocks — Internal Engineering Control Plane Rules
 
-These instructions apply only to files beneath `developer/`. The repository-level `AGENTS.md` continues to govern the primary Karacter Hub application under `src/` and its existing Supabase integration.
+These rules apply only beneath `developer/`. The repository-root application remains the public Karacter Hub product and keeps its existing Supabase boundary.
 
-## Product and deployment boundary
+## Product ownership and audience
 
-- This is a separate developer-facing application, deployed as its own Vercel project with Vercel Root Directory set to `developer` and intended host `dev.karacterhub.xyz`.
-- The primary application at `karacterhub.xyz` remains separate. Do not import developer modules into `../src`, expose developer routes from the primary app, or change the primary app's root environment configuration.
-- This application uses its own Neon PostgreSQL project and Neon Managed Auth. Do not use the primary Supabase project for developer-platform identity or data.
-- Its environment file is `developer/.env.local`; its safe template is `developer/.env.example`. Never commit real credentials.
-- E2B API calls and all privileged GitHub/Vercel operations must run server-side, never in browser code.
+- Building Blocks is a private internal control plane for Karacter Hub infrastructure. It is not a public developer platform and not a customer workspace product.
+- Karacter Hub centrally owns repositories, tasks, development sessions, agent runs, integrations, credentials and history.
+- Every provisioned Neon team member sees the same shared infrastructure and baseline control-panel experience. Do not partition repositories, tasks, sessions or history by user.
+- Neon user identity is used for authentication and audit attribution, not personal resource ownership.
+- Do not implement public registration, personal workspaces, per-user projects, per-user sandbox ownership, or a separate developer-user allowlist.
 
-## Security requirements
+## Identity and authorization
 
-- No public self-registration. Only identities provisioned in Neon Auth by the owner can sign in.
-- A successful browser login is not sufficient authorization for privileged backend actions. Every API that accesses E2B, GitHub, Vercel or developer data must verify the Neon Auth session server-side and enforce an explicit developer allowlist/permission policy.
-- Do not trust user-supplied sandbox IDs, repository paths, branch names, commands, deployment IDs or resource identifiers without server-side ownership and authorization checks.
-- Never place API keys, database URLs, OAuth client secrets, session secrets or access tokens in Vite-prefixed variables. Only the public Neon Auth URL may use a `VITE_` prefix.
-- Do not send production Supabase credentials, production user data, or primary-app session tokens into this application or its E2B sandboxes.
-- E2B sandboxes are untrusted execution environments. Use task-scoped credentials, resource limits, lifecycle limits and explicit approval for actions that can alter remote repositories or deployments.
-- Do not claim that client-side route guards provide security. They are presentation controls only; backend authorization is mandatory before enabling privileged functionality.
+- Sign-in is passwordless email OTP only. Do not add password fields, password sign-in, public sign-up, or magic-link sign-in.
+- OTP issuance is checked against the existing verified Neon team directory. Do not hardcode example email addresses as user identities.
+- The sole approved GitHub OAuth identity is `Karacter-web` (GitHub account ID `202744330`, verified email `karacterbhad@gmail.com`); do not authorize another GitHub account.
+- Private APIs accept only existing, verified, non-banned Neon users. If a user has a linked GitHub account, it must be the exact approved GitHub identity above; reject any identity linked to another GitHub account.
 
-## Implementation and validation
+- Neon Managed Auth is the identity provider. Only pre-provisioned `neon_auth."user"` accounts are internal team members.
+- Disable public sign-up in Neon Auth. The UI policy is passwordless email OTP. Do not claim Managed Neon OTP-only sign-in works until the current provider configuration has been tested. GitHub OAuth must not bypass the Neon internal-account requirement.
+- Server APIs must verify JWT signature, exact issuer, algorithm, expiry and subject, then confirm the subject exists in `neon_auth."user"`, has verified email and is not banned.
+- Never trust client route guards. Every API must authenticate and validate the requested shared resource server-side.
+- Record the acting Neon user ID on every mutation and operational event.
+- Do not use user identity to hide or partition shared repositories, tasks, sessions or history.
 
-- Keep this application independently buildable from this directory with its own `package.json`, Vite configuration and environment template.
-- Use Node.js 22 and npm.
-- Keep mobile navigation and workspace controls usable on narrow screens.
-- Do not add a second ORM or database abstraction until a real Neon schema is introduced. Prefer a small, explicit database layer.
-- Record architectural decisions, credential setup steps, known limitations and validation results in `developer/docs/`.
-- Never configure a production Neon project, OAuth callback, E2B key, Vercel project or DNS record without the owner's explicit instruction and credentials.
-- Do not merge or deploy without the owner's approval.
+## Shared data and integrations
+
+- Keep all app data in the isolated Neon `developer_platform` schema. Never modify `neon_auth` tables or put application tables in `public`.
+- The schema models central repositories, shared tasks, shared E2B sessions, agent runs, platform integrations, activity events and settings.
+- Platform integration credentials are centrally managed and referenced through a secret manager. Never store raw tokens or private keys in Postgres.
+- GitHub App access must be limited to Karacter Hub-owned repositories. Do not depend on each team member's personal GitHub authorization.
+- E2B is an untrusted execution boundary. Keep privileged credentials server-side; use short-lived scoped credentials, limits and explicit approval for repository writes and deployments.
+
+## Implementation and change control
+
+- Keep the app independently buildable from this directory with Node.js 22 and npm.
+- The current frontend is a React/Vite SPA. Do not describe it as TanStack Start or SSR unless the architecture is deliberately migrated.
+- Preserve the separate Vercel project boundary and server-only environment variables.
+- The shared `developer_platform` migration is applied to the Neon development branch. Treat the schema as the source of truth; do not reintroduce personal workspace/project ownership tables or columns.
+- Make changes on feature branches and submit pull requests. Do not merge or deploy without explicit owner approval.
+- Record architecture decisions, operational setup and validation results in `developer/docs/`.

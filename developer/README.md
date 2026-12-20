@@ -1,14 +1,99 @@
-# Building Blocks — Karacter Hub Developer Platform
+# Building Blocks — Internal Engineering Control Plane
 
-A separately deployed, private developer workspace contained in this repository.
+**Repository:** `Karacter-web/karacterai-hub`  
+**Application root:** `developer/`  
+**Vercel project:** `dev-server`  
+**Intended host:** `https://dev.karacterhub.xyz`  
+**Database:** Neon project `karacter-hub-dev`, branch `development`, database `neondb`
 
-## Application boundary
+## Product contract
 
-- Primary Karacter Hub application: repository root, deployed separately at `karacterhub.xyz`, uses its existing Supabase project and root environment configuration.
-- Developer platform: this directory, intended for a separate Vercel project rooted at `developer/` and custom domain `dev.karacterhub.xyz`.
-- Developer identity and data: the separate Neon project `karacter-hub-dev` (`wispy-firefly-82004345`), not the primary app's Supabase project.
-- Isolated execution: E2B sandboxes, controlled only by server-side services.
-- GitHub and Vercel automation: server-side only, with narrow permissions and explicit approval gates.
+Building Blocks is a private control panel for Karacter Hub infrastructure team members. It is not a public developer product and does not create personal workspaces.
+
+All authorized team members share the same repositories, tasks, sessions, agent history, activity and platform integrations. The signed-in identity is used for authentication and audit attribution only; it does not partition infrastructure ownership.
+
+The central repository registry is the source of truth for the Karacter-web repositories. Agents must operate against a selected registered repository and a shared E2B session. GitHub access must be through a platform-owned GitHub App installation, not a team member's personal token.
+
+## Shared database schema — applied
+
+The `developer_platform` schema has been applied to the Neon development parent branch `br-square-cake-bnvj8kvd`.
+
+Eight tables were verified:
+- `repositories`
+- `development_tasks`
+- `sandbox_sessions`
+- `preview_tickets`
+- `agent_runs`
+- `integration_connections`
+- `activity_events`
+- `platform_settings`
+
+The schema contains no `owner_user_id`, `workspace_id` or `project_id` columns. `created_by_user_id`, `requested_by_user_id`, `assigned_to_user_id`, `actor_user_id` and `issued_by_user_id` are audit/assignment fields, not exclusive ownership controls.
+
+The existing `neon_auth` tables and `public` schema were not modified. One repository row has been seeded from verified GitHub metadata: `Karacter-web/karacterai-hub`. This is not the complete five-repository inventory.
+
+## Authentication policy and verified limitations
+
+Required policy:
+- Passwordless email OTP only. No password sign-in and no public registration.
+- Only existing, verified, non-banned Neon team identities may obtain private API access.
+- GitHub sign-in is restricted to the existing linked GitHub account `Karacter-web`, numeric account ID `202744330`, verified email `karacterbhad@gmail.com`.
+- No example addresses are hardcoded as team identities.
+- Do not reintroduce `KARACTERHUB_DEVELOPER_USER_IDS` or a per-user access mode.
+
+Verified Neon settings on the development branch:
+- email/password auth disabled;
+- public sign-up disabled;
+- magic-link plugin disabled;
+- email verification method is OTP;
+- Neon email provider is the shared Neon sender;
+- GitHub OAuth provider is configured;
+- the existing GitHub-linked Neon account matches `Karacter-web` / account ID `202744330`;
+- the Neon `user.before_create` webhook is currently disabled.
+
+Important: the Neon Managed Auth configuration does not expose a separately configurable Email OTP sign-in plugin. The frontend now contains an OTP-only UI and an API preflight, but the actual `emailOtp` client operation against the current Managed Auth configuration has not been verified. Do not claim OTP-only login works until it has been tested with an existing team account. If Managed Auth does not support this operation while password auth is disabled, implement a deliberate self-managed Better Auth email-OTP service rather than enabling password auth as a workaround.
+
+The signed Neon `user.before_create` webhook handler exists in `api/webhooks/neon.ts`, but it is not deployed or enabled. Consequently, the no-new-GitHub-identity rule is not yet enforced at Neon identity creation time. The API rejects unapproved identities after token verification, but this is not equivalent to preventing identity creation.
+
+## Shared application APIs
+
+- `GET /api/dev/repositories`: syncs from the platform GitHub App when configured; otherwise returns previously registered repository rows with a warning.
+- `GET /api/dev/sandboxes`: returns shared sandbox session history.
+- `POST /api/dev/sandboxes`: starts a shared E2B session for a registered Karacter-web repository.
+- `DELETE /api/dev/sandboxes`: stops a shared session.
+- `/api/dev/sandboxes/files`, `/command`, `/preview-ticket` and `/preview/*`: operate on shared session IDs without personal workspace ownership.
+- `POST /api/dev/agent`: executes the coding agent in a shared session and records the agent run.
+- `GET/POST /api/dev/tasks`: shared engineering task queue.
+- `GET /api/dev/activity`: team-wide activity history.
+- `/api/dev/workspaces` and `/api/dev/projects`: retired endpoints returning HTTP 410.
+
+All private APIs validate the Neon JWT and then verify the subject against the internal Neon user directory. Frontend route guards are presentation only; the API is the security boundary.
+
+## Frontend
+
+The developer app is a React 19 + Vite client-rendered SPA. It does not use TanStack Start or SSR. Its custom History API router includes landing, auth, dashboard, repository workspace, tasks, sessions, activity, settings and a not-found fallback.
+
+The workspace now selects a centrally registered repository. Team members share the same E2B session records. The session creator is shown for accountability, not access control.
+
+## Security
+
+The developer Vercel project has nosniff, frame denial, referrer, permissions and HSTS headers. CSP is currently report-only pending compatibility tests. Preview proxy CORS is restricted to the developer host and preview tickets are checked for expiry and revocation.
+
+Do not treat the client-side route guard as authorization. Do not expose Neon, E2B, GitHub App, Gemini or Vercel secrets to Vite-prefixed variables. Repository writes, pushes, pull requests and deployments must require explicit approval and be audited.
+
+## Deployment prerequisites still outstanding
+
+The application is **not yet production-deployment-ready**. The current blockers are verified from the connected services:
+
+1. **Vercel blocks unverified Git commits.** The latest branch deployment was canceled with the Vercel `verified-commits` policy. Preserve this supply-chain control; deploy from a GitHub-verified signed commit. Do not disable the policy merely to force a preview.
+2. **GitHub App credentials are not configured** in the `dev-server` Vercel project. The platform-owned GitHub App ID, private key and installation ID must be added server-side. The currently linked GitHub connection exposed only one repository, not the complete five-repository inventory.
+3. **E2B template ID is missing.** `E2B_API_KEY` is present in Vercel for production and preview, but `E2B_TEMPLATE_ID` is not. Build/publish the `building-blocks-node22` template using the existing GitHub Actions workflow, then set the returned template ID in Vercel.
+4. **Gemini model name is not configured.** `GOOGLE_GENERATIVE_AI_API_KEY` exists for production and preview; `GOOGLE_GENERATIVE_AI_MODEL` is absent.
+5. **Email OTP flow requires an end-to-end test.** The UI/API code is present, but the Managed Auth provider capability is not confirmed.
+6. **GitHub identity-creation webhook is not enabled.** Deploy the webhook endpoint and configure the Neon webhook with signature verification before claiming the no-new-identity policy is complete.
+7. **Full validation is outstanding.** GitHub Actions typecheck/build runs must pass; then test OTP, approved GitHub login, shared visibility across two accounts, repository clone, E2B, file/terminal operations, agent run history, preview proxy and security headers.
+
+The following Vercel variables have been scoped to both preview and production: `E2B_API_KEY`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`. Existing `DATABASE_URL`, `VITE_NEON_AUTH_URL`, `GOOGLE_GENERATIVE_AI_API_KEY` were already present for preview and production. Secret values were not read or copied into source control.
 
 ## Local development
 
@@ -20,38 +105,4 @@ npm install
 npm run dev
 ```
 
-The landing UI can be explored without credentials. Authentication requires `VITE_NEON_AUTH_URL` and server-side Neon issuer/JWKS configuration. The workspace APIs require the isolated Neon schema and server-only database URL. E2B execution additionally requires the E2B API key and a built template.
-
-## Environment variables
-
-See [`.env.example`](./.env.example). Only `VITE_NEON_AUTH_URL` is public configuration. `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, database URLs, E2B keys, GitHub credentials and Vercel tokens remain server-only and must never use a `VITE_` prefix.
-
-## Separate Vercel project
-
-1. Create a second Vercel project connected to this same GitHub repository.
-2. Set Root Directory to `developer`.
-3. Use the Vite framework preset, `npm run build` as the build command and `dist` as the output directory.
-4. Keep the `api/` directory at the root of this project root (`developer/api/`) so Vercel can deploy its serverless functions.
-5. Add `dev.karacterhub.xyz` to this developer project only.
-6. Add the variables from `.env.example` in the new project's settings. Use separate Preview and Production scopes as appropriate.
-7. Keep the primary Vercel project, its repository-root configuration, environment variables and production domain unchanged.
-
-A second Vercel project can use the same Git repository. Its Root Directory, build configuration, environment variables, deployments and domains are independently configured; it does not require a second repository.
-
-## Authentication status
-
-Email/password registration uses six-digit email OTP verification; GitHub OAuth remains available. The server validates Neon Auth JWT signatures using the configured JWKS, exact issuer, allowed signing algorithm and expiration. There is no developer user-ID allowlist and no temporary access-mode bypass. After identity verification, each private API handler must enforce resource-level authorization using workspace membership and ownership in the isolated `developer_platform` database. The JWT subject identifies the authenticated account for those ownership checks; it is not an allowlist. MFA/TOTP, passkeys/WebAuthn, recovery codes, trusted-device controls and fresh authentication for sensitive actions are planned security work and must be implemented before private beta.
-
-The connected Neon project was inspected read-only: `karacter-hub-dev` (`wispy-firefly-82004345`), region `aws-us-east-2`, PostgreSQL 18. Its default branch is `development` (`br-square-cake-bnvj8kvd`). Neon Managed Auth is enabled. Email/password is enabled with sign-up disabled; GitHub OAuth is configured and Google's shared development provider is present. Trusted origins currently include `https://dev.karacterhub.xyz`; localhost is allowed. The branch is not protected. Its `neon_auth` schema exists, while the `public` schema has no application tables. The `developer_platform` migration has not been applied.
-
-## E2B status
-
-The E2B server foundation is implemented. Build a Node 22 template from this directory with `npm run e2b:build-template` after setting server-only `E2B_API_KEY`. A manual GitHub Actions workflow (`E2B Template Build`) is also provided; configure the repository Actions secret `E2B_API_KEY`, then run it from Actions → E2B Template Build → Run workflow. It prints the resulting template ID to the workflow summary. The default name is `building-blocks-node22`; set server-only `E2B_TEMPLATE_ID` to the template name/ID returned by E2B. Sandbox outbound internet access is disabled by default (`E2B_ALLOW_INTERNET_ACCESS=false`). This means npm installs, GitHub clones and other outbound network calls will not work inside the sandbox until egress is deliberately enabled. Prefer an explicit network allowlist over unrestricted access. Runtime handlers require the isolated `developer_platform` schema and the connection string for this Neon project's development branch in server-only `DATABASE_URL`.
-
-The preview uses a short-lived (10-minute) random ticket scoped to one active sandbox session and port. Only its SHA-256 hash is stored in Neon. The proxy attaches E2B's private `e2b-traffic-access-token` header server-side; that token is never sent to the browser. It relays bounded JSON/text HTTP API requests (2 MB request body cap), rewrites common asset paths, and streams responses with a 4 MB cap. Multipart uploads and WebSocket/HMR forwarding are not implemented yet, and the preview has not been runtime-tested.
-
-The workspace includes a Gemini coding agent through the AI SDK's direct Google provider (not Vercel AI Gateway). It can inspect files and run predefined validation scripts in read-only mode. The user must enable edit mode before the model receives file-write and custom shell-command tools. Agent execution runs inside the user's E2B sandbox; the Google API key stays in the developer server and is never injected into the sandbox. Agent tool loops are capped at four steps, commands at 15 seconds, and tool output at 12 KB per stream. Vercel config assigns a 60-second maximum duration to the agent function; deployment still depends on the Vercel plan's function-duration allowance.
-
-## Current scope
-
-The landing page, sign-in UI, dashboard, workspace/project UI, E2B execution APIs, Gemini coding-agent panel, activity page and settings page are implemented in the feature branch. The new Neon project and its Auth settings were inspected; public sign-up was disabled. No Neon schema migration, E2B sandbox/template, Vercel project or DNS record has been provisioned.
+Keep all server-side credentials out of `VITE_*` variables and out of Git.
