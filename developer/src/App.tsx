@@ -291,16 +291,22 @@ function Dashboard({user,go,notify}:{user:User;go:(p:string)=>void;notify:(m:str
  const [overview,setOverview]=useState({repositories:"—",tasks:"—",sessions:"—"});
  useEffect(()=>{
   let active=true;
-  Promise.all([
+  const requests=await Promise.allSettled([
    developerApi<{events:ActivityEvent[]}>("/api/dev/activity"),
    developerApi<{repositories:unknown[]}>("/api/dev/repositories"),
    developerApi<{tasks:unknown[]}>("/api/dev/tasks"),
    developerApi<{sessions:unknown[]}>("/api/dev/sandboxes"),
-  ]).then(([activity,repositories,tasks,sessions])=>{
-   if(!active)return;
-   setRecentEvents((activity.events??[]).slice(0,5));
-   setOverview({repositories:String(repositories.repositories?.length??0),tasks:String(tasks.tasks?.length??0),sessions:String(sessions.sessions?.length??0)});
-  }).catch(()=>undefined).finally(()=>{if(active)setRecentLoading(false);});
+  ]);
+  if(active){
+   const [activity,repositories,tasks,sessions]=requests;
+   if(activity.status==="fulfilled")setRecentEvents((activity.value.events??[]).slice(0,5));
+   setOverview({
+    repositories:repositories.status==="fulfilled"?String(repositories.value.repositories?.length??0):"—",
+    tasks:tasks.status==="fulfilled"?String(tasks.value.tasks?.length??0):"—",
+    sessions:sessions.status==="fulfilled"?String(sessions.value.sessions?.length??0):"—",
+   });
+   setRecentLoading(false);
+  }
   return ()=>{active=false;};
  },[]);
  const firstName=(user.name||user.email?.split("@")[0]||"developer").split(/[ ._-]/)[0];
@@ -613,7 +619,7 @@ function ActivityPage() {
  },[]);
 
  return <div className="simple-page">
-  <PageHeading eyebrow="YOUR HISTORY" title="Activity" description="A team-wide audit trail of repository, task, agent and development-session activity."/>
+  <PageHeading eyebrow="TEAM-WIDE AUDIT TRAIL" title="Activity" description="A team-wide audit trail of repository, task, agent and development-session activity."/>
   <div className="panel activity-feed-panel">
    {loading?<div className="activity-state">Loading your activity…</div>:
     error?<div className="activity-state activity-error">{error}</div>:
