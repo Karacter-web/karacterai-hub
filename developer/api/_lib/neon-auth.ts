@@ -97,6 +97,20 @@ export async function authenticateDeveloper(
           AND "emailVerified" = true
           AND COALESCE(banned, false) = false
           AND ("banExpires" IS NULL OR "banExpires" <= now())
+          AND (
+            EXISTS (
+              SELECT 1 FROM neon_auth.account AS credential_account
+              WHERE credential_account."userId" = neon_auth."user".id
+                AND credential_account."providerId" = 'credential'
+            )
+            OR EXISTS (
+              SELECT 1 FROM neon_auth.account AS github_account
+              WHERE github_account."userId" = neon_auth."user".id
+                AND github_account."providerId" = 'github'
+                AND github_account."accountId" = '202744330'
+                AND lower(neon_auth."user".email) = 'karacterbhad@gmail.com'
+            )
+          )
         LIMIT 1
       `;
       if (!Array.isArray(members) || members.length === 0) {
