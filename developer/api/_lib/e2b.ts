@@ -43,8 +43,8 @@ export async function createWorkspaceSandbox(input: {
 
   try {
     const clone = await sandbox.commands.run(
-      `git clone --depth 1 https://x-access-token:${token}@github.com/${owner}/${name}.git /workspace && git -C /workspace remote set-url origin https://github.com/${owner}/${name}.git && git -C /workspace status --short --branch`,
-      { timeoutMs: 120_000, retainOutput: false },
+      `git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" clone --depth 1 https://github.com/${owner}/${name}.git /workspace && git -C /workspace remote set-url origin https://github.com/${owner}/${name}.git && git -C /workspace status --short --branch`,
+      { timeoutMs: 120_000, retainOutput: false, envs: { GITHUB_TOKEN: token } },
     );
     if (clone.exitCode !== 0) {
       throw new Error("The selected GitHub repository could not be cloned into E2B.");
