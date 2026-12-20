@@ -194,11 +194,9 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
         body:JSON.stringify({email:normalizedEmail})
       });
       const payload=await preflight.json().catch(()=>({}));
-      if(!preflight.ok) throw new Error(payload.error??"This email address is not eligible for Building Blocks access.");
-      const result=await neonAuth.emailOtp.sendVerificationOtp({email:normalizedEmail,type:"sign-in"});
-      if(result?.error) throw new Error(result.error.message??"Could not send the sign-in code.");
+      if(!preflight.ok) throw new Error(payload.error??"The sign-in code could not be requested.");
       setEmail(normalizedEmail);setOtpSent(true);
-      setNotice("A one-time sign-in code has been sent to your registered email address.");
+      setNotice(payload.message??"If this is a provisioned team email, a sign-in code has been sent.");
     } catch(e) { setError(e instanceof Error?e.message:"Could not send the sign-in code."); }
     finally { setBusy(false); }
   }
