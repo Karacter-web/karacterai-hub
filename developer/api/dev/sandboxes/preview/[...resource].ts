@@ -10,6 +10,7 @@ type ApiRequest = {
     range?: string;
     "content-type"?: string;
     authorization?: string;
+    origin?: string;
   };
   query?: Record<string, string | string[] | undefined>;
   body?: unknown;
