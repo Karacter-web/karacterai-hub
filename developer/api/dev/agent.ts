@@ -206,14 +206,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(502).json({ error: "The isolated sandbox is unavailable." });
   }
 
+  const selectedModel = process.env.GOOGLE_GENERATIVE_AI_MODEL!.trim();
+  let agentRunId: string;
+  try {
+    const runRows = await sql`
+      INSERT INTO developer_platform.agent_runs (
+        repository_id, sandbox_session_id, requested_by_user_id, provider, model, status, prompt, started_at
+      ) VALUES (
+        ${repositoryId}::uuid, ${input.sessionId}::uuid, ${auth.user.id}::uuid,
+        'google', ${selectedModel}, 'running', ${input.prompt}, now()
+      ) RETURNING id
+    `;
+    const run = Array.isArray(runRows) ? runRows[0] as { id: string } | undefined : undefined;
+    if (!run?.id) throw new Error("Agent run record was not created.");
+    agentRunId = run.id;
+  } catch {
+    return res.status(503).json({ error: "Agent run history is not available." });
+  }
   const activity = async (eventType: string, resourceType: string, resourceId: string, metadata: Record<string, unknown> = {}) => {
     await sql`
       INSERT INTO developer_platform.activity_events (
-        repository_id, sandbox_session_id, actor_user_id, event_type,
+        repository_id, sandbox_session_id, agent_run_id, actor_user_id, event_type,
         resource_type, resource_id, metadata
       )
       VALUES (
-        ${repositoryId}::uuid, ${input.sessionId}::uuid, ${auth.user.id}::uuid,
+        ${repositoryId}::uuid, ${input.sessionId}::uuid, ${agentRunId}::uuid, ${auth.user.id}::uuid,
         ${eventType}, ${resourceType}, ${resourceId},
         ${JSON.stringify(metadata)}::jsonb
       )
@@ -350,7 +367,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let responseStarted = false;
   try {
     const result = streamText({
-      model: google(process.env.GOOGLE_GENERATIVE_AI_MODEL!.trim()),
+      model: google(selectedModel),
       instructions,
       messages,
       tools,
@@ -367,8 +384,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     for await (const textChunk of result.textStream) {
       res.write(textChunk);
     }
+    await sql`UPDATE developer_platform.agent_runs SET status='completed',finished_at=now(),updated_at=now() WHERE id=${agentRunId}::uuid`;
+    await activity("agent.run.completed","agent_run",agentRunId);
     res.end();
   } catch {
+    await sql`UPDATE developer_platform.agent_runs SET status='failed',finished_at=now(),updated_at=now() WHERE id=${agentRunId}::uuid`.catch(()=>undefined);
+    await activity("agent.run.failed","agent_run",agentRunId);
     if (!responseStarted) {
       return res.status(502).json({ error: "The coding agent could not complete this request." });
     }
