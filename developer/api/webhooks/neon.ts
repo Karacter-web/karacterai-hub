@@ -58,7 +58,7 @@ async function verifyWebhook(req: ApiRequest, rawBody: string): Promise<NeonWebh
   const payloadB64 = Buffer.from(rawBody, "utf8").toString("base64url");
   const signedPayload = Buffer.from(`${timestamp}.${payloadB64}`, "utf8").toString("base64url");
   const signingInput = `${headerB64}.${signedPayload}`;
-  const publicKey = createPublicKey({ key: jwk, format: "jwk" });
+  const publicKey = createPublicKey({ key: jwk as unknown as import("node:crypto").JsonWebKey, format: "jwk" });
   const valid = verifySignature(
     null,
     Buffer.from(signingInput, "utf8"),
