@@ -174,7 +174,7 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
 }
 
 function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<boolean> }) {
-  const mode = "signin" as const;
+  const [mode] = useState<"signin"|"signup">("signin");
   const [name,setName]=useState("");
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
