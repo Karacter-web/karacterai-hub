@@ -55,6 +55,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         AND u."emailVerified" = true
         AND COALESCE(u.banned, false) = false
         AND (u."banExpires" IS NULL OR u."banExpires" <= now())
+        AND (
+          EXISTS (
+            SELECT 1 FROM neon_auth.account AS credential_account
+            WHERE credential_account."userId" = u.id
+              AND credential_account."providerId" = 'credential'
+          )
+          OR EXISTS (
+            SELECT 1 FROM neon_auth.account AS github_account
+            WHERE github_account."userId" = u.id
+              AND github_account."providerId" = 'github'
+              AND github_account."accountId" = '202744330'
+              AND lower(u.email) = 'karacterbhad@gmail.com'
+          )
+        )
       LIMIT 1
     `;
 
