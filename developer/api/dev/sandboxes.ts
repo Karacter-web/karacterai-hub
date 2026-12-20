@@ -106,7 +106,7 @@ export default async function handler(req:Req,res:Res) {
         )
         RETURNING id,repository_id,status,created_by_user_id,started_at,expires_at,created_at
       `;
-      const session=Array.isArray(rows)?rows[0]:undefined;
+      const session=Array.isArray(rows)?rows[0] as {id:string;repository_id:string;status:string;created_by_user_id:string;started_at:string;expires_at:string;created_at:string}|undefined:undefined;
       if(!session)throw new Error("Session record was not created.");
       await sql`
         INSERT INTO developer_platform.activity_events(actor_user_id,repository_id,sandbox_session_id,event_type,resource_type,resource_id)
