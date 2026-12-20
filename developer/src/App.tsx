@@ -174,116 +174,90 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
 }
 
 function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<boolean> }) {
-  const [mode] = useState<"signin"|"signup">("signin");
-  const [name,setName]=useState("");
   const [email,setEmail]=useState("");
-  const [password,setPassword]=useState("");
+  const [otp,setOtp]=useState("");
+  const [otpSent,setOtpSent]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
-  const [showPassword,setShowPassword]=useState(false);
-  const [verificationPending,setVerificationPending]=useState(false);
-  const [otp,setOtp]=useState("");
 
-  async function submit(event:FormEvent) {
+  async function sendOtp(event:FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
     if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
+    const normalizedEmail=email.trim().toLowerCase();
+    if (!normalizedEmail) { setError("Enter your provisioned team email address."); return; }
     setBusy(true);
     try {
-      if (mode === "signup") {
-        const result=await neonAuth.signUp.email({email:email.trim(),password,name:name.trim()});
-        if(result?.error) throw new Error(result.error.message ?? "Sign-up failed.");
-        setOtp("");
-        setVerificationPending(true);
-        setNotice("We sent a six-digit verification code to your email. Enter it below to verify your account.");
-        return;
-      }
-      const result=await neonAuth.signIn.email({email:email.trim(),password});
-      if(result?.error) throw new Error(result.error.message ?? "Sign-in failed.");
-      const authorized = await onAuthenticated();
-      if (!authorized) throw new Error("Your email is verified, but the developer API could not validate the Neon session. Check the server-side Neon issuer and JWKS configuration.");
-      go("/dashboard");
-    } catch(e) { setError(e instanceof Error?e.message:"Authentication failed. Check your details and try again."); }
+      // The API checks the Neon team directory before requesting an OTP.
+      const preflight=await fetch("/api/dev/auth/otp",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({email:normalizedEmail})
+      });
+      const payload=await preflight.json().catch(()=>({}));
+      if(!preflight.ok) throw new Error(payload.error??"This email address is not eligible for Building Blocks access.");
+      const result=await neonAuth.emailOtp.sendVerificationOtp({email:normalizedEmail,type:"sign-in"});
+      if(result?.error) throw new Error(result.error.message??"Could not send the sign-in code.");
+      setEmail(normalizedEmail);setOtpSent(true);
+      setNotice("A one-time sign-in code has been sent to your registered email address.");
+    } catch(e) { setError(e instanceof Error?e.message:"Could not send the sign-in code."); }
     finally { setBusy(false); }
   }
 
-  async function verifyEmail(event:FormEvent) {
-    event.preventDefault(); setError(""); setNotice("");
-    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
-    const code=otp.replace(/\s/g,"");
-    if (!/^\d{6}$/.test(code)) { setError("Enter the six-digit code from your email."); return; }
+  async function verifyOtp(event:FormEvent) {
+    event.preventDefault();setError("");setNotice("");
+    if(!neonAuth){setError("Neon Auth is not configured.");return;}
+    const code=otp.replace(/\\s/g,"");
+    if(!/^\\d{6}$/.test(code)){setError("Enter the six-digit code from your email.");return;}
     setBusy(true);
     try {
-      const result=await neonAuth.emailOtp.verifyEmail({email:email.trim(),otp:code});
-      if(result?.error) throw new Error(result.error.message ?? "The verification code could not be accepted.");
+      const result=await neonAuth.signIn.emailOtp({email:email.trim().toLowerCase(),otp:code});
+      if(result?.error) throw new Error(result.error.message??"The sign-in code could not be accepted.");
       const authorized=await onAuthenticated();
-      if(!authorized) throw new Error("Your email is verified, but the developer API did not authorize the new session. Check the server-side Neon issuer and JWKS configuration.");
+      if(!authorized) throw new Error("This identity is not an authorized Karacter Hub team account.");
       go("/dashboard");
-    } catch(e) { setError(e instanceof Error?e.message:"Email verification failed. Request a new code and try again."); }
-    finally { setBusy(false); }
-  }
-
-  async function resendCode() {
-    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
-    setError(""); setNotice(""); setBusy(true);
-    try {
-      const result=await neonAuth.emailOtp.sendVerificationOtp({email:email.trim(),type:"email-verification"});
-      if(result?.error) throw new Error(result.error.message ?? "A new verification code could not be sent.");
-      setNotice("A new verification code has been sent. Check your inbox.");
-    } catch(e) { setError(e instanceof Error?e.message:"Could not resend the verification code. Wait a moment and try again."); }
-    finally { setBusy(false); }
+    } catch(e){setError(e instanceof Error?e.message:"Sign-in failed. Request a new code and try again.");}
+    finally{setBusy(false);}
   }
 
   async function githubLogin() {
-    if(!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
-    setError(""); setNotice(""); setBusy(true);
+    if(!neonAuth){setError("Neon Auth is not configured.");return;}
+    setError("");setNotice("");setBusy(true);
     try {
       const result=await neonAuth.signIn.social({provider:"github",callbackURL:window.location.origin+"/dashboard"});
-      if(result?.error) throw new Error(result.error.message ?? "GitHub sign-in failed.");
-    } catch(e) { setError(e instanceof Error?e.message:"GitHub sign-in could not be started."); setBusy(false); }
+      if(result?.error) throw new Error(result.error.message??"GitHub sign-in failed.");
+    } catch(e){setError(e instanceof Error?e.message:"GitHub sign-in could not be started.");setBusy(false);}
   }
 
   return <main className="auth-page">
     <header className="auth-top"><Brand onClick={()=>go("/")}/><button className="text-button" onClick={()=>go("/")}>Back to room <ArrowRight size={15}/></button></header>
     <section className="auth-card">
       <div className="auth-emblem"><Blocks size={22}/></div>
-      <div className="eyebrow">DEVELOPER ACCOUNT</div><h1>{mode==="signup"?"Create your account.":"Welcome back."}</h1>
-      <p className="auth-description">{mode==="signup"?"Create an account to test the Building Blocks authentication flow.":"Sign in to return to your developer workspace."}</p>
-      {verificationPending ? <>
-        <div className="otp-intro">
-          <span className="otp-mail-icon"><ShieldCheck size={22}/></span>
-          <p>We sent a six-digit code to <b>{email}</b>. Enter the code to verify your email and finish creating your account.</p>
-        </div>
-        <form onSubmit={verifyEmail} className="auth-form otp-form">
-          <label htmlFor="verification-code">Email verification code</label>
-          <input id="verification-code" className="otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} aria-describedby="otp-help" required/>
-          <span className="otp-help" id="otp-help">The code expires after 10 minutes.</span>
-          {notice&&<div className="form-success" role="status">{notice}</div>}
-          {error&&<div className="form-error" role="alert">{error}</div>}
-          <button className="primary-button auth-submit" type="submit" disabled={busy||otp.length!==6}>{busy?"Verifying…":"Verify email"} <ArrowRight size={16}/></button>
-        </form>
+      <div className="eyebrow">PRIVATE TEAM ACCESS</div><h1>Welcome back.</h1>
+      <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using your registered team email.</p>
+      <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
+      <div className="separator"><span>or use email verification</span></div>
+      {!otpSent ? <form onSubmit={sendOtp} className="auth-form">
+        <label htmlFor="email">Registered team email</label>
+        <input id="email" type="email" autoComplete="email" placeholder="Enter your registered email" value={email} onChange={e=>setEmail(e.target.value)} required/>
+        {notice&&<div className="form-success" role="status">{notice}</div>}
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?"Sending code…":"Send sign-in code"} <ArrowRight size={16}/></button>
+      </form> : <form onSubmit={verifyOtp} className="auth-form otp-form">
+        <p className="otp-help">Enter the six-digit code sent to <b>{email}</b>.</p>
+        <label htmlFor="verification-code">One-time sign-in code</label>
+        <input id="verification-code" className="otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,"").slice(0,6))} required/>
+        {notice&&<div className="form-success" role="status">{notice}</div>}
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        <button className="primary-button auth-submit" type="submit" disabled={busy||otp.length!==6}>{busy?"Verifying…":"Verify and sign in"} <ArrowRight size={16}/></button>
         <div className="otp-actions">
-          <button className="text-button" type="button" onClick={()=>void resendCode()} disabled={busy}>Resend code</button>
-          <button className="text-button" type="button" onClick={()=>{setVerificationPending(false);setOtp("");setError("");setNotice("");}} disabled={busy}>Change email</button>
+          <button className="text-button" type="button" onClick={()=>void sendOtp(new Event("submit") as unknown as FormEvent)} disabled={busy}>Resend code</button>
+          <button className="text-button" type="button" onClick={()=>{setOtpSent(false);setOtp("");setError("");setNotice("");}} disabled={busy}>Change email</button>
         </div>
-      </> : <>
-        <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
-        <div className="separator"><span>or use your email</span></div>
-        <form onSubmit={submit} className="auth-form">
-          {mode==="signup"&&<><label htmlFor="name">Full name</label><input id="name" autoComplete="name" placeholder="Your name" value={name} onChange={e=>setName(e.target.value)} required/></>}
-          <label htmlFor="email">Email address</label>
-          <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/>
-          <div className="password-label"><label htmlFor="password">Password</label><span>{mode==="signup"?"Create a strong password":"Your account password"}</span></div>
-          <div className="password-wrap"><input id="password" type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} placeholder={mode==="signup"?"Create a password":"Enter your password"} value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"}><Eye size={16}/></button></div>
-          {notice&&<div className="form-success" role="status">{notice}</div>}
-          {error&&<div className="form-error" role="alert">{error}</div>}
-          <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?(mode==="signup"?"Creating account…":"Signing in…"):(mode==="signup"?"Create account":"Sign in")} <ArrowRight size={16}/></button>
-        </form>
-        <p className="auth-footnote"><ShieldCheck size={14}/> Private access for provisioned Karacter Hub team accounts only.</p>
-      </>}
+      </form>}
+      <p className="auth-footnote"><ShieldCheck size={14}/> Access is limited to provisioned, verified Karacter Hub team accounts.</p>
       {!isNeonAuthConfigured&&<div className="setup-note"><span className="status-pulse amber"/> Neon Auth is not configured. Check the public auth URL.</div>}
     </section>
-    <footer className="auth-footer">BUILDING BLOCKS <span>·</span> DEVELOPER PREVIEW</footer>
+    <footer className="auth-footer">BUILDING BLOCKS <span>·</span> PRIVATE INTERNAL CONTROL PLANE</footer>
   </main>;
 }
 
