@@ -139,6 +139,7 @@ export default function App() {
     return <BootScreen />;
   }
   if (path === "/" || path === "") return <><Landing go={go} notify={notify}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
+  if (!privateRoutes.includes(path)) return <><main className="simple-page"><PageHeading eyebrow="NOT FOUND" title="Page not found" description="The requested Building Blocks route does not exist."/><button className="primary-button" onClick={() => go(session?.user ? "/dashboard" : "/")}>Return to Building Blocks <ArrowRight size={16}/></button></main><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
 
   const user = session?.user ?? {};
   return <>
@@ -173,7 +174,7 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
 }
 
 function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<boolean> }) {
-  const [mode,setMode]=useState<"signin"|"signup">("signin");
+  const mode = "signin" as const;
   const [name,setName]=useState("");
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
@@ -216,7 +217,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
       const result=await neonAuth.emailOtp.verifyEmail({email:email.trim(),otp:code});
       if(result?.error) throw new Error(result.error.message ?? "The verification code could not be accepted.");
       const authorized=await onAuthenticated();
-      if(!authorized) throw new Error("Your email is verified, but the developer API did not authorize the new session. Check the server-side Neon issuer/JWKS and temporary access-mode configuration.");
+      if(!authorized) throw new Error("Your email is verified, but the developer API did not authorize the new session. Check the server-side Neon issuer and JWKS configuration.");
       go("/dashboard");
     } catch(e) { setError(e instanceof Error?e.message:"Email verification failed. Request a new code and try again."); }
     finally { setBusy(false); }
@@ -263,7 +264,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
         </form>
         <div className="otp-actions">
           <button className="text-button" type="button" onClick={()=>void resendCode()} disabled={busy}>Resend code</button>
-          <button className="text-button" type="button" onClick={()=>{setVerificationPending(false);setMode("signup");setOtp("");setError("");setNotice("");}} disabled={busy}>Change email</button>
+          <button className="text-button" type="button" onClick={()=>{setVerificationPending(false);setOtp("");setError("");setNotice("");}} disabled={busy}>Change email</button>
         </div>
       </> : <>
         <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
@@ -278,8 +279,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
           {error&&<div className="form-error" role="alert">{error}</div>}
           <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy?(mode==="signup"?"Creating account…":"Signing in…"):(mode==="signup"?"Create account":"Sign in")} <ArrowRight size={16}/></button>
         </form>
-        <p className="auth-footnote"><ShieldCheck size={14}/> Temporary registration is enabled for authentication testing. Restrict access again after validation.</p>
-        <button className="text-button" type="button" onClick={()=>{setMode(mode==="signup"?"signin":"signup");setError("");setNotice("");}} disabled={busy}>{mode==="signup"?"Already registered? Sign in":"New here? Create an account"}</button>
+        <p className="auth-footnote"><ShieldCheck size={14}/> Private access for provisioned Karacter Hub team accounts only.</p>
       </>}
       {!isNeonAuthConfigured&&<div className="setup-note"><span className="status-pulse amber"/> Neon Auth is not configured. Check the public auth URL.</div>}
     </section>
