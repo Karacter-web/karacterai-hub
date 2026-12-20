@@ -1,104 +1,99 @@
-# Building Blocks — Verified Architecture Baseline
+# Building Blocks — Internal Engineering Control Plane
 
-**Status:** target architecture and current-state audit, 20 December 2026  
 **Repository:** `Karacter-web/karacterai-hub`  
-**Application boundary:** `developer/`, separate Vercel project and `dev.karacterhub.xyz`
+**Application root:** `developer/`  
+**Vercel project:** `dev-server`  
+**Intended host:** `https://dev.karacterhub.xyz`  
+**Database:** Neon project `karacter-hub-dev`, branch `development`, database `neondb`
 
 ## Product contract
 
-Building Blocks is the private engineering control plane for Karacter Hub infrastructure. It is not a public developer product, not a customer-facing workspace product, and not a per-user project hosting service.
+Building Blocks is a private control panel for Karacter Hub infrastructure team members. It is not a public developer product and does not create personal workspaces.
 
-Karacter Hub owns the repositories, development environments, tasks, agent runs, sessions, integration credentials and operational history. Authorized team members share one stable control-panel experience. Their identities are retained for sign-in, audit attribution and accountability; identity does not partition the infrastructure into personal workspaces.
+All authorized team members share the same repositories, tasks, sessions, agent history, activity and platform integrations. The signed-in identity is used for authentication and audit attribution only; it does not partition infrastructure ownership.
 
-The five (and future) Karacter Hub repositories must be represented in a central repository registry. An authorized team member can select a repository and ask an agent to inspect, audit, test or propose improvements against it. Repository access is granted to the platform integration at the GitHub App installation level, not through each developer's personal GitHub token.
+The central repository registry is the source of truth for the Karacter-web repositories. Agents must operate against a selected registered repository and a shared E2B session. GitHub access must be through a platform-owned GitHub App installation, not a team member's personal token.
 
-## Identity and authorization
+## Shared database schema — applied
 
-- Primary sign-in is passwordless email OTP. Email/password and magic-link authentication are disabled in the connected Neon development branch; the frontend contains no password field or registration route.
-- OTP requests are preflighted against existing, verified, non-banned Neon team records. The browser receives a generic response so the endpoint does not disclose whether an email is in the internal directory.
-- The existing GitHub OAuth identity is the only approved GitHub identity: login `Karacter-web`, GitHub numeric account ID `202744330`, verified email `karacterbhad@gmail.com`. The corresponding existing Neon Auth account link was verified in `neon_auth.account`.
-- Private API authorization permits existing credential-backed Neon accounts for OTP sign-in and the one exact pre-linked GitHub account. A newly created GitHub-only Neon user does not pass the API identity check.
+The `developer_platform` schema has been applied to the Neon development parent branch `br-square-cake-bnvj8kvd`.
 
-- Neon Managed Auth is the identity provider and `neon_auth."user"` is the authoritative internal team-member directory.
-- Public sign-up is disabled. Accounts are provisioned by the platform owner; an arbitrary authenticated public user must not be able to create an account.
-- Email OTP remains required as the email ownership / sign-in verification mechanism. GitHub OAuth is an additional sign-in method, not a way around the internal Neon account requirement.
-- A valid Neon JWT is necessary but not sufficient. The API must verify signature, exact issuer, allowed algorithm, expiry and subject, then confirm that the subject maps to an existing, email-verified, non-banned Neon Auth user.
-- Do not reintroduce `KARACTERHUB_DEVELOPER_USER_IDS`, `KARACTERHUB_DEVELOPER_ACCESS_MODE`, per-user workspace membership or personal sandbox ownership.
-- Every authorized team member has the same baseline control-plane visibility. Sensitive actions can have explicit approval requirements, but must not create different product surfaces by account.
-- Record the actor's Neon user ID on every task, agent run, session lifecycle change, repository write, integration change and deployment action.
+Eight tables were verified:
+- `repositories`
+- `development_tasks`
+- `sandbox_sessions`
+- `preview_tickets`
+- `agent_runs`
+- `integration_connections`
+- `activity_events`
+- `platform_settings`
 
-## Shared data model
+The schema contains no `owner_user_id`, `workspace_id` or `project_id` columns. `created_by_user_id`, `requested_by_user_id`, `assigned_to_user_id`, `actor_user_id` and `issued_by_user_id` are audit/assignment fields, not exclusive ownership controls.
 
-The isolated Neon database uses only the `developer_platform` schema for application data. Do not alter `neon_auth` and do not create application tables in `public`.
+The existing `neon_auth` tables and `public` schema were not modified. One repository row has been seeded from verified GitHub metadata: `Karacter-web/karacterai-hub`. This is not the complete five-repository inventory.
 
-The replacement migration defines:
-- `repositories`: central GitHub repository registry.
-- `development_tasks`: shared task queue and assignment metadata.
-- `sandbox_sessions`: shared E2B sessions; creator is audit attribution, not exclusive owner.
-- `agent_runs`: agent execution history linked to repository, task and session.
-- `integration_connections`: platform-level integration references to a secret manager.
-- `activity_events`: shared audit history.
-- `platform_settings`: central control-plane settings.
+## Authentication policy and verified limitations
 
-No user-owned workspaces or per-user project partitioning are part of this model. Repository rows are populated from the approved GitHub App installation; the migration does not invent or seed repository names.
+Required policy:
+- Passwordless email OTP only. No password sign-in and no public registration.
+- Only existing, verified, non-banned Neon team identities may obtain private API access.
+- GitHub sign-in is restricted to the existing linked GitHub account `Karacter-web`, numeric account ID `202744330`, verified email `karacterbhad@gmail.com`.
+- No example addresses are hardcoded as team identities.
+- Do not reintroduce `KARACTERHUB_DEVELOPER_USER_IDS` or a per-user access mode.
 
-## Execution and repository operations
+Verified Neon settings on the development branch:
+- email/password auth disabled;
+- public sign-up disabled;
+- magic-link plugin disabled;
+- email verification method is OTP;
+- Neon email provider is the shared Neon sender;
+- GitHub OAuth provider is configured;
+- the existing GitHub-linked Neon account matches `Karacter-web` / account ID `202744330`;
+- the Neon `user.before_create` webhook is currently disabled.
 
-- E2B is the isolated execution environment. The browser never receives E2B credentials or privileged integration tokens.
-- GitHub App credentials and Vercel credentials remain server-side.
-- Repository clone/fetch operations use short-lived, least-privilege credentials scoped to the installed repositories.
-- Agent runs are tied to a repository and a sandbox session. Prompts, tool calls, results and state changes are recorded with actor attribution.
-- Read-only audit is the default. Writes, branch pushes, pull-request changes and deployments require an explicit approval gate and an auditable record.
-- A sandbox session is a shared infrastructure resource, not a personal developer-owned resource. Concurrent work on the same repository needs coordination/locking to avoid conflicting edits.
+Important: the Neon Managed Auth configuration does not expose a separately configurable Email OTP sign-in plugin. The frontend now contains an OTP-only UI and an API preflight, but the actual `emailOtp` client operation against the current Managed Auth configuration has not been verified. Do not claim OTP-only login works until it has been tested with an existing team account. If Managed Auth does not support this operation while password auth is disabled, implement a deliberate self-managed Better Auth email-OTP service rather than enabling password auth as a workaround.
 
-## Verified current state
+The signed Neon `user.before_create` webhook handler exists in `api/webhooks/neon.ts`, but it is not deployed or enabled. Consequently, the no-new-GitHub-identity rule is not yet enforced at Neon identity creation time. The API rejects unapproved identities after token verification, but this is not equivalent to preventing identity creation.
 
-Read-only inspection of Neon project `karacter-hub-dev`:
-- Project ID `wispy-firefly-82004345`; default branch `development`, ID `br-square-cake-bnvj8kvd`; PostgreSQL 18.
-- Neon Managed Auth is enabled and uses Better Auth.
-- `neon_auth` contains the user, session, account, verification and related Better Auth tables.
-- Four Neon Auth user records exist; two have `emailVerified = true` at the time of inspection. No email addresses or user identifiers are copied into this document.
-- `developer_platform` does not exist; `public` has no application tables.
-- The previous migration was not applied.
+## Shared application APIs
 
-Authentication settings were corrected on this Neon development branch during this task:
-- email/password authentication is disabled;
-- public sign-up is disabled;
-- magic-link authentication is disabled;
-- passwordless email OTP sign-in is implemented through the Neon Email OTP API;
-- email verification remains required;
-- automatic sign-in after email verification is disabled;
-- session revocation on password reset remains enabled.
+- `GET /api/dev/repositories`: syncs from the platform GitHub App when configured; otherwise returns previously registered repository rows with a warning.
+- `GET /api/dev/sandboxes`: returns shared sandbox session history.
+- `POST /api/dev/sandboxes`: starts a shared E2B session for a registered Karacter-web repository.
+- `DELETE /api/dev/sandboxes`: stops a shared session.
+- `/api/dev/sandboxes/files`, `/command`, `/preview-ticket` and `/preview/*`: operate on shared session IDs without personal workspace ownership.
+- `POST /api/dev/agent`: executes the coding agent in a shared session and records the agent run.
+- `GET/POST /api/dev/tasks`: shared engineering task queue.
+- `GET /api/dev/activity`: team-wide activity history.
+- `/api/dev/workspaces` and `/api/dev/projects`: retired endpoints returning HTTP 410.
 
-The live Neon user directory currently has two email-verified users: `karacterbhad@gmail.com` and `cryptovestbot@gmail.com`. `karacterhub@outlook.com` was not present as an email-verified Neon user during this inspection, so it is not hardcoded or assumed to exist.
+All private APIs validate the Neon JWT and then verify the subject against the internal Neon user directory. Frontend route guards are presentation only; the API is the security boundary.
 
-Important distinction: the above configuration requests verification when an account is unverified. It does **not by itself prove that every login by an already-verified account receives a fresh OTP**. That stricter requirement must be implemented and tested as an explicit sign-in challenge. The GitHub OAuth flow must be checked against the same internal-account policy.
+## Frontend
 
-## Current implementation gaps
+The developer app is a React 19 + Vite client-rendered SPA. It does not use TanStack Start or SSR. Its custom History API router includes landing, auth, dashboard, repository workspace, tasks, sessions, activity, settings and a not-found fallback.
 
-The current UI and API code are still based on the superseded personal-workspace model:
-- the React SPA auto-creates a personal workspace and project;
-- API queries filter activity and sandbox sessions by the current user's workspace membership and ownership;
-- the sign-in screen still contains registration UI and signup-related code;
-- route protection is client-side presentation logic; each API separately validates the bearer JWT;
-- unknown client routes currently fall through to the dashboard rather than a 404;
-- Vercel response headers do not yet include a Content-Security-Policy;
-- the old migration does not match the shared control-plane data model.
+The workspace now selects a centrally registered repository. Team members share the same E2B session records. The session creator is shown for accountability, not access control.
 
-Therefore this document and replacement migration define the corrected target; the application is not yet considered migrated or production-ready. Do not apply the migration until the API/UI refactor is complete and tested against a temporary Neon branch.
+## Security
 
-## Routing and security boundary
+The developer Vercel project has nosniff, frame denial, referrer, permissions and HSTS headers. CSP is currently report-only pending compatibility tests. Preview proxy CORS is restricted to the developer host and preview tickets are checked for expiry and revocation.
 
-The current developer frontend is a React 19 + Vite SPA using `createRoot`, not TanStack Start or SSR. It has a small custom History API router. Vercel's SPA rewrite supports direct navigation to frontend routes; API functions remain server-side under `developer/api/`.
+Do not treat the client-side route guard as authorization. Do not expose Neon, E2B, GitHub App, Gemini or Vercel secrets to Vite-prefixed variables. Repository writes, pushes, pull requests and deployments must require explicit approval and be audited.
 
-Client route guards are UX only. All private data and operations must be protected by server-side Neon identity checks and resource validation. The frontend must implement explicit routes for landing, sign-in, dashboard, repositories, tasks, sessions, activity, settings and a real not-found page. OAuth callback handling must be verified end-to-end; the current GitHub sign-in requests a callback to `/dashboard`.
+## Deployment prerequisites still outstanding
 
-Security headers belong to the separate developer Vercel project. They must include a tested CSP in addition to nosniff, frame denial, referrer policy, permissions policy and HSTS. CSP must permit only the required Neon Auth endpoint and required static font assets; do not use a broad wildcard `connect-src`. Deploy first to a preview and verify OTP, OAuth, navigation, API requests and E2B preview before enforcing a stricter policy in production.
+The application is **not yet production-deployment-ready**. The current blockers are verified from the connected services:
 
-## Change control
+1. **Vercel blocks unverified Git commits.** The latest branch deployment was canceled with the Vercel `verified-commits` policy. Preserve this supply-chain control; deploy from a GitHub-verified signed commit. Do not disable the policy merely to force a preview.
+2. **GitHub App credentials are not configured** in the `dev-server` Vercel project. The platform-owned GitHub App ID, private key and installation ID must be added server-side. The currently linked GitHub connection exposed only one repository, not the complete five-repository inventory.
+3. **E2B template ID is missing.** `E2B_API_KEY` is present in Vercel for production and preview, but `E2B_TEMPLATE_ID` is not. Build/publish the `building-blocks-node22` template using the existing GitHub Actions workflow, then set the returned template ID in Vercel.
+4. **Gemini model name is not configured.** `GOOGLE_GENERATIVE_AI_API_KEY` exists for production and preview; `GOOGLE_GENERATIVE_AI_MODEL` is absent.
+5. **Email OTP flow requires an end-to-end test.** The UI/API code is present, but the Managed Auth provider capability is not confirmed.
+6. **GitHub identity-creation webhook is not enabled.** Deploy the webhook endpoint and configure the Neon webhook with signature verification before claiming the no-new-identity policy is complete.
+7. **Full validation is outstanding.** GitHub Actions typecheck/build runs must pass; then test OTP, approved GitHub login, shared visibility across two accounts, repository clone, E2B, file/terminal operations, agent run history, preview proxy and security headers.
 
-All implementation changes go to a feature branch and pull request. Do not merge or deploy without explicit owner approval. Do not apply a Neon schema migration to the development parent branch until the shared-model API/UI migration has passed validation on a disposable Neon branch.
-
+The following Vercel variables have been scoped to both preview and production: `E2B_API_KEY`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`. Existing `DATABASE_URL`, `VITE_NEON_AUTH_URL`, `GOOGLE_GENERATIVE_AI_API_KEY` were already present for preview and production. Secret values were not read or copied into source control.
 
 ## Local development
 
@@ -110,12 +105,4 @@ npm install
 npm run dev
 ```
 
-Only `VITE_NEON_AUTH_URL` is public. Keep database URLs, E2B keys, Gemini keys, GitHub App credentials and Vercel tokens server-side.
-
-## Deployment boundary
-
-This application is deployed separately from the primary Karacter Hub frontend. The Vercel project root is `developer/`, with the intended host `dev.karacterhub.xyz`. Do not copy the primary app's Supabase production credentials into this project.
-
-## Operational prerequisites
-
-The shared schema migration is a target definition only. Do not apply it until the API and UI have been migrated from personal workspaces to shared repositories and sessions and tested on a disposable Neon branch. E2B template build, GitHub App repository installation, Vercel integration, OAuth callback validation, security-header validation and end-to-end agent tests remain separate setup/validation work.
+Keep all server-side credentials out of `VITE_*` variables and out of Git.
