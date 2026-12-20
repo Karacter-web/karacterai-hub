@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity, ArrowRight, Bell, Blocks, ChevronDown, ChevronRight, CircleHelp,
-  Code2, FileCode2, FilePlus2, Folder, FolderOpen, Github, HardDrive, LayoutDashboard,
+  Code2, FileCode2, FilePlus2, Folder, FolderOpen, HardDrive, LayoutDashboard,
   LogOut, Menu, Monitor, PanelLeftClose, Play, Plus, Settings, ShieldCheck, Sparkles,
   Terminal, X,
 } from "lucide-react";
@@ -128,7 +128,7 @@ export default function App() {
     finally { setSession(null); go("/"); notify("You have been signed out."); }
   };
 
-  const privateRoutes = ["/dashboard", "/workspace", "/activity", "/settings", "/tasks", "/sessions"];
+  const privateRoutes = ["/dashboard", "/repositories", "/workspace", "/sandboxes", "/agents", "/integrations", "/activity", "/settings", "/tasks", "/sessions"];
   const isPrivate = privateRoutes.includes(path);
 
   if (isPrivate && !sessionChecked) return <BootScreen />;
@@ -145,7 +145,10 @@ export default function App() {
   return <>
     <AppShell path={path} go={go} user={user} signOut={signOut} mobileMenu={mobileMenu} setMobileMenu={setMobileMenu} notify={notify}>
       {path === "/dashboard" && <Dashboard user={user} go={go} notify={notify}/>}
-      {path === "/workspace" && <Workspace notify={notify}/>}
+      {(path === "/repositories" || path === "/workspace") && <ComingSoonPage module="Repositories" eyebrow="SOURCE CONTROL" description="Browse the Karacter-web repositories, inspect branches and commits, and launch an audited agent session against a selected codebase." dependencies={["Platform GitHub App installation","Repository inventory synchronization"]}/>}
+      {path === "/sandboxes" && <ComingSoonPage module="Sandboxes" eyebrow="ISOLATED EXECUTION" description="Create and inspect shared E2B development environments, terminal sessions and live previews." dependencies={["Published E2B template","Shared repository clone pipeline"]}/>}
+      {path === "/agents" && <ComingSoonPage module="AI Agents" eyebrow="ENGINEERING AUTOMATION" description="Run coding agents against approved Karacter Hub repositories, review proposed changes and track execution history." dependencies={["Configured model provider and model","Repository and sandbox execution pipeline"]}/>}
+      {path === "/integrations" && <ComingSoonPage module="Integrations" eyebrow="PLATFORM CONNECTIONS" description="Manage centrally owned GitHub, database, model and MCP connections with scoped permissions and an auditable tool gateway." dependencies={["Platform integration registry","Credential vault and provider authorization"]}/>}
       {path === "/activity" && <ActivityPage/>}
       {path === "/tasks" && <TasksPage notify={notify}/>}
       {path === "/sessions" && <SessionsPage/>}
@@ -166,9 +169,9 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
     <section className="landing-center">
       <div className="eyebrow"><span className="live-dot"/> A LITTLE SPACE TO MAKE THINGS</div>
       <h1>Building <em>Blocks.</em></h1>
-      <p className="landing-subtitle">A gaming room where coding and learning meet.</p>
-      <p className="landing-copy">Pick up an idea. Try a new move. Build something one block at a time.</p>
-      <button className="primary-button landing-start" onClick={() => notify("Coming Soon")}>Start playing <ArrowRight size={17}/></button>
+      <p className="landing-subtitle">A private control room for Karacter Hub infrastructure.</p>
+      <p className="landing-copy">One shared place to inspect repositories, coordinate engineering work and oversee development.</p>
+      <button className="primary-button landing-start" onClick={() => notify("Coming Soon")}>Team sign in <ArrowRight size={17}/></button>
       <div className="landing-footnote"><span><ShieldCheck size={14}/> Private by design</span><span><i/> Made for curious minds</span></div>
     </section>
     <footer className="landing-footer"><span>© {new Date().getFullYear()} Building Blocks</span><span>Take your time. Make something.</span></footer>
@@ -219,14 +222,6 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     finally{setBusy(false);}
   }
 
-  async function githubLogin() {
-    if(!neonAuth){setError("Neon Auth is not configured.");return;}
-    setError("");setNotice("");setBusy(true);
-    try {
-      const result=await neonAuth.signIn.social({provider:"github",callbackURL:window.location.origin+"/dashboard"});
-      if(result?.error) throw new Error(result.error.message??"GitHub sign-in failed.");
-    } catch(e){setError(e instanceof Error?e.message:"GitHub sign-in could not be started.");setBusy(false);}
-  }
 
   return <main className="auth-page">
     <header className="auth-top"><Brand onClick={()=>go("/")}/><button className="text-button" onClick={()=>go("/")}>Back to room <ArrowRight size={15}/></button></header>
@@ -234,8 +229,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
       <div className="auth-emblem"><Blocks size={22}/></div>
       <div className="eyebrow">PRIVATE TEAM ACCESS</div><h1>Welcome back.</h1>
       <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using your registered team email.</p>
-      <button className="oauth-button" onClick={githubLogin} disabled={busy}><Github size={18}/> Continue with GitHub</button>
-      <div className="separator"><span>or use email verification</span></div>
+      <div className="separator"><span>EMAIL VERIFICATION</span></div>
       {!otpSent ? <form onSubmit={sendOtp} className="auth-form">
         <label htmlFor="email">Registered team email</label>
         <input id="email" type="email" autoComplete="email" placeholder="Enter your registered email" value={email} onChange={e=>setEmail(e.target.value)} required/>
@@ -268,20 +262,20 @@ function SetupRequired({go}:{go:(p:string)=>void}) {
 function AppShell({children,path,go,user,signOut,mobileMenu,setMobileMenu,notify}:{
  children:ReactNode;path:string;go:(p:string)=>void;user:User;signOut:()=>Promise<void>;mobileMenu:boolean;setMobileMenu:(v:boolean)=>void;notify:(m:string)=>void;
 }) {
- const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/workspace",label:"Repositories",icon:Code2},{to:"/tasks",label:"Tasks",icon:FileCode2},{to:"/sessions",label:"Sessions",icon:HardDrive},{to:"/activity",label:"Activity",icon:Activity}];
+ const nav=[{to:"/dashboard",label:"Overview",icon:LayoutDashboard},{to:"/repositories",label:"Repositories",icon:Code2},{to:"/sandboxes",label:"Sandboxes",icon:HardDrive},{to:"/agents",label:"AI Agents",icon:Sparkles},{to:"/tasks",label:"Tasks",icon:FileCode2},{to:"/sessions",label:"Sessions",icon:Monitor},{to:"/activity",label:"Activity",icon:Activity}];
  return <div className="app-shell">
   <aside className={`sidebar ${mobileMenu?"sidebar--open":""}`}>
    <div className="sidebar-brand"><Brand onClick={()=>go("/dashboard")}/><button className="sidebar-close" onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>
    <div className="workspace-switch"><span className="workspace-avatar"><Blocks size={16}/></span><span><b>Karacter Hub</b><small>Engineering control plane</small></span><ChevronDown size={15}/></div>
    <div className="nav-label">INFRASTRUCTURE</div>
    <nav className="side-nav">{nav.map(item=><button key={item.to} className={`nav-item ${path===item.to?"active":""}`} onClick={()=>{go(item.to);setMobileMenu(false)}}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
-   <div className="nav-label nav-label--bottom">PREFERENCES</div>
+   <div className="nav-label">PLATFORM</div><nav className="side-nav"><button className={`nav-item ${path==="/integrations"?"active":""}`} onClick={()=>{go("/integrations");setMobileMenu(false)}}><Blocks size={17}/><span>Integrations</span><span className="nav-soon">SOON</span></button></nav><div className="nav-label nav-label--bottom">PREFERENCES</div>
    <nav className="side-nav"><button className={`nav-item ${path==="/settings"?"active":""}`} onClick={()=>{go("/settings");setMobileMenu(false)}}><Settings size={17}/><span>Settings</span></button><button className="nav-item" onClick={()=>notify("Help and support are coming soon.")}><CircleHelp size={17}/><span>Help & support</span></button></nav>
    <div className="sidebar-bottom"><div className="user-card"><div className="user-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><span className="user-details"><b>{user.name||"Developer"}</b><small>{user.email||"Member account"}</small></span><button className="more-button" onClick={()=>void signOut()} aria-label="Sign out"><LogOut size={16}/></button></div><div className="sidebar-version">KARACTER HUB <span>·</span> INTERNAL</div></div>
   </aside>
   {mobileMenu&&<button className="mobile-scrim" onClick={()=>setMobileMenu(false)} aria-label="Close navigation"/>}
   <div className="main-column">
-   <header className="topbar"><button className="mobile-menu-button" onClick={()=>setMobileMenu(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumbs"><span>Building Blocks</span><ChevronRight size={14}/><b>{nav.find(n=>n.to===path)?.label||"Settings"}</b></div><div className="topbar-actions"><span className="environment-pill"><i/> PRIVATE ENVIRONMENT</span><button className="icon-button" onClick={()=>notify("No new notifications.")} aria-label="Notifications"><Bell size={17}/></button><div className="topbar-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div></div></header>
+   <header className="topbar"><button className="mobile-menu-button" onClick={()=>setMobileMenu(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumbs"><span>Building Blocks</span><ChevronRight size={14}/><b>{nav.find(n=>n.to===path)?.label||(path==="/integrations"?"Integrations":path==="/workspace"?"Repositories":"Settings")}</b></div><div className="topbar-actions"><span className="environment-pill"><i/> PRIVATE ENVIRONMENT</span><button className="icon-button" onClick={()=>notify("No new notifications.")} aria-label="Notifications"><Bell size={17}/></button><div className="topbar-avatar">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div></div></header>
    <main className="page-content">{children}</main>
   </div>
  </div>;
@@ -623,6 +617,18 @@ function ActivityPage() {
       <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time>
      </div>)}</div>}
   </div>
+ </div>;
+}
+function ComingSoonPage({module,eyebrow,description,dependencies}:{module:string;eyebrow:string;description:string;dependencies:string[]}) {
+ return <div className="simple-page">
+  <PageHeading eyebrow={eyebrow} title={module} description={description}/>
+  <section className="coming-soon-panel">
+   <div className="coming-soon-icon"><Blocks size={24}/></div>
+   <span className="coming-soon-label">MODULE IN DEVELOPMENT</span>
+   <h2>{module} is coming soon.</h2>
+   <p>This section is reserved in the shared Karacter Hub control plane. It will become active when its backend integration and security checks are complete.</p>
+   <div className="coming-soon-dependencies"><b>Implementation dependencies</b>{dependencies.map(item=><div key={item}><span className="coming-soon-dot"/>{item}</div>)}</div>
+  </section>
  </div>;
 }
 function SettingsPage({user,notify}:{user:User;notify:(m:string)=>void}) {
