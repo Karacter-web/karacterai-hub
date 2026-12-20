@@ -583,6 +583,9 @@ function activityLabel(eventType:string) {
  return labels[eventType] || eventType.replace(/[._]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 }
 
+// Retain the previous editor implementation in source while the repository module is being rebuilt.
+void Workspace;
+
 type SharedSession={id:string;repository_id:string;repository:string;provider_sandbox_id:string|null;status:string;created_by_user_id:string|null;created_by_email:string|null;started_at:string|null;expires_at:string|null;stopped_at:string|null;created_at:string};
 function SessionsPage(){
  const [sessions,setSessions]=useState<SharedSession[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
