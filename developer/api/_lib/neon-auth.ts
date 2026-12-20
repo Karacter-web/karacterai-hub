@@ -91,24 +91,24 @@ export async function authenticateDeveloper(
     try {
       sql = getDeveloperDatabase();
       const members = await sql`
-        SELECT id
-        FROM neon_auth."user"
-        WHERE id = ${payload.sub}::uuid
-          AND "emailVerified" = true
-          AND COALESCE(banned, false) = false
-          AND ("banExpires" IS NULL OR "banExpires" <= now())
+        SELECT u.id
+        FROM neon_auth."user" AS u
+        WHERE u.id = ${payload.sub}::uuid
+          AND u."emailVerified" = true
+          AND COALESCE(u.banned, false) = false
+          AND (u."banExpires" IS NULL OR u."banExpires" <= now())
           AND (
             EXISTS (
               SELECT 1 FROM neon_auth.account AS credential_account
-              WHERE credential_account."userId" = neon_auth."user".id
+              WHERE credential_account."userId" = u.id
                 AND credential_account."providerId" = 'credential'
             )
             OR EXISTS (
               SELECT 1 FROM neon_auth.account AS github_account
-              WHERE github_account."userId" = neon_auth."user".id
+              WHERE github_account."userId" = u.id
                 AND github_account."providerId" = 'github'
                 AND github_account."accountId" = '202744330'
-                AND lower(neon_auth."user".email) = 'karacterbhad@gmail.com'
+                AND lower(u.email) = 'karacterbhad@gmail.com'
             )
           )
         LIMIT 1
