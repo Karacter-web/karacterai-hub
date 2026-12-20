@@ -12,6 +12,11 @@ These rules apply only beneath `developer/`. The repository-root application rem
 
 ## Identity and authorization
 
+- Sign-in is passwordless email OTP only. Do not add password fields, password sign-in, public sign-up, or magic-link sign-in.
+- OTP issuance is checked against the existing verified Neon team directory. Do not hardcode example email addresses as user identities.
+- The sole approved GitHub OAuth identity is `Karacter-web` (GitHub account ID `202744330`, verified email `karacterbhad@gmail.com`); do not authorize another GitHub account.
+- Private APIs accept existing credential-backed Neon identities for OTP sign-in and the exact pre-linked GitHub identity above. All other identities must be rejected.
+
 - Neon Managed Auth is the identity provider. Only pre-provisioned `neon_auth."user"` accounts are internal team members.
 - Disable public sign-up in Neon Auth. Keep email OTP verification. GitHub OAuth must not bypass the Neon internal-account requirement.
 - Server APIs must verify JWT signature, exact issuer, algorithm, expiry and subject, then confirm the subject exists in `neon_auth."user"`, has verified email and is not banned.
