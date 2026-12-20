@@ -98,10 +98,18 @@ export async function authenticateDeveloper(
           AND COALESCE(u.banned, false) = false
           AND (u."banExpires" IS NULL OR u."banExpires" <= now())
           AND (
-            EXISTS (
-              SELECT 1 FROM neon_auth.account AS credential_account
-              WHERE credential_account."userId" = u.id
-                AND credential_account."providerId" = 'credential'
+            (
+              EXISTS (
+                SELECT 1 FROM neon_auth.account AS credential_account
+                WHERE credential_account."userId" = u.id
+                  AND credential_account."providerId" = 'credential'
+              )
+              AND NOT EXISTS (
+                SELECT 1 FROM neon_auth.account AS other_github_account
+                WHERE other_github_account."userId" = u.id
+                  AND other_github_account."providerId" = 'github'
+                  AND other_github_account."accountId" <> '202744330'
+              )
             )
             OR EXISTS (
               SELECT 1 FROM neon_auth.account AS github_account
