@@ -39,7 +39,7 @@ export default async function handler(req:Req,res:Res){
     ${title},${description},${typeof priority==="string"?priority:"normal"},${auth.user.id}::uuid
    ) RETURNING id,title,description,status,priority,created_at,updated_at
   `;
-  const task=Array.isArray(rows)?rows[0]:undefined;
+  const task=Array.isArray(rows)?rows[0] as {id:string}|undefined:undefined;
   if(!task)return res.status(500).json({error:"Task could not be created."});
   await sql`
    INSERT INTO developer_platform.activity_events(actor_user_id,repository_id,task_id,event_type,resource_type,resource_id)
