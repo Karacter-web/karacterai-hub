@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getDeveloperDatabase, DatabaseNotConfiguredError } from "../../_lib/database";
 
 type ApiRequest = {
@@ -71,6 +72,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         )
       LIMIT 1
     `;
+
+    // Apply a database-backed rolling window before sending an OTP. Only a
+    // one-way digest is stored; the email address and client IP are never persisted.
+    const rateKey = createHash("sha256")
+      .update(`${process.env.OTP_RATE_LIMIT_SECRET ?? "karacterhub-otp-v1"}:${email}`)
+      .digest("hex");
+    const rateRows = await sql`
+      INSERT INTO developer_platform.otp_rate_limits
+        (key_hash, request_count, window_started_at, updated_at)
+      VALUES (${rateKey}, 1, now(), now())
+      ON CONFLICT (key_hash) DO UPDATE SET
+        request_count = CASE
+          WHEN developer_platform.otp_rate_limits.window_started_at < now() - interval '15 minutes' THEN 1
+          ELSE developer_platform.otp_rate_limits.request_count + 1
+        END,
+        window_started_at = CASE
+          WHEN developer_platform.otp_rate_limits.window_started_at < now() - interval '15 minutes' THEN now()
+          ELSE developer_platform.otp_rate_limits.window_started_at
+        END,
+        updated_at = now()
+      RETURNING request_count
+    `;
+    const rate = Array.isArray(rateRows) ? rateRows[0] as { request_count: number } | undefined : undefined;
+    if (!rate || Number(rate.request_count) > 5) {
+      return res.status(429).json({ error: "Too many sign-in code requests. Wait 15 minutes and try again." });
+    }
 
     // Do not disclose whether an email belongs to the internal team directory.
     // Unknown or unverified addresses receive the same outward response, but no OTP.
