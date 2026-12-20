@@ -331,8 +331,9 @@ hello();
  const [showFiles,setShowFiles]=useState(()=>!window.matchMedia("(max-width: 760px)").matches);
  const [storageReady,setStorageReady]=useState(false);
  const [storageError,setStorageError]=useState("");
- const [projectId,setProjectId]=useState("");
- const [projectName,setProjectName]=useState("my-first-project");
+ const [repositoryId,setRepositoryId]=useState("");
+ const [repositories,setRepositories]=useState<Array<{id:string;full_name:string;default_branch:string}>>([]);
+ const [repositoryName,setRepositoryName]=useState("Select repository");
  const [sandboxSessionId,setSandboxSessionId]=useState("");
  const [sandboxBusy,setSandboxBusy]=useState(false);
  const [fileEntries,setFileEntries]=useState<Array<{path:string;name:string;type:string;size?:number}>>([]);
@@ -352,34 +353,18 @@ hello();
  useEffect(()=>{
   let active=true;
   (async()=>{
-   const initial=await developerApi<{workspaces:Array<{id:string;name:string}>}>("/api/dev/workspaces");
-   let workspace=initial.workspaces?.[0];
-   if(!workspace){
-    const created=await developerApi<{workspace:{id:string;name:string}}>("/api/dev/workspaces",{
-     method:"POST",body:JSON.stringify({name:"Personal room"})
-    });
-    workspace=created.workspace;
-   }
-   const projectData=await developerApi<{projects:Array<{id:string;workspace_id:string;name:string}>}>("/api/dev/projects");
-   let project=projectData.projects?.find(item=>item.workspace_id===workspace?.id);
-   if(!project){
-    const created=await developerApi<{project:{id:string;workspace_id:string;name:string}}>("/api/dev/projects",{
-     method:"POST",body:JSON.stringify({workspaceId:workspace.id,name:"my-first-project"})
-    });
-    project=created.project;
-   }
-   if(active){
-    setProjectId(project.id);
-    setProjectName(project.name);
-    setStorageReady(true);
-    setStorageError("");
-   }
-  })().catch(error=>{
-   if(active){
-    setStorageError(error instanceof Error?error.message:"Developer storage is not ready.");
-    setStorageReady(false);
-   }
-  });
+   const data=await developerApi<{repositories:Array<{id:string;full_name:string;default_branch:string}>}>("/api/dev/repositories");
+   if(!active)return;
+   const items=data.repositories??[];
+   setRepositories(items);
+   if(items.length){setRepositoryId(items[0].id);setRepositoryName(items[0].full_name);}
+   const sessions=await developerApi<{sessions:Array<{id:string;repository_id:string;repository:string;status:string}>}>("/api/dev/sandboxes");
+   if(!active)return;
+   const current=sessions.sessions?.find(item=>item.status==="running");
+   if(current){setSandboxSessionId(current.id);setRepositoryId(current.repository_id);setRepositoryName(current.repository);await refreshFiles(current.id);}
+   setStorageReady(items.length>0);
+   setStorageError(items.length?"":"No Karacter-web repositories are available from the platform GitHub App.");
+  })().catch(error=>{if(active){setStorageError(error instanceof Error?error.message:"Shared repository registry is unavailable.");setStorageReady(false);}});
   return ()=>{active=false;};
  },[]);
 
@@ -390,11 +375,11 @@ hello();
  }
 
  async function startEnvironment(){
-  if(!projectId){notify(storageError||"Project storage is not ready yet.");return;}
+  if(!repositoryId){notify(storageError||"Select a registered repository first.");return;}
   setSandboxBusy(true);
   try{
    const result=await developerApi<{session:{id:string;status:string;expires_at:string}}>("/api/dev/sandboxes",{
-    method:"POST",body:JSON.stringify({projectId})
+    method:"POST",body:JSON.stringify({repositoryId})
    });
    setSandboxSessionId(result.session.id);
    await refreshFiles(result.session.id);
@@ -538,12 +523,12 @@ hello();
 
  const connected=Boolean(sandboxSessionId);
  return <div className="workspace-page">
-  <PageHeading eyebrow="THE WORKSHOP" title="Workspace" description="A focused place to write, run and see what you're making." action={<button className="primary-button" disabled={sandboxBusy||!storageReady} onClick={()=>void (connected?stopEnvironment():startEnvironment())}>{sandboxBusy?"Working…":connected?"Stop environment":"Start environment"} <ArrowRight size={15}/></button>}/>
-  <div className="sandbox-status"><span className={`status-pulse ${connected?"mint":"amber"}`}/><div><b>{connected?"Sandbox running":storageReady?"Ready to start your environment":"Storage setup pending"}</b><small>{connected?"Your project is running in an isolated E2B sandbox.":storageError||"Your private project is being prepared."}</small></div><span className="status-chip">{connected?"CONNECTED":storageReady?"READY":"SETUP PENDING"}</span></div>
+  <PageHeading eyebrow="SHARED ENGINEERING" title="Repository workspace" description="Work on centrally managed Karacter Hub repositories." action={<button className="primary-button" disabled={sandboxBusy||!storageReady} onClick={()=>void (connected?stopEnvironment():startEnvironment())}>{sandboxBusy?"Working…":connected?"Stop environment":"Start environment"} <ArrowRight size={15}/></button>}/>
+  <div className="sandbox-status"><span className={`status-pulse ${connected?"mint":"amber"}`}/><div><b>{connected?"Sandbox running":storageReady?"Ready to start your environment":"Storage setup pending"}</b><small>{connected?"The selected Karacter Hub repository is open in a shared E2B session.":storageError||"Select a Karacter Hub repository to begin."}</small></div><span className="status-chip">{connected?"CONNECTED":storageReady?"READY":"SETUP PENDING"}</span></div>
   <div className="workbench">
-   <div className="workbench-toolbar"><div className="project-crumb"><FolderOpen size={16}/><b>{projectName}</b><ChevronDown size={14}/><span className="branch-pill">main</span></div><div className="workbench-toolbar-right"><span className="connection-label"><i/> {connected?"Connected":"Offline"}</span><button className="icon-button" onClick={()=>notify("Environment settings are managed server-side.")}><Settings size={16}/></button><button className="run-button" disabled={!connected||terminalBusy} onClick={()=>void runCommand()} title={connected?"Run terminal command":"Start E2B to enable execution"}><Play size={14}/> Run</button></div></div>
+   <div className="workbench-toolbar"><div className="project-crumb"><FolderOpen size={16}/><select aria-label="Select repository" value={repositoryId} onChange={e=>{const r=repositories.find(x=>x.id===e.target.value);setRepositoryId(e.target.value);if(r)setRepositoryName(r.full_name);}} disabled={connected||repositories.length===0}>{repositories.map(r=><option key={r.id} value={r.id}>{r.full_name}</option>)}</select><span className="branch-pill">shared</span></div><div className="workbench-toolbar-right"><span className="connection-label"><i/> {connected?"Connected":"Offline"}</span><button className="icon-button" onClick={()=>notify("Environment settings are managed server-side.")}><Settings size={16}/></button><button className="run-button" disabled={!connected||terminalBusy} onClick={()=>void runCommand()} title={connected?"Run terminal command":"Start E2B to enable execution"}><Play size={14}/> Run</button></div></div>
    <div className="workbench-body">
-    {showFiles&&<aside className={`file-explorer ${showFiles?"mobile-open":""}`}><div className="explorer-heading"><span>EXPLORER</span><div><button onClick={()=>notify("Create files from the editor using the Save action after entering a path.")} aria-label="New file"><FilePlus2 size={15}/></button><button onClick={()=>setShowFiles(false)} aria-label="Hide explorer"><PanelLeftClose size={15}/></button></div></div><div className="tree-root"><div className="tree-folder"><ChevronDown size={14}/><Folder size={15}/><b>{projectName}</b></div>{fileEntries.length===0?<div className="tree-file">No files yet</div>:fileEntries.map(entry=>{
+    {showFiles&&<aside className={`file-explorer ${showFiles?"mobile-open":""}`}><div className="explorer-heading"><span>EXPLORER</span><div><button onClick={()=>notify("Create files from the editor using the Save action after entering a path.")} aria-label="New file"><FilePlus2 size={15}/></button><button onClick={()=>setShowFiles(false)} aria-label="Hide explorer"><PanelLeftClose size={15}/></button></div></div><div className="tree-root"><div className="tree-folder"><ChevronDown size={14}/><Folder size={15}/><b>{repositoryName}</b></div>{fileEntries.length===0?<div className="tree-file">No repository files yet</div>:fileEntries.map(entry=>{
      const relative=entry.path.replace(/^\/workspace\/?/,"");
      const directory=entry.type==="dir"||entry.type==="directory";
      return <button key={entry.path} className={directory?"tree-folder tree-entry":"tree-file tree-entry"} onClick={()=>directory?notify("Open a directory by refreshing the file tree after navigation."):void openFile(entry.path)}><span>{directory?<Folder size={14}/>:<FileCode2 size={14}/>}</span>{entry.name||relative}</button>;
@@ -553,7 +538,7 @@ hello();
    </div>
    <div className="workbench-bottom"><span><i className={connected?"mint":"amber"}/> {connected?"Sandbox connected":"Sandbox disconnected"}</span><span>UTF-8 <i>·</i> Source <i>·</i> {connected?"E2B session active":"No active session"}</span></div>
   </div>
-  <div className="workspace-note"><Sparkles size={15}/><span><b>{connected?"Your isolated environment is running.":"Your workspace is connected to its backend."}</b> Projects and files use Neon-backed ownership checks. HTTP previews use short-lived private tickets; WebSocket/HMR support and live integration testing remain pending.</span></div>
+  <div className="workspace-note"><Sparkles size={15}/><span><b>{connected?"Your isolated environment is running.":"Your shared engineering control plane is connected."}</b> Repositories and sessions are shared across authorized team members; actor identity is retained for audit. HTTP previews use short-lived private tickets; WebSocket/HMR support and live integration testing remain pending.</span></div>
   <section className="agent-panel">
    <div className="agent-panel-heading"><div><Sparkles size={16}/><div><b>Building Blocks Agent</b><small>Gemini · Runs inside your E2B sandbox</small></div></div><span className="agent-mode-tag">{allowAgentEdits?"EDIT MODE":"READ-ONLY MODE"}</span></div>
    {agentMessages.length===0?<div className="agent-empty"><span className="agent-sparkle"><Sparkles size={21}/></span><b>What are we building?</b><p>Ask the agent to inspect files, explain errors or run project checks. Enable edit mode only when you want it to change files or run custom shell commands.</p></div>:<div className="agent-messages">{agentMessages.map((message,index)=><div className={`agent-message ${message.role}`} key={index}><span>{message.role==="assistant"?"AGENT":"YOU"}</span><pre>{message.content|| (agentBusy&&index===agentMessages.length-1?"Working in your sandbox…":"")}</pre></div>)}</div>}
