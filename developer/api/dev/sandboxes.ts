@@ -41,7 +41,6 @@ export default async function handler(req:Req,res:Res) {
         FROM developer_platform.sandbox_sessions ss
         INNER JOIN developer_platform.repositories r ON r.id=ss.repository_id
         LEFT JOIN neon_auth."user" creator ON creator.id=ss.created_by_user_id
-        WHERE ss.status IN ('provisioning','running','paused')
         ORDER BY ss.created_at DESC LIMIT 100
       `;
       return res.status(200).json({sessions:rows});
