@@ -96,12 +96,18 @@ export default function App() {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
-      if (!response.ok) { setSession(null); return false; }
-
-      const verification = await response.json() as {
+      const verification = await response.json().catch(() => ({})) as {
         authenticated?: boolean;
         user?: { id?: string };
+        error?: string;
       };
+      if (!response.ok) {
+        setSession(null);
+        if (response.status >= 500) {
+          throw new Error(verification.error ?? `Session verification failed (${response.status}).`);
+        }
+        return false;
+      }
       if (
         verification.authenticated !== true ||
         !verification.user?.id ||
@@ -113,16 +119,16 @@ export default function App() {
 
       setSession({ user: { ...authUser, id: verification.user.id } });
       return true;
-    } catch {
+    } catch (error) {
       setSession(null);
-      return false;
+      throw error;
     } finally {
       setSessionChecked(true);
     }
   }, []);
 
   // Verify once on app entry/reload. Route changes must not start competing auth checks.
-  useEffect(() => { void refreshSession(); }, [refreshSession]);
+  useEffect(() => { void refreshSession().catch(() => undefined); }, [refreshSession]);
 
   // A previously authenticated member should never be left on the public landing or sign-in page.
   useEffect(() => {
