@@ -3,7 +3,7 @@
 ## Required identity tests
 
 - Email/password sign-in is disabled at the Neon provider level and absent from the UI.
-- Email OTP is the only email sign-in path; no password, registration or magic-link path is exposed.
+- Email OTP is the email sign-in path; GitHub OAuth is available only for the approved pre-provisioned identity. No password, public registration or magic-link path is exposed.
 - OTP requests are issued only for existing, verified, non-banned Neon team records, with a generic outward response for unknown addresses.
 - The approved GitHub identity is exactly `Karacter-web` (account ID `202744330`, email `karacterbhad@gmail.com`).
 - A different GitHub account cannot access any private API, even if it obtains a Neon Auth session.

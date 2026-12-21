@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity, ArrowRight, Bell, Blocks, ChevronDown, ChevronRight, CircleHelp,
-  Code2, FileCode2, FilePlus2, Folder, FolderOpen, HardDrive, LayoutDashboard,
+  Code2, FileCode2, FilePlus2, Folder, FolderOpen, Github, HardDrive, LayoutDashboard,
   LogOut, Menu, Monitor, PanelLeftClose, Play, Plus, Settings, ShieldCheck, Sparkles,
   Terminal, X,
 } from "lucide-react";
@@ -96,12 +96,18 @@ export default function App() {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
-      if (!response.ok) { setSession(null); return false; }
-
-      const verification = await response.json() as {
+      const verification = await response.json().catch(() => ({})) as {
         authenticated?: boolean;
         user?: { id?: string };
+        error?: string;
       };
+      if (!response.ok) {
+        setSession(null);
+        if (response.status >= 500) {
+          throw new Error(verification.error ?? `Session verification failed (${response.status}).`);
+        }
+        return false;
+      }
       if (
         verification.authenticated !== true ||
         !verification.user?.id ||
@@ -113,15 +119,21 @@ export default function App() {
 
       setSession({ user: { ...authUser, id: verification.user.id } });
       return true;
-    } catch {
+    } catch (error) {
       setSession(null);
-      return false;
+      throw error;
     } finally {
       setSessionChecked(true);
     }
   }, []);
 
-  useEffect(() => { void refreshSession(); }, [refreshSession, path]);
+  // Verify once on app entry/reload. Route changes must not start competing auth checks.
+  useEffect(() => { void refreshSession().catch(() => undefined); }, [refreshSession]);
+
+  // A previously authenticated member should never be left on the public landing or sign-in page.
+  useEffect(() => {
+    if (session?.user && (path === "/" || path === "" || path === "/auth")) go("/dashboard");
+  }, [session, path, go]);
 
   const signOut = async () => {
     try { await neonAuth?.signOut(); }
@@ -131,14 +143,15 @@ export default function App() {
   const privateRoutes = ["/dashboard", "/repositories", "/workspace", "/sandboxes", "/agents", "/integrations", "/activity", "/settings", "/tasks", "/sessions"];
   const isPrivate = privateRoutes.includes(path);
 
-  if (isPrivate && !sessionChecked) return <BootScreen />;
+  if ((isPrivate || path === "/auth") && !sessionChecked) return <BootScreen />;
+  if (session?.user && (path === "/" || path === "" || path === "/auth")) return <BootScreen />;
   if (path === "/auth") return <><AuthPage go={go} onAuthenticated={refreshSession}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
   if (isPrivate && !isNeonAuthConfigured) return <><SetupRequired go={go}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
   if (isPrivate && !session?.user) {
     if (path !== "/auth") go("/auth");
     return <BootScreen />;
   }
-  if (path === "/" || path === "") return <><Landing go={go} notify={notify}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
+  if (path === "/" || path === "") return <><Landing go={go}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
   if (!privateRoutes.includes(path)) return <><main className="simple-page"><PageHeading eyebrow="NOT FOUND" title="Page not found" description="The requested Building Blocks route does not exist."/><button className="primary-button" onClick={() => go(session?.user ? "/dashboard" : "/")}>Return to Building Blocks <ArrowRight size={16}/></button></main><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
 
   const user = session?.user ?? {};
@@ -163,7 +176,7 @@ function BootScreen() {
   return <div className="boot-screen"><span className="brand-mark"><Blocks size={20}/></span><div className="loader"/><p>Opening your room…</p></div>;
 }
 
-function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void }) {
+function Landing({ go }: { go: (p:string)=>void }) {
   return <main className="landing">
     <header className="landing-top"><Brand onClick={() => go("/auth")}/><button className="icon-button" onClick={() => go("/auth")} aria-label="Sign in"><Blocks size={17}/></button></header>
     <section className="landing-center">
@@ -171,7 +184,7 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
       <h1>Building <em>Blocks.</em></h1>
       <p className="landing-subtitle">A private control room for Karacter Hub infrastructure.</p>
       <p className="landing-copy">One shared place to inspect repositories, coordinate engineering work and oversee development.</p>
-      <button className="primary-button landing-start" onClick={() => notify("Coming Soon")}>Team sign in <ArrowRight size={17}/></button>
+      <button className="primary-button landing-start" onClick={() => go("/auth")}>Team sign in <ArrowRight size={17}/></button>
       <div className="landing-footnote"><span><ShieldCheck size={14}/> Private by design</span><span><i/> Made for curious minds</span></div>
     </section>
     <footer className="landing-footer"><span>© {new Date().getFullYear()} Building Blocks</span><span>Take your time. Make something.</span></footer>
@@ -185,6 +198,23 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+
+  async function signInWithGitHub() {
+    setError("");
+    setNotice("");
+    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
+    setBusy(true);
+    try {
+      const result = await neonAuth.signIn.social({
+        provider: "github",
+        callbackURL: `${window.location.origin}/dashboard`,
+      });
+      if (result?.error) throw new Error(result.error.message ?? "GitHub sign-in could not be started.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "GitHub sign-in failed. Try again.");
+      setBusy(false);
+    }
+  }
 
   async function sendOtp(event:FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
@@ -228,8 +258,11 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     <section className="auth-card">
       <div className="auth-emblem"><Blocks size={22}/></div>
       <div className="eyebrow">PRIVATE TEAM ACCESS</div><h1>Welcome back.</h1>
-      <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using your registered team email.</p>
-      <div className="separator"><span>EMAIL VERIFICATION</span></div>
+      <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using the approved GitHub identity or your registered team email.</p>
+      <button className="oauth-button" type="button" onClick={() => void signInWithGitHub()} disabled={busy || !isNeonAuthConfigured}>
+        <Github size={16}/> Continue with GitHub
+      </button>
+      <div className="separator"><span>OR EMAIL VERIFICATION</span></div>
       {!otpSent ? <form onSubmit={sendOtp} className="auth-form">
         <label htmlFor="email">Registered team email</label>
         <input id="email" type="email" autoComplete="email" placeholder="Enter your registered email" value={email} onChange={e=>setEmail(e.target.value)} required/>
@@ -650,5 +683,5 @@ function ComingSoonPage({module,eyebrow,description,dependencies}:{module:string
  </div>;
 }
 function SettingsPage({user,notify}:{user:User;notify:(m:string)=>void}) {
- return <div className="simple-page"><PageHeading eyebrow="YOUR ACCOUNT" title="Settings" description="Centrally managed Karacter Hub integrations and runtime configuration."/><div className="settings-grid"><section className="panel settings-panel"><div className="panel-heading"><div><h3>Account</h3><p>Your account is used for sign-in and audit attribution.</p></div><ShieldCheck size={18}/></div><div className="account-row"><div className="user-avatar large">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><div><b>{user.name||"Developer"}</b><small>{user.email}</small></div></div><div className="settings-divider"/><div className="settings-line"><span>Authentication</span><b>Neon Auth</b></div><div className="settings-line"><span>Sign-in</span><b>Email OTP only</b></div><div className="settings-line"><span>Registration</span><b>Existing verified accounts only</b></div></section><section className="panel settings-panel"><div className="panel-heading"><div><h3>Environment</h3><p>Shared platform-level connections.</p></div></div><div className="settings-line"><span>Database</span><b>Neon · Schema applied</b></div><div className="settings-line"><span>Execution</span><b className="pending-text">E2B · Setup pending</b></div><div className="settings-line"><span>Source control</span><b className="pending-text">GitHub App · Setup pending</b></div><button className="outline-button settings-action" onClick={()=>notify("Integration settings will be enabled after the service connections are configured.")}>Manage connections <ArrowRight size={15}/></button></section></div></div>;
+ return <div className="simple-page"><PageHeading eyebrow="YOUR ACCOUNT" title="Settings" description="Centrally managed Karacter Hub integrations and runtime configuration."/><div className="settings-grid"><section className="panel settings-panel"><div className="panel-heading"><div><h3>Account</h3><p>Your account is used for sign-in and audit attribution.</p></div><ShieldCheck size={18}/></div><div className="account-row"><div className="user-avatar large">{(user.name||user.email||"D").slice(0,1).toUpperCase()}</div><div><b>{user.name||"Developer"}</b><small>{user.email}</small></div></div><div className="settings-divider"/><div className="settings-line"><span>Authentication</span><b>Neon Auth</b></div><div className="settings-line"><span>Sign-in</span><b>Email OTP + approved GitHub OAuth</b></div><div className="settings-line"><span>Registration</span><b>Existing verified accounts only</b></div></section><section className="panel settings-panel"><div className="panel-heading"><div><h3>Environment</h3><p>Shared platform-level connections.</p></div></div><div className="settings-line"><span>Database</span><b>Neon · Schema applied</b></div><div className="settings-line"><span>Execution</span><b className="pending-text">E2B · Setup pending</b></div><div className="settings-line"><span>Source control</span><b className="pending-text">GitHub App · Setup pending</b></div><button className="outline-button settings-action" onClick={()=>notify("Integration settings will be enabled after the service connections are configured.")}>Manage connections <ArrowRight size={15}/></button></section></div></div>;
 }
