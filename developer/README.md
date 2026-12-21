@@ -36,7 +36,7 @@ The existing `neon_auth` tables and `public` schema were not modified. One repos
 ## Authentication policy and verified limitations
 
 Required policy:
-- Passwordless email OTP only. No password sign-in and no public registration.
+- Passwordless email OTP or GitHub OAuth for the single approved, pre-provisioned GitHub identity. No password sign-in and no public registration.
 - Only existing, verified, non-banned Neon team identities may obtain private API access.
 - GitHub sign-in is restricted to the existing linked GitHub account `Karacter-web`, numeric account ID `202744330`, verified email `karacterbhad@gmail.com`.
 - No example addresses are hardcoded as team identities.
