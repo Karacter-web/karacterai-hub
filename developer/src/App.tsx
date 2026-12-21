@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity, ArrowRight, Bell, Blocks, ChevronDown, ChevronRight, CircleHelp,
-  Code2, FileCode2, FilePlus2, Folder, FolderOpen, HardDrive, LayoutDashboard,
+  Code2, FileCode2, FilePlus2, Folder, FolderOpen, Github, HardDrive, LayoutDashboard,
   LogOut, Menu, Monitor, PanelLeftClose, Play, Plus, Settings, ShieldCheck, Sparkles,
   Terminal, X,
 } from "lucide-react";
@@ -121,7 +121,13 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => { void refreshSession(); }, [refreshSession, path]);
+  // Verify once on app entry/reload. Route changes must not start competing auth checks.
+  useEffect(() => { void refreshSession(); }, [refreshSession]);
+
+  // A previously authenticated member should never be left on the public landing or sign-in page.
+  useEffect(() => {
+    if (session?.user && (path === "/" || path === "" || path === "/auth")) go("/dashboard");
+  }, [session, path, go]);
 
   const signOut = async () => {
     try { await neonAuth?.signOut(); }
@@ -131,7 +137,8 @@ export default function App() {
   const privateRoutes = ["/dashboard", "/repositories", "/workspace", "/sandboxes", "/agents", "/integrations", "/activity", "/settings", "/tasks", "/sessions"];
   const isPrivate = privateRoutes.includes(path);
 
-  if (isPrivate && !sessionChecked) return <BootScreen />;
+  if ((isPrivate || path === "/auth") && !sessionChecked) return <BootScreen />;
+  if (session?.user && (path === "/" || path === "" || path === "/auth")) return <BootScreen />;
   if (path === "/auth") return <><AuthPage go={go} onAuthenticated={refreshSession}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
   if (isPrivate && !isNeonAuthConfigured) return <><SetupRequired go={go}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
   if (isPrivate && !session?.user) {
@@ -163,7 +170,7 @@ function BootScreen() {
   return <div className="boot-screen"><span className="brand-mark"><Blocks size={20}/></span><div className="loader"/><p>Opening your room…</p></div>;
 }
 
-function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void }) {
+function Landing({ go }: { go: (p:string)=>void }) {
   return <main className="landing">
     <header className="landing-top"><Brand onClick={() => go("/auth")}/><button className="icon-button" onClick={() => go("/auth")} aria-label="Sign in"><Blocks size={17}/></button></header>
     <section className="landing-center">
@@ -171,7 +178,7 @@ function Landing({ go, notify }: { go: (p:string)=>void; notify:(m:string)=>void
       <h1>Building <em>Blocks.</em></h1>
       <p className="landing-subtitle">A private control room for Karacter Hub infrastructure.</p>
       <p className="landing-copy">One shared place to inspect repositories, coordinate engineering work and oversee development.</p>
-      <button className="primary-button landing-start" onClick={() => notify("Coming Soon")}>Team sign in <ArrowRight size={17}/></button>
+      <button className="primary-button landing-start" onClick={() => go("/auth")}>Team sign in <ArrowRight size={17}/></button>
       <div className="landing-footnote"><span><ShieldCheck size={14}/> Private by design</span><span><i/> Made for curious minds</span></div>
     </section>
     <footer className="landing-footer"><span>© {new Date().getFullYear()} Building Blocks</span><span>Take your time. Make something.</span></footer>
@@ -185,6 +192,23 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+
+  async function signInWithGitHub() {
+    setError("");
+    setNotice("");
+    if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
+    setBusy(true);
+    try {
+      const result = await neonAuth.signIn.social({
+        provider: "github",
+        callbackURL: `${window.location.origin}/dashboard`,
+      });
+      if (result?.error) throw new Error(result.error.message ?? "GitHub sign-in could not be started.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "GitHub sign-in failed. Try again.");
+      setBusy(false);
+    }
+  }
 
   async function sendOtp(event:FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
@@ -229,7 +253,10 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
       <div className="auth-emblem"><Blocks size={22}/></div>
       <div className="eyebrow">PRIVATE TEAM ACCESS</div><h1>Welcome back.</h1>
       <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using your registered team email.</p>
-      <div className="separator"><span>EMAIL VERIFICATION</span></div>
+      <button className="oauth-button" type="button" onClick={() => void signInWithGitHub()} disabled={busy || !isNeonAuthConfigured}>
+        <Github size={16}/> Continue with GitHub
+      </button>
+      <div className="separator"><span>OR EMAIL VERIFICATION</span></div>
       {!otpSent ? <form onSubmit={sendOtp} className="auth-form">
         <label htmlFor="email">Registered team email</label>
         <input id="email" type="email" autoComplete="email" placeholder="Enter your registered email" value={email} onChange={e=>setEmail(e.target.value)} required/>
