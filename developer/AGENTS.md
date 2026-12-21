@@ -18,7 +18,7 @@ These rules apply only beneath `developer/`. The repository-root application rem
 - Private APIs accept only existing, verified, non-banned Neon users. If a user has a linked GitHub account, it must be the exact approved GitHub identity above; reject any identity linked to another GitHub account.
 
 - Neon Managed Auth is the identity provider. Only pre-provisioned `neon_auth."user"` accounts are internal team members.
-- Disable public sign-up in Neon Auth. The UI policy is passwordless email OTP. Do not claim Managed Neon OTP-only sign-in works until the current provider configuration has been tested. GitHub OAuth must not bypass the Neon internal-account requirement.
+- Disable public sign-up in Neon Auth. The UI policy is passwordless email OTP plus the approved GitHub OAuth identity. Do not claim Managed Neon OTP-only sign-in works until the current provider configuration has been tested. GitHub OAuth must not bypass the Neon internal-account requirement.
 - Server APIs must verify JWT signature, exact issuer, algorithm, expiry and subject, then confirm the subject exists in `neon_auth."user"`, has verified email and is not banned.
 - Never trust client route guards. Every API must authenticate and validate the requested shared resource server-side.
 - Record the acting Neon user ID on every mutation and operational event.
