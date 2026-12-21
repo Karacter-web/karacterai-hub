@@ -6,7 +6,7 @@ on:
       template_name:
         description: E2B template name
         required: true
-        default: building-blocks-node22
+        default: building-blocks-node24
 
 permissions:
   contents: read
@@ -24,14 +24,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Set up Node.js 22
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: developer/package-lock.json
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install locked dependencies
+        run: npm ci
       - name: Build E2B template
         id: build
         env:
