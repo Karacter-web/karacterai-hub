@@ -145,7 +145,7 @@ export default function App() {
     if (path !== "/auth") go("/auth");
     return <BootScreen />;
   }
-  if (path === "/" || path === "") return <><Landing go={go} notify={notify}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
+  if (path === "/" || path === "") return <><Landing go={go}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
   if (!privateRoutes.includes(path)) return <><main className="simple-page"><PageHeading eyebrow="NOT FOUND" title="Page not found" description="The requested Building Blocks route does not exist."/><button className="primary-button" onClick={() => go(session?.user ? "/dashboard" : "/")}>Return to Building Blocks <ArrowRight size={16}/></button></main><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
 
   const user = session?.user ?? {};
