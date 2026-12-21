@@ -18,7 +18,7 @@ The central repository registry is the source of truth for the Karacter-web repo
 
 The `developer_platform` schema has been applied to the Neon development parent branch `br-square-cake-bnvj8kvd`.
 
-Eight tables were verified:
+Nine tables were verified:
 - `repositories`
 - `development_tasks`
 - `sandbox_sessions`
@@ -26,6 +26,7 @@ Eight tables were verified:
 - `agent_runs`
 - `integration_connections`
 - `activity_events`
+- `otp_rate_limits`
 - `platform_settings`
 
 The schema contains no `owner_user_id`, `workspace_id` or `project_id` columns. `created_by_user_id`, `requested_by_user_id`, `assigned_to_user_id`, `actor_user_id` and `issued_by_user_id` are audit/assignment fields, not exclusive ownership controls.
@@ -65,7 +66,8 @@ The signed Neon `user.before_create` webhook handler exists in `api/webhooks/neo
 - `POST /api/dev/agent`: executes the coding agent in a shared session and records the agent run.
 - `GET/POST /api/dev/tasks`: shared engineering task queue.
 - `GET /api/dev/activity`: team-wide activity history.
-- `/api/dev/workspaces` and `/api/dev/projects`: retired endpoints returning HTTP 410.
+
+The retired personal-project and personal-workspace API routes have been removed. They are not part of the shared repository/session contract.
 
 All private APIs validate the Neon JWT and then verify the subject against the internal Neon user directory. Frontend route guards are presentation only; the API is the security boundary.
 
@@ -85,13 +87,14 @@ Do not treat the client-side route guard as authorization. Do not expose Neon, E
 
 The application is **not yet production-deployment-ready**. The current blockers are verified from the connected services:
 
-1. **Vercel blocks unverified Git commits.** The latest branch deployment was canceled with the Vercel `verified-commits` policy. Preserve this supply-chain control; deploy from a GitHub-verified signed commit. Do not disable the policy merely to force a preview.
-2. **GitHub App credentials are not configured** in the `dev-server` Vercel project. The platform-owned GitHub App ID, private key and installation ID must be added server-side. The currently linked GitHub connection exposed only one repository, not the complete five-repository inventory.
-3. **E2B template ID is missing.** `E2B_API_KEY` is present in Vercel for production and preview, but `E2B_TEMPLATE_ID` is not. Build/publish the `building-blocks-node22` template using the existing GitHub Actions workflow, then set the returned template ID in Vercel.
-4. **Gemini model name is not configured.** `GOOGLE_GENERATIVE_AI_API_KEY` exists for production and preview; `GOOGLE_GENERATIVE_AI_MODEL` is absent.
-5. **Email OTP flow requires an end-to-end test.** The UI/API code is present, but the Managed Auth provider capability is not confirmed.
-6. **GitHub identity-creation webhook is not enabled.** Deploy the webhook endpoint and configure the Neon webhook with signature verification before claiming the no-new-identity policy is complete.
-7. **Full validation is outstanding.** GitHub Actions typecheck/build runs must pass; then test OTP, approved GitHub login, shared visibility across two accounts, repository clone, E2B, file/terminal operations, agent run history, preview proxy and security headers.
+1. **Vercel verified-commit policy:** preserve this supply-chain control and deploy from a GitHub-verified signed commit. Do not disable the policy merely to force a preview.
+2. **Vercel Hobby function limit:** the previous deployment exceeded the 12-serverless-function limit. The two retired API routes have been removed to reduce the function count; confirm the resulting function count and deployment before merging.
+3. **GitHub App credentials are not configured** in the `dev-server` Vercel project. The platform-owned GitHub App ID, private key and installation ID must be added server-side. The currently linked GitHub connection exposed only one repository, not the complete five-repository inventory.
+4. **E2B template ID is missing.** `E2B_API_KEY` is present in Vercel for production and preview, but `E2B_TEMPLATE_ID` is not. Build/publish the `building-blocks-node22` template using the existing GitHub Actions workflow, then set the returned template ID in Vercel.
+5. **Gemini model name is not configured.** `GOOGLE_GENERATIVE_AI_API_KEY` exists for production and preview; `GOOGLE_GENERATIVE_AI_MODEL` is absent.
+6. **Email OTP flow requires an end-to-end test.** The UI/API code is present, but the Managed Auth provider capability is not confirmed.
+7. **GitHub identity-creation webhook is not enabled.** Deploy the webhook endpoint and configure the Neon webhook with signature verification before claiming the no-new-identity policy is complete.
+8. **Full validation is outstanding.** GitHub Actions typecheck/build runs must pass; then test OTP, approved GitHub login, shared visibility across two accounts, repository clone, E2B, file/terminal operations, agent run history, preview proxy and security headers.
 
 The following Vercel variables have been scoped to both preview and production: `E2B_API_KEY`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`. Existing `DATABASE_URL`, `VITE_NEON_AUTH_URL`, `GOOGLE_GENERATIVE_AI_API_KEY` were already present for preview and production. Secret values were not read or copied into source control.
 
