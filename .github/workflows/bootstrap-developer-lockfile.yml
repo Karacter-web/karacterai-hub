@@ -1,6 +1,7 @@
 name: Bootstrap Building Blocks Lockfile
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - chore/building-blocks-node24
