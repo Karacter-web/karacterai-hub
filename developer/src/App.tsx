@@ -258,7 +258,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     <section className="auth-card">
       <div className="auth-emblem"><Blocks size={22}/></div>
       <div className="eyebrow">PRIVATE TEAM ACCESS</div><h1>Welcome back.</h1>
-      <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using your registered team email.</p>
+      <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using the approved GitHub identity or your registered team email.</p>
       <button className="oauth-button" type="button" onClick={() => void signInWithGitHub()} disabled={busy || !isNeonAuthConfigured}>
         <Github size={16}/> Continue with GitHub
       </button>
