@@ -12,6 +12,9 @@ export const isNeonAuthConfigured = Boolean(authUrl);
 export async function readNeonSession(): Promise<any | null> {
   if (!neonAuth) return null;
   const result = await neonAuth.getSession();
+  if (result?.error) {
+    throw new Error(result.error.message ?? "Neon Auth could not read the current session.");
+  }
   return result?.data ?? result?.session ?? result ?? null;
 }
 
