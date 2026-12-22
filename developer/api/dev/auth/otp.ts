@@ -105,7 +105,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const endpoint = authBase.replace(/\/$/, "") + "/email-otp/send-verification-otp";
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          // Forward only the same-origin value already validated above.
+          // Managed Better Auth applies trusted-origin checks to OTP requests.
+          Origin: origin,
+          Referer: `${origin}/auth`,
+        },
         body: JSON.stringify({ email, type: "sign-in" }),
       });
       if (!response.ok) {
