@@ -6,14 +6,14 @@ if (!process.env.E2B_API_KEY) {
 }
 
 const template = Template()
-  .fromNodeImage("22")
+  .fromNodeImage("24")
   .setWorkdir("/workspace")
   .runCmd(
     "apt-get update && apt-get install -y --no-install-recommends git python3 make g++ && rm -rf /var/lib/apt/lists/*",
   )
   .runCmd("mkdir -p /workspace");
 
-const name = process.env.E2B_TEMPLATE_NAME?.trim() || "building-blocks-node22";
+const name = process.env.E2B_TEMPLATE_NAME?.trim() || "building-blocks-node24";
 const result = await Template.build(template, name);
 
 process.stdout.write(`E2B template built: ${name}\nTemplate ID: ${result.templateId}\n`);

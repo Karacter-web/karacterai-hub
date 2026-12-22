@@ -90,7 +90,7 @@ The application is **not yet production-deployment-ready**. The current blockers
 1. **Vercel verified-commit policy:** preserve this supply-chain control and deploy from a GitHub-verified signed commit. Do not disable the policy merely to force a preview.
 2. **Vercel Hobby function limit:** the previous deployment exceeded the 12-serverless-function limit. The two retired API routes have been removed to reduce the function count; confirm the resulting function count and deployment before merging.
 3. **GitHub App credentials are not configured** in the `dev-server` Vercel project. The platform-owned GitHub App ID, private key and installation ID must be added server-side. The currently linked GitHub connection exposed only one repository, not the complete five-repository inventory.
-4. **E2B template ID is missing.** `E2B_API_KEY` is present in Vercel for production and preview, but `E2B_TEMPLATE_ID` is not. Build/publish the `building-blocks-node22` template using the existing GitHub Actions workflow, then set the returned template ID in Vercel.
+4. **E2B template ID is missing.** `E2B_API_KEY` is present in Vercel for production and preview, but `E2B_TEMPLATE_ID` is not. Build/publish the `building-blocks-node24` template using the existing GitHub Actions workflow, then set the returned template ID in Vercel.
 5. **Gemini model name is not configured.** `GOOGLE_GENERATIVE_AI_API_KEY` exists for production and preview; `GOOGLE_GENERATIVE_AI_MODEL` is absent.
 6. **Email OTP flow requires an end-to-end test.** The UI/API code is present, but the Managed Auth provider capability is not confirmed.
 7. **GitHub identity-creation webhook is not enabled.** Deploy the webhook endpoint and configure the Neon webhook with signature verification before claiming the no-new-identity policy is complete.
@@ -100,7 +100,7 @@ The following Vercel variables have been scoped to both preview and production: 
 
 ## Local development
 
-Requirements: Node.js 22 and npm.
+Requirements: **Node.js 24.x** and npm.
 
 ```sh
 cp .env.example .env.local
