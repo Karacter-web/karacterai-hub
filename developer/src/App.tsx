@@ -54,7 +54,7 @@ function usePath() {
 }
 
 function Brand({ onClick }: { onClick: () => void }) {
-  return <button className="brand" onClick={onClick} aria-label="Open sign in">
+  return <button className="brand" onClick={onClick} aria-label="Go to Building Blocks home">
     <span className="brand-mark"><Blocks size={19} strokeWidth={2.2} /></span>
     <span className="brand-name">building<span>blocks</span></span>
   </button>;
@@ -178,7 +178,7 @@ function BootScreen() {
 
 function Landing({ go }: { go: (p:string)=>void }) {
   return <main className="landing">
-    <header className="landing-top"><Brand onClick={() => go("/auth")}/><button className="icon-button" onClick={() => go("/auth")} aria-label="Sign in"><Blocks size={17}/></button></header>
+    <header className="landing-top"><Brand onClick={() => go("/")}/></header>
     <section className="landing-center">
       <div className="eyebrow"><span className="live-dot"/> A LITTLE SPACE TO MAKE THINGS</div>
       <h1>Building <em>Blocks.</em></h1>
