@@ -69,6 +69,8 @@ function Toasts({ items, remove }: { items: Toast[]; remove: (id: number) => voi
 
 export default function App() {
   const { path, go } = usePath();
+  const privateRoutes = ["/dashboard", "/repositories", "/workspace", "/sandboxes", "/agents", "/integrations", "/activity", "/settings", "/tasks", "/sessions"];
+  const isPrivate = privateRoutes.includes(path);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [session, setSession] = useState<Session>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
@@ -148,9 +150,6 @@ export default function App() {
     try { await neonAuth?.signOut(); }
     finally { setSession(null); go("/"); notify("You have been signed out."); }
   };
-
-  const privateRoutes = ["/dashboard", "/repositories", "/workspace", "/sandboxes", "/agents", "/integrations", "/activity", "/settings", "/tasks", "/sessions"];
-  const isPrivate = privateRoutes.includes(path);
 
   if ((isPrivate || path === "/auth") && !sessionChecked) return <BootScreen />;
   if (session?.user && (path === "/" || path === "" || path === "/auth")) return <BootScreen />;
