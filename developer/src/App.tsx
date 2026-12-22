@@ -196,7 +196,13 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
   const [otp,setOtp]=useState("");
   const [otpSent,setOtpSent]=useState(false);
   const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
+  const [error,setError]=useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get("oauth_error") || params.get("error");
+    return oauthError
+      ? "GitHub sign-in could not be completed. Check the configured OAuth provider and trusted domain, then try again."
+      : "";
+  });
   const [notice,setNotice]=useState("");
 
   async function signInWithGitHub() {
@@ -205,9 +211,11 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
     setBusy(true);
     try {
+      const origin = window.location.origin;
       const result = await neonAuth.signIn.social({
         provider: "github",
-        callbackURL: `${window.location.origin}/dashboard`,
+        callbackURL: `${origin}/dashboard`,
+        errorCallbackURL: `${origin}/auth?oauth_error=1`,
       });
       if (result?.error) throw new Error(result.error.message ?? "GitHub sign-in could not be started.");
     } catch (e) {
