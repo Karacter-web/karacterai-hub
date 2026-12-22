@@ -20,6 +20,13 @@ export async function readNeonSession(): Promise<any | null> {
 
 export async function readNeonAccessToken(): Promise<string | null> {
   if (!neonAuth) return null;
-  const token = await neonAuth.getJWTToken?.();
+  // Managed Neon Auth exposes JWT retrieval through token(), with the JWT
+  // returned in result.data.token. getJWTToken() is not part of the current
+  // public SDK contract.
+  const result = await neonAuth.token();
+  if (result?.error) {
+    throw new Error(result.error.message ?? "Unable to retrieve the sign-in token.");
+  }
+  const token = result?.data?.token;
   return typeof token === "string" && token.length > 0 ? token : null;
 }
