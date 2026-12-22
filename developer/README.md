@@ -52,7 +52,11 @@ Verified Neon settings on the development branch:
 - the existing GitHub-linked Neon account matches `Karacter-web` / account ID `202744330`;
 - the Neon `user.before_create` webhook is currently disabled.
 
-Important: the Neon Managed Auth configuration does not expose a separately configurable Email OTP sign-in plugin. The frontend contains an email OTP UI and a directory-checked API preflight, plus a GitHub OAuth button using Neon Auth's social sign-in API. Neither email OTP delivery/verification nor the complete GitHub OAuth callback has yet been verified end to end against the deployed Managed Auth configuration. Do not claim OTP-only login works until it has been tested with an existing team account. If Managed Auth does not support this operation while password auth is disabled, implement a deliberate self-managed Better Auth email-OTP service rather than enabling password auth as a workaround.
+Managed Better Auth supports Email OTP through its `email-otp/send-verification-otp` endpoint and the SDK's `signIn.emailOtp()` method, as well as GitHub OAuth through `signIn.social()`. The Building Blocks sign-in flow uses a server-side, directory-checked preflight before sending an OTP; only an existing, verified, non-banned team identity matching the policy above receives a code. The preflight forwards the validated application origin to Neon Auth. The browser verifies the code through the Managed Auth client, retrieves the JWT through `authClient.token()`, and the server verifies that token plus the team-directory identity before granting dashboard/API access.
+
+The public landing-page brand mark navigates home. The explicit **Team sign in** action opens `/auth`; the authentication-page brand mark returns to the public landing page. GitHub OAuth returns to `/dashboard`, with failures directed back to the authentication page.
+
+The code path is now aligned with the current Neon SDK contract, but successful email delivery, GitHub callback completion, and protected dashboard access must still be tested against the live `dev-server` deployment and the actual Neon trusted-domain/OAuth configuration. Do not report live sign-in as verified until those end-to-end checks pass.
 
 The signed Neon `user.before_create` webhook handler exists in `api/webhooks/neon.ts`, but it is not deployed or enabled. Consequently, the no-new-GitHub-identity rule is not yet enforced at Neon identity creation time. The API rejects unapproved identities after token verification, but this is not equivalent to preventing identity creation.
 
