@@ -110,7 +110,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           // Better Auth validates browser origins on cross-site auth actions.
           // Forward only the origin already validated against this request's host.
           Origin: origin,
-          Referer: origin + "/",
+          Referer: `${origin}/auth`,
         },
         body: JSON.stringify({ email, type: "sign-in" }),
       });
