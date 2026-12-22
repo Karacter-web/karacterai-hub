@@ -54,7 +54,7 @@ function usePath() {
 }
 
 function Brand({ onClick }: { onClick: () => void }) {
-  return <button className="brand" onClick={onClick} aria-label="Open sign in">
+  return <button className="brand" onClick={onClick} aria-label="Go to Building Blocks home">
     <span className="brand-mark"><Blocks size={19} strokeWidth={2.2} /></span>
     <span className="brand-name">building<span>blocks</span></span>
   </button>;
@@ -178,7 +178,7 @@ function BootScreen() {
 
 function Landing({ go }: { go: (p:string)=>void }) {
   return <main className="landing">
-    <header className="landing-top"><Brand onClick={() => go("/auth")}/><button className="icon-button" onClick={() => go("/auth")} aria-label="Sign in"><Blocks size={17}/></button></header>
+    <header className="landing-top"><Brand onClick={() => go("/")}/></header>
     <section className="landing-center">
       <div className="eyebrow"><span className="live-dot"/> A LITTLE SPACE TO MAKE THINGS</div>
       <h1>Building <em>Blocks.</em></h1>
@@ -196,7 +196,13 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
   const [otp,setOtp]=useState("");
   const [otpSent,setOtpSent]=useState(false);
   const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
+  const [error,setError]=useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get("oauth_error") || params.get("error");
+    return oauthError
+      ? "GitHub sign-in could not be completed. Check the configured OAuth provider and trusted domain, then try again."
+      : "";
+  });
   const [notice,setNotice]=useState("");
 
   async function signInWithGitHub() {
@@ -205,9 +211,11 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
     if (!neonAuth) { setError("Neon Auth is not configured. Check VITE_NEON_AUTH_URL."); return; }
     setBusy(true);
     try {
+      const origin = window.location.origin;
       const result = await neonAuth.signIn.social({
         provider: "github",
-        callbackURL: `${window.location.origin}/dashboard`,
+        callbackURL: `${origin}/dashboard`,
+        errorCallbackURL: `${origin}/auth?oauth_error=1`,
       });
       if (result?.error) throw new Error(result.error.message ?? "GitHub sign-in could not be started.");
     } catch (e) {
