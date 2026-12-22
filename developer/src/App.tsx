@@ -54,7 +54,7 @@ function usePath() {
 }
 
 function Brand({ onClick }: { onClick: () => void }) {
-  return <button className="brand" onClick={onClick} aria-label="Open sign in">
+  return <button className="brand" onClick={onClick} aria-label="Go to Building Blocks home">
     <span className="brand-mark"><Blocks size={19} strokeWidth={2.2} /></span>
     <span className="brand-name">building<span>blocks</span></span>
   </button>;
@@ -72,6 +72,7 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [session, setSession] = useState<Session>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
+  const [sessionError, setSessionError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
 
   const notify = useCallback((message: string) => {
@@ -82,6 +83,7 @@ export default function App() {
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
     setSessionChecked(false);
+    setSessionError("");
     if (!isNeonAuthConfigured) { setSession(null); setSessionChecked(true); return false; }
     try {
       const authState = await readNeonSession();
@@ -121,6 +123,7 @@ export default function App() {
       return true;
     } catch (error) {
       setSession(null);
+      setSessionError(error instanceof Error ? error.message : "The sign-in session could not be verified.");
       throw error;
     } finally {
       setSessionChecked(true);
@@ -135,6 +138,12 @@ export default function App() {
     if (session?.user && (path === "/" || path === "" || path === "/auth")) go("/dashboard");
   }, [session, path, go]);
 
+  // Redirect unauthenticated visitors away from protected routes after the first
+  // session check. Do this in an effect, never while rendering the component.
+  useEffect(() => {
+    if (sessionChecked && isPrivate && !session?.user) go("/auth");
+  }, [sessionChecked, isPrivate, session, go]);
+
   const signOut = async () => {
     try { await neonAuth?.signOut(); }
     finally { setSession(null); go("/"); notify("You have been signed out."); }
@@ -145,12 +154,9 @@ export default function App() {
 
   if ((isPrivate || path === "/auth") && !sessionChecked) return <BootScreen />;
   if (session?.user && (path === "/" || path === "" || path === "/auth")) return <BootScreen />;
-  if (path === "/auth") return <><AuthPage go={go} onAuthenticated={refreshSession}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
+  if (path === "/auth") return <><AuthPage go={go} onAuthenticated={refreshSession} sessionError={sessionError}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
   if (isPrivate && !isNeonAuthConfigured) return <><SetupRequired go={go}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
-  if (isPrivate && !session?.user) {
-    if (path !== "/auth") go("/auth");
-    return <BootScreen />;
-  }
+  if (isPrivate && !session?.user) return <BootScreen />;
   if (path === "/" || path === "") return <><Landing go={go}/><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
   if (!privateRoutes.includes(path)) return <><main className="simple-page"><PageHeading eyebrow="NOT FOUND" title="Page not found" description="The requested Building Blocks route does not exist."/><button className="primary-button" onClick={() => go(session?.user ? "/dashboard" : "/")}>Return to Building Blocks <ArrowRight size={16}/></button></main><Toasts items={toasts} remove={id => setToasts(x => x.filter(t => t.id !== id))}/></>;
 
@@ -178,20 +184,20 @@ function BootScreen() {
 
 function Landing({ go }: { go: (p:string)=>void }) {
   return <main className="landing">
-    <header className="landing-top"><Brand onClick={() => go("/auth")}/><button className="icon-button" onClick={() => go("/auth")} aria-label="Sign in"><Blocks size={17}/></button></header>
+    <header className="landing-top"><Brand onClick={() => go("/")}/></header>
     <section className="landing-center">
       <div className="eyebrow"><span className="live-dot"/> A LITTLE SPACE TO MAKE THINGS</div>
       <h1>Building <em>Blocks.</em></h1>
       <p className="landing-subtitle">A private control room for Karacter Hub infrastructure.</p>
       <p className="landing-copy">One shared place to inspect repositories, coordinate engineering work and oversee development.</p>
-      <button className="primary-button landing-start" onClick={() => go("/auth")}>Team sign in <ArrowRight size={17}/></button>
+      <a className="primary-button landing-start" href="/auth">Team sign in <ArrowRight size={17}/></a>
       <div className="landing-footnote"><span><ShieldCheck size={14}/> Private by design</span><span><i/> Made for curious minds</span></div>
     </section>
     <footer className="landing-footer"><span>© {new Date().getFullYear()} Building Blocks</span><span>Take your time. Make something.</span></footer>
   </main>;
 }
 
-function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticated:()=>Promise<boolean> }) {
+function AuthPage({ go, onAuthenticated, sessionError }: { go:(p:string)=>void; onAuthenticated:()=>Promise<boolean>; sessionError?: string }) {
   const [email,setEmail]=useState("");
   const [otp,setOtp]=useState("");
   const [otpSent,setOtpSent]=useState(false);
@@ -259,6 +265,7 @@ function AuthPage({ go, onAuthenticated }: { go:(p:string)=>void; onAuthenticate
       <div className="auth-emblem"><Blocks size={22}/></div>
       <div className="eyebrow">PRIVATE TEAM ACCESS</div><h1>Welcome back.</h1>
       <p className="auth-description">Sign in to the shared Karacter Hub engineering control plane using the approved GitHub identity or your registered team email.</p>
+      {sessionError && <div className="form-error" role="alert">{sessionError}</div>}
       <button className="oauth-button" type="button" onClick={() => void signInWithGitHub()} disabled={busy || !isNeonAuthConfigured}>
         <Github size={16}/> Continue with GitHub
       </button>
