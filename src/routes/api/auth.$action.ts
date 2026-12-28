@@ -91,23 +91,8 @@ export const Route = createFileRoute("/api/auth/$action")({
           }
           if (!user) return json({ authenticated: false });
 
-          // Role lookup is scoped to the verified user's own row by the
-          // existing user_roles RLS policy. Any lookup error fails closed.
-          const { data: moderatorRole, error: roleError } = await supabase
-            .from("user_roles")
-            .select("role")
-            .eq("user_id", user.id)
-            .eq("role", "moderator")
-            .maybeSingle();
-
-          if (roleError) {
-            console.error("[Supabase] Building Blocks role lookup failed.", roleError);
-            return json({ error: "Your account permissions could not be verified." }, 503);
-          }
-
           return json({
             authenticated: true,
-            isModerator: moderatorRole?.role === "moderator",
             user: {
               id: user.id,
               email: user.email ?? "",
