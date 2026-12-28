@@ -374,11 +374,11 @@ hello();
   setAgentPrompt("");
   setAgentBusy(true);
   try{
-   const token=await readNeonAccessToken();
-   if(!token)throw new Error("Your Neon sign-in session has expired. Sign in again.");
+   const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
+   if(!session?.access_token)throw new Error("Your Karacter Hub sign-in session has expired. Sign in again.");
    const response=await fetch("/api/dev/agent",{
     method:"POST",
-    headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
+    headers:{Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},
     body:JSON.stringify({sessionId:sandboxSessionId,prompt,history,allowEdits:allowAgentEdits}),
     cache:"no-store"
    });
