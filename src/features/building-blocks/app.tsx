@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowRight, Bell, Blocks, ChevronDown, ChevronRight, CircleHelp,
   Code2, FileCode2, FilePlus2, Folder, FolderOpen, Github, HardDrive, LayoutDashboard,
@@ -11,7 +12,13 @@ type Session = { user?: User } | null;
 type Toast = { id: number; message: string };
 
 async function developerApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
+  if (!session?.access_token) {
+    throw new Error("Your Karacter Hub sign-in session has expired. Sign in again.");
+  }
+
   const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${session.access_token}`);
   if (init.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -390,7 +397,8 @@ hello();
     setAgentMessages(current=>{
      const next=[...current];
      const index=next.length-1;
-     if(index>=0&&next[index].role==="assistant")next[index]={...next[index],content:answer};
+     const last=next[index];
+     if(last?.role==="assistant")next[index]={...last,content:answer};
      return next;
     });
    }
