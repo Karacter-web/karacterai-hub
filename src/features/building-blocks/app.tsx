@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowRight, Bell, Blocks, ChevronDown, ChevronRight, CircleHelp,
   Code2, FileCode2, FilePlus2, Folder, FolderOpen, Github, HardDrive, LayoutDashboard,
@@ -211,10 +210,10 @@ function Dashboard({user,go,notify}:{user:User;go:(p:string)=>void;notify:(m:str
   let active=true;
   (async()=>{
    const requests=await Promise.allSettled([
-    developerApi<{events:ActivityEvent[]}>("/api/dev/activity"),
-    developerApi<{repositories:unknown[]}>("/api/dev/repositories"),
-    developerApi<{tasks:unknown[]}>("/api/dev/tasks"),
-    developerApi<{sessions:unknown[]}>("/api/dev/sandboxes"),
+    developerApi<{events:ActivityEvent[]}>("/api/building-blocks/activity"),
+    developerApi<{repositories:unknown[]}>("/api/building-blocks/repositories"),
+    developerApi<{tasks:unknown[]}>("/api/building-blocks/tasks"),
+    developerApi<{sessions:unknown[]}>("/api/building-blocks/sandboxes"),
    ]);
    if(active){
     const [activity,repositories,tasks,sessions]=requests;
@@ -282,13 +281,13 @@ hello();
  useEffect(()=>{
   let active=true;
   (async()=>{
-   const data=await developerApi<{repositories:Array<{id:string;full_name:string;default_branch:string}>;warning?:string}>("/api/dev/repositories");
+   const data=await developerApi<{repositories:Array<{id:string;full_name:string;default_branch:string}>;warning?:string}>("/api/building-blocks/repositories");
    if(!active)return;
    const items=data.repositories??[];
    setRepositories(items);
    const firstRepository=items[0];
     if(firstRepository){setRepositoryId(firstRepository.id);setRepositoryName(firstRepository.full_name);}
-   const sessions=await developerApi<{sessions:Array<{id:string;repository_id:string;repository:string;status:string}>}>("/api/dev/sandboxes");
+   const sessions=await developerApi<{sessions:Array<{id:string;repository_id:string;repository:string;status:string}>}>("/api/building-blocks/sandboxes");
    if(!active)return;
    const current=sessions.sessions?.find(item=>item.status==="running");
    if(current){setSandboxSessionId(current.id);setRepositoryId(current.repository_id);setRepositoryName(current.repository);await refreshFiles(current.id);}
@@ -300,7 +299,7 @@ hello();
 
  async function refreshFiles(sessionId:string){
   const query=new URLSearchParams({sessionId,action:"list",path:""});
-  const data=await developerApi<{entries:Array<{path:string;name:string;type:string;size?:number}>}>(`/api/dev/sandboxes/files?${query.toString()}`);
+  const data=await developerApi<{entries:Array<{path:string;name:string;type:string;size?:number}>}>(`/api/building-blocks/sandboxes/files?${query.toString()}`);
   setFileEntries(data.entries??[]);
  }
 
@@ -308,7 +307,7 @@ hello();
   if(!repositoryId){notify(storageError||"Select a registered repository first.");return;}
   setSandboxBusy(true);
   try{
-   const result=await developerApi<{session:{id:string;status:string;expires_at:string}}>("/api/dev/sandboxes",{
+   const result=await developerApi<{session:{id:string;status:string;expires_at:string}}>("/api/building-blocks/sandboxes",{
     method:"POST",body:JSON.stringify({repositoryId})
    });
    setSandboxSessionId(result.session.id);
@@ -325,7 +324,7 @@ hello();
   if(!sandboxSessionId)return;
   setSandboxBusy(true);
   try{
-   await developerApi("/api/dev/sandboxes",{
+   await developerApi("/api/building-blocks/sandboxes",{
     method:"DELETE",body:JSON.stringify({sessionId:sandboxSessionId})
    });
    setSandboxSessionId("");
@@ -343,7 +342,7 @@ hello();
   setFileBusy(true);
   try{
    const query=new URLSearchParams({sessionId:sandboxSessionId,path:relative});
-   const result=await developerApi<{content:string}>(`/api/dev/sandboxes/files?${query.toString()}`);
+   const result=await developerApi<{content:string}>(`/api/building-blocks/sandboxes/files?${query.toString()}`);
    setSelectedFile(relative);
    setCode(result.content);
   }catch(error){notify(error instanceof Error?error.message:"Unable to open file.");}
@@ -354,7 +353,7 @@ hello();
   if(!sandboxSessionId || !selectedFile)return;
   setFileBusy(true);
   try{
-   await developerApi("/api/dev/sandboxes/files",{
+   await developerApi("/api/building-blocks/sandboxes/files",{
     method:"PUT",
     body:JSON.stringify({sessionId:sandboxSessionId,path:selectedFile,content:code})
    });
@@ -377,7 +376,7 @@ hello();
   try{
    const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
    if(!session?.access_token)throw new Error("Your Karacter Hub sign-in session has expired. Sign in again.");
-   const response=await fetch("/api/dev/agent",{
+   const response=await fetch("/api/building-blocks/agent",{
     method:"POST",
     headers:{Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},
     body:JSON.stringify({sessionId:sandboxSessionId,prompt,history,allowEdits:allowAgentEdits}),
@@ -429,7 +428,7 @@ hello();
   if(!Number.isInteger(port)||port<3000||port>9999){notify("Preview port must be between 3000 and 9999.");return;}
   setPreviewBusy(true);
   try{
-   const result=await developerApi<{previewUrl:string;expiresAt:string}>("/api/dev/sandboxes/preview-ticket",{
+   const result=await developerApi<{previewUrl:string;expiresAt:string}>("/api/building-blocks/sandboxes/preview-ticket",{
     method:"POST",body:JSON.stringify({sessionId:sandboxSessionId,port})
    });
    setPreviewUrl(result.previewUrl);
@@ -444,7 +443,7 @@ hello();
   setTerminalBusy(true);
   setTerminalOutput(`$ ${terminalCommand}\nRunning…`);
   try{
-   const result=await developerApi<{exitCode:number;stdout:string;stderr:string;outputTruncated:boolean}>("/api/dev/sandboxes/command",{
+   const result=await developerApi<{exitCode:number;stdout:string;stderr:string;outputTruncated:boolean}>("/api/building-blocks/sandboxes/command",{
     method:"POST",body:JSON.stringify({sessionId:sandboxSessionId,command:terminalCommand})
    });
    const output=[result.stdout,result.stderr].filter(Boolean).join("\n");
@@ -511,7 +510,7 @@ void Workspace;
 type SharedSession={id:string;repository_id:string;repository:string;provider_sandbox_id:string|null;status:string;created_by_user_id:string|null;created_by_email:string|null;started_at:string|null;expires_at:string|null;stopped_at:string|null;created_at:string};
 function SessionsPage(){
  const [sessions,setSessions]=useState<SharedSession[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
- const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{sessions:SharedSession[]}>("/api/dev/sandboxes");setSessions(data.sessions??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared sessions.");}finally{setLoading(false);}},[]);
+ const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{sessions:SharedSession[]}>("/api/building-blocks/sandboxes");setSessions(data.sessions??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared sessions.");}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
  return <div className="simple-page"><PageHeading eyebrow="SHARED DEVELOPMENT ENVIRONMENTS" title="Sessions" description="E2B sessions are shared infrastructure. The creator is recorded for accountability, not ownership." action={<button className="outline-button" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button>}/><section className="panel activity-feed-panel"><div className="panel-heading"><div><h3>Development session history</h3><p>All team members can inspect the same session list.</p></div><span className="status-chip">{sessions.length} RECORDS</span></div>{loading?<div className="activity-state">Loading sessions…</div>:error?<div className="activity-state activity-error">{error}</div>:sessions.length===0?<div className="empty-page-panel"><h3>No development sessions yet.</h3><p>Open a repository and start an E2B session to create the first record.</p></div>:<div className="activity-feed">{sessions.map(session=><div className="activity-feed-row" key={session.id}><span className="activity-feed-icon"><HardDrive size={16}/></span><div className="activity-feed-copy"><b>{session.repository}</b><small>{[session.created_by_email?`Started by ${session.created_by_email}`:null,session.started_at?new Date(session.started_at).toLocaleString():null,session.expires_at?`Expires ${new Date(session.expires_at).toLocaleString()}`:null].filter(Boolean).join(" · ")}</small></div><span className="status-chip">{session.status.toUpperCase()}</span></div>)}</div>}</section></div>;
 }
@@ -525,9 +524,9 @@ function TasksPage({notify}:{notify:(m:string)=>void}){
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
- const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{tasks:SharedTask[]}>("/api/dev/tasks");setTasks(data.tasks??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared tasks.");}finally{setLoading(false);}},[]);
+ const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{tasks:SharedTask[]}>("/api/building-blocks/tasks");setTasks(data.tasks??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared tasks.");}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
- async function createTask(event:FormEvent){event.preventDefault();if(!title.trim()||busy)return;setBusy(true);try{await developerApi("/api/dev/tasks",{method:"POST",body:JSON.stringify({title,description,priority})});setTitle("");setDescription("");setPriority("normal");await load();notify("Shared engineering task created.");}catch(e){notify(e instanceof Error?e.message:"Task creation failed.");}finally{setBusy(false);}}
+ async function createTask(event:FormEvent){event.preventDefault();if(!title.trim()||busy)return;setBusy(true);try{await developerApi("/api/building-blocks/tasks",{method:"POST",body:JSON.stringify({title,description,priority})});setTitle("");setDescription("");setPriority("normal");await load();notify("Shared engineering task created.");}catch(e){notify(e instanceof Error?e.message:"Task creation failed.");}finally{setBusy(false);}}
  return <div className="simple-page"><PageHeading eyebrow="SHARED ENGINEERING QUEUE" title="Tasks" description="One task queue for all Karacter Hub team members and agent runs."/><section className="panel settings-panel"><div className="panel-heading"><div><h3>Create a task</h3><p>Record an audit, fix, investigation or improvement.</p></div></div><form className="auth-form" onSubmit={createTask}><label htmlFor="task-title">Task title</label><input id="task-title" value={title} onChange={e=>setTitle(e.target.value)} maxLength={240} required placeholder="e.g. Audit authentication flow"/><label htmlFor="task-description">Details</label><textarea id="task-description" value={description} onChange={e=>setDescription(e.target.value)} rows={3} placeholder="Scope, expected outcome and constraints"/><label htmlFor="task-priority">Priority</label><select id="task-priority" value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select><button className="primary-button" type="submit" disabled={busy||!title.trim()}>{busy?"Creating…":"Add shared task"} <ArrowRight size={15}/></button></form></section><section className="panel activity-feed-panel"><div className="panel-heading"><div><h3>Team task queue</h3><p>Visible to every authorized team member.</p></div><button className="subtle-link" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button></div>{loading?<div className="activity-state">Loading shared tasks…</div>:error?<div className="activity-state activity-error">{error}</div>:tasks.length===0?<div className="empty-page-panel"><h3>No tasks recorded.</h3><p>Create the first engineering task above.</p></div>:<div className="activity-feed">{tasks.map(task=><div className="activity-feed-row" key={task.id}><span className="activity-feed-icon"><FileCode2 size={16}/></span><div className="activity-feed-copy"><b>{task.title}</b><small>{[task.repository,task.requested_by_email,task.description].filter(Boolean).join(" · ")}</small></div><span className="status-chip">{task.status.replace("_"," ").toUpperCase()}</span></div>)}</div>}</section></div>;
 }
 
@@ -538,7 +537,7 @@ function ActivityPage() {
 
  useEffect(()=>{
   let active=true;
-  developerApi<{events:ActivityEvent[]}>("/api/dev/activity")
+  developerApi<{events:ActivityEvent[]}>("/api/building-blocks/activity")
    .then(data=>{if(active){setEvents(data.events??[]);setError("");}})
    .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:"Unable to load activity.");})
    .finally(()=>{if(active)setLoading(false);});
