@@ -66,7 +66,6 @@ export default function BuildingBlocksApp() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [session, setSession] = useState<Session>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
-  const [sessionError, setSessionError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
 
   const notify = useCallback((message: string) => {
@@ -77,7 +76,6 @@ export default function BuildingBlocksApp() {
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
     setSessionChecked(false);
-    setSessionError("");
     try {
       const response = await fetch("/api/building-blocks/session", {
         method: "GET",
@@ -93,7 +91,6 @@ export default function BuildingBlocksApp() {
       if (response.status === 401 || response.status === 403) {
         setSession(null);
         if (response.status === 403) {
-          setSessionError("This account does not have the moderator role required for Building Blocks.");
         }
         return false;
       }
@@ -116,7 +113,6 @@ export default function BuildingBlocksApp() {
       return true;
     } catch (error) {
       setSession(null);
-      setSessionError(error instanceof Error ? error.message : "The sign-in session could not be verified.");
       throw error;
     } finally {
       setSessionChecked(true);
