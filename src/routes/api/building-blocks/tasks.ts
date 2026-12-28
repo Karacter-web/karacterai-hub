@@ -12,7 +12,7 @@ export const Route=createFileRoute("/api/building-blocks/tasks")({server:{handle
  POST:async({request})=>{const auth=await authenticateModeratorRequest(request);if(!auth.ok)return auth.response;const parsed=await readBuildingBlocksJson(request);
  if(!parsed.ok)return buildingBlocksJson({error:parsed.status===413?"The task request is too large.":"A valid task is required."},parsed.status);
  const input=parsed.value&&typeof parsed.value==="object"&&!Array.isArray(parsed.value)?parsed.value as Record<string,unknown>:{};
- const title=typeof input.title==="string"?input.title.trim():"";const description=typeof input.description==="string"?input.description.trim():"";const priority=input.priority??"normal";const repositoryId=input.repositoryId;
+ const title=typeof input["title"]==="string"?input["title"].trim():"";const description=typeof input["description"]==="string"?input["description"].trim():"";const priority=input["priority"]??"normal";const repositoryId=input["repositoryId"];
  if(!title||title.length>240||!["low","normal","high","urgent"].includes(String(priority)))return buildingBlocksJson({error:"Provide a task title and valid priority."},400);
  if(repositoryId!==undefined&&repositoryId!==null&&(typeof repositoryId!=="string"||!/^[0-9a-f-]{36}$/i.test(repositoryId)))return buildingBlocksJson({error:"The repository identifier is invalid."},400);
  const {data:task,error}=await auth.devs.from("development_tasks").insert({title,description:description||null,priority:String(priority),repository_id:typeof repositoryId==="string"?repositoryId:null,requested_by_user_id:auth.user.id}).select("id,title,description,status,priority,created_at,updated_at,repository_id").single();

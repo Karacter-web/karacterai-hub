@@ -8,9 +8,9 @@ export class GitHubIntegrationNotConfiguredError extends Error {
   constructor(){super("The platform GitHub App is not configured.");this.name="GitHubIntegrationNotConfiguredError";}
 }
 async function installationToken():Promise<string>{
- const appId=process.env.GITHUB_APP_ID?.trim();
- const installationId=process.env.GITHUB_INSTALLATION_ID?.trim();
- const privateKey=process.env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g,"\n").trim();
+ const appId=process.env["GITHUB_APP_ID"]?.trim();
+ const installationId=process.env["GITHUB_INSTALLATION_ID"]?.trim();
+ const privateKey=process.env["GITHUB_APP_PRIVATE_KEY"]?.replace(/\\n/g,"\n").trim();
  if(!appId||!installationId||!privateKey)throw new GitHubIntegrationNotConfiguredError();
  const now=Math.floor(Date.now()/1000);
  const encode=(value:unknown)=>Buffer.from(JSON.stringify(value)).toString("base64url");
