@@ -40,15 +40,15 @@ export const Route = createFileRoute("/auth")({
 type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 type OAuthProvider = "google" | "github";
 
-async function getAuthenticatedDestination(): Promise<"/chat"> {
+async function getAuthenticatedDestination(): Promise<"/chat" | "/building-blocks/dashboard"> {
   const response = await karacterFetch("/api/auth/session");
   const payload = await response.json().catch(() => null) as
-    | { authenticated?: boolean; error?: string }
+    | { authenticated?: boolean; isModerator?: boolean; error?: string }
     | null;
   if (!response.ok || !payload?.authenticated) {
     throw new Error(payload?.error ?? "Your sign-in session could not be verified. Please try again.");
   }
-  return "/chat";
+  return payload.isModerator ? "/building-blocks/dashboard" : "/chat";
 }
 
 function getPasswordStrength(password: string) {
@@ -142,7 +142,9 @@ export function AuthPage() {
         .then(async (session) => {
           if (!active || redirecting || !session?.authenticated) return;
           redirecting = true;
-          await navigate({ to: "/chat", replace: true });
+          const destination = await getAuthenticatedDestination();
+          if (!active) return;
+          await navigate({ to: destination, replace: true });
         })
         .catch(() => undefined);
     }
