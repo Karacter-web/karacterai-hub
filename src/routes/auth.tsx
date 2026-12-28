@@ -43,12 +43,20 @@ type OAuthProvider = "google" | "github";
 async function getAuthenticatedDestination(): Promise<"/chat" | "/building-blocks/dashboard"> {
   const response = await karacterFetch("/api/auth/session");
   const payload = await response.json().catch(() => null) as
-    | { authenticated?: boolean; isModerator?: boolean; error?: string }
+    | { authenticated?: boolean; error?: string }
     | null;
   if (!response.ok || !payload?.authenticated) {
     throw new Error(payload?.error ?? "Your sign-in session could not be verified. Please try again.");
   }
-  return payload.isModerator ? "/building-blocks/dashboard" : "/chat";
+
+  // Role lookup is a separate capability check. If it is unavailable or
+  // denied, preserve ordinary sign-in and route the user to their workspace.
+  const accessResponse = await karacterFetch("/api/building-blocks/access");
+  if (!accessResponse.ok) return "/chat";
+  const access = await accessResponse.json().catch(() => null) as
+    | { authorized?: boolean }
+    | null;
+  return access?.authorized ? "/building-blocks/dashboard" : "/chat";
 }
 
 function getPasswordStrength(password: string) {
