@@ -286,7 +286,8 @@ hello();
    if(!active)return;
    const items=data.repositories??[];
    setRepositories(items);
-   if(items.length){setRepositoryId(items[0].id);setRepositoryName(items[0].full_name);}
+   const firstRepository=items[0];
+    if(firstRepository){setRepositoryId(firstRepository.id);setRepositoryName(firstRepository.full_name);}
    const sessions=await developerApi<{sessions:Array<{id:string;repository_id:string;repository:string;status:string}>}>("/api/dev/sandboxes");
    if(!active)return;
    const current=sessions.sessions?.find(item=>item.status==="running");
@@ -406,7 +407,8 @@ hello();
    setAgentMessages(current=>{
     const next=[...current];
     const index=next.length-1;
-    if(index>=0&&next[index].role==="assistant")next[index]={...next[index],content:answer};
+    const last=next[index];
+     if(last?.role==="assistant")next[index]={...last,content:answer};
     return next;
    });
   }catch(error){
@@ -414,7 +416,8 @@ hello();
    setAgentMessages(current=>{
     const next=[...current];
     const index=next.length-1;
-    if(index>=0&&next[index].role==="assistant")next[index]={...next[index],content:message};
+    const last=next[index];
+     if(last?.role==="assistant")next[index]={...last,content:message};
     return next;
    });
   }finally{setAgentBusy(false);}
