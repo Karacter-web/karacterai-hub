@@ -31,7 +31,7 @@ TanStack Start server routes are application backend services. Removing the in-a
 
 ## Authentication and authorization boundaries
 
-Supabase Auth establishes identity. The request-scoped server client validates the caller with `auth.getUser()`. The authenticated session response is based on that verified identity only; it does not require an application role lookup.
+Supabase Auth establishes identity. The request-scoped server client validates the caller with `auth.getUser()`. The general authenticated session response remains based on verified identity only. Building Blocks performs a separate server-side role lookup against the caller's own `public.user_roles` row.
 
 The browser uses the Supabase SSR browser client. Server requests use a request-scoped Supabase SSR client and the signed-in user's JWT for normal user data access. Supabase owns session persistence, cookie refresh and revocation. There is no active custom opaque-cookie BFF session store.
 
@@ -51,14 +51,14 @@ The database enum remains `public.app_role = ('admin', 'moderator', 'user')`. Th
 | Role | Intended boundary |
 |---|---|
 | `user` | Own profile, preferences, conversations, messages, Gemini assistant and consent-based voice sessions. No cross-account access. |
-| `moderator` | Reserved for a future scoped application-support capability. It is not a developer role and does not confer infrastructure access. No broad access to private conversations or secrets by default. |
+| `moderator` | Grants entry to the internal Building Blocks dashboard at `/building-blocks/dashboard`. This is a narrowly scoped application route privilege only; it does not confer infrastructure ownership, database administration, secrets access or unrestricted deployment control. |
 | `admin` | Reserved for future product-level administration if explicitly reintroduced. It is not Supabase project ownership and does not confer unrestricted access to private user content or infrastructure credentials. |
 
 Role assignments are currently intended to be managed through controlled Supabase Studio/database-owner operations, not through the browser application. No role assignment UI or endpoint is part of the product. The existing application role records and schema are retained pending separately reviewed database work.
 
 ## Developer and environment boundary
 
-Developer permissions are not stored in `public.user_roles`. GitHub controls repository/source access and CI permissions; Vercel controls project, deployment and environment access; Supabase controls database and Auth infrastructure access. These control planes must remain separate.
+Building Blocks entry is gated by the existing `moderator` role in `public.user_roles`. GitHub still controls repository/source access and CI permissions; Vercel controls project, deployment and environment access; Supabase controls database and Auth infrastructure access. The moderator role grants only the application-level Building Blocks entry point, not those external control-plane permissions.
 
 The desired environment model is Development, Staging and Production, each with its own application deployment configuration and isolated Supabase project/data. Merely assigning Vercel environment-variable scopes is not enough if Development and Staging point to the Production Supabase project. The active repository configuration and connected project settings must be verified before declaring environment isolation complete.
 
