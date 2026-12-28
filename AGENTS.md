@@ -63,10 +63,10 @@
 
 - Application roles are exactly `user`, `moderator` and `admin`. Do not add a `developer` role to Supabase or the product role enum.
 - Supabase project/database ownership is infrastructure control-plane authority. It is not an application role, must not be inferred from an `admin` row in `public.user_roles`, and must never be exposed to frontend code.
-- Developer access is managed separately through GitHub, Vercel and approved development tooling. It does not use the end-user Supabase role model.
+- Building Blocks access is granted to authenticated users who hold the existing `moderator` role in `public.user_roles`. This role check is scoped to the Building Blocks entry point and must not grant general database ownership, secrets access, or unrestricted deployment administration.
 - The in-app admin frontend and its admin-specific application API/data services are being retired. Do not recreate `/admin`, `/api/admin/*`, admin dashboards, or browser-facing role/secret management unless the project owner explicitly reopens that product decision.
 - Preserve the database's existing application-role schema and role records during this source-code removal. Future role assignments are managed through controlled Supabase Studio/database-owner operations, not through the retired application interface.
-- A future moderator capability is intended as scoped product/application support, not developer access or infrastructure administration. It is not implemented by this removal task. Do not give moderators blanket access to private conversations, secrets, deployment controls or database ownership.
+- For the current Building Blocks milestone, `moderator` is the required application role for `/building-blocks/dashboard`. The role is checked server-side through the authenticated user's own `public.user_roles` row. Do not grant moderators blanket access to private conversations, secrets, deployment controls or database ownership.
 - Ordinary authenticated users must not depend on moderator/admin role lookup to establish identity, open their workspace, use global Gemini or start consent-based voice sessions.
 - Any future privileged product capability must enforce its own server-side authorization and fail closed. UI visibility is not a security boundary.
 - The legacy Admin AI / Guardian gateway subsystem and its separate Render PostgreSQL service are retired. Do not extend, repair, provision or reintroduce that subsystem.
