@@ -276,48 +276,6 @@ export type Database = {
         }
         Relationships: []
       }
-      preview_tickets: {
-        Row: {
-          created_at: string
-          expires_at: string
-          id: string
-          issued_by_user_id: string | null
-          port: number
-          revoked_at: string | null
-          sandbox_session_id: string
-          token_hash: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          expires_at: string
-          id?: string
-          issued_by_user_id?: string | null
-          port: number
-          revoked_at?: string | null
-          sandbox_session_id: string
-          token_hash: string
-        }
-        Update: {
-          created_at?: string
-          expires_at?: string
-          id?: string
-          issued_by_user_id?: string | null
-          port?: number
-          revoked_at?: string | null
-          sandbox_session_id?: string
-          token_hash?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "preview_tickets_sandbox_session_id_fkey"
-            columns: ["sandbox_session_id"]
-            isOneToOne: false
-            referencedRelation: "sandbox_sessions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       repositories: {
         Row: {
           created_at: string
@@ -369,60 +327,6 @@ export type Database = {
           visibility?: string
         }
         Relationships: []
-      }
-      sandbox_sessions: {
-        Row: {
-          created_at: string
-          created_by_user_id: string | null
-          expires_at: string | null
-          id: string
-          metadata: NonNullable<Json>
-          provider: string
-          provider_sandbox_id: string | null
-          repository_id: string
-          started_at: string | null
-          status: string
-          stopped_at: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by_user_id?: string | null
-          expires_at?: string | null
-          id?: string
-          metadata?: NonNullable<Json>
-          provider?: string
-          provider_sandbox_id?: string | null
-          repository_id: string
-          started_at?: string | null
-          status?: string
-          stopped_at?: string | null
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          created_by_user_id?: string | null
-          expires_at?: string | null
-          id?: string
-          metadata?: NonNullable<Json>
-          provider?: string
-          provider_sandbox_id?: string | null
-          repository_id?: string
-          started_at?: string | null
-          status?: string
-          stopped_at?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sandbox_sessions_repository_id_fkey"
-            columns: ["repository_id"]
-            isOneToOne: false
-            referencedRelation: "repositories"
-            referencedColumns: ["id"]
-          },
-        ]
       }
     }
     Views: {
