@@ -11,10 +11,21 @@ type Session = { user?: User } | null;
 type Toast = { id: number; message: string };
 
 async function developerApi<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
-  if (!session?.access_token) {
-    throw new Error("Your Karacter Hub sign-in session has expired. Sign in again.");
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await fetch(path, {
+    ...init,
+    headers,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({})) as { error?: string; code?: string };
+  if (!response.ok) {
+    const message = data.error || `Request failed (${response.status}).`;
+    throw new Error(data.code ? `${message} [${data.code}]` : message);
   }
+  return data as T;
+}
 
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${session.access_token}`);
@@ -374,11 +385,10 @@ hello();
   setAgentPrompt("");
   setAgentBusy(true);
   try{
-   const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
-   if(!session?.access_token)throw new Error("Your Karacter Hub sign-in session has expired. Sign in again.");
    const response=await fetch("/api/building-blocks/agent",{
     method:"POST",
-    headers:{Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},
+    credentials:"same-origin",
+    headers:{"Content-Type":"application/json"},
     body:JSON.stringify({sessionId:sandboxSessionId,prompt,history,allowEdits:allowAgentEdits}),
     cache:"no-store"
    });
