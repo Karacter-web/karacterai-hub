@@ -2,23 +2,25 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { karacterFetch } from "@/lib/karacter-fetch";
 
-type SessionResponse = {
-  authenticated?: boolean;
-  isModerator?: boolean;
-  error?: string;
+type AccessResponse = {
+  authorized?: boolean;
 };
 
 export const Route = createFileRoute("/building-blocks/dashboard")({
   ssr: false,
   beforeLoad: async () => {
-    const response = await karacterFetch("/api/auth/session");
-    const session = await response.json().catch(() => null) as SessionResponse | null;
+    const response = await karacterFetch("/api/building-blocks/access");
 
-    if (!response.ok || !session?.authenticated) {
+    if (response.status === 401) {
       throw redirect({ to: "/auth" });
     }
 
-    if (!session.isModerator) {
+    if (!response.ok) {
+      throw redirect({ to: "/chat" });
+    }
+
+    const access = await response.json().catch(() => null) as AccessResponse | null;
+    if (!access?.authorized) {
       throw redirect({ to: "/chat" });
     }
   },
