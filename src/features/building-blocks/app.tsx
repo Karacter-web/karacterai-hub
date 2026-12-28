@@ -182,6 +182,27 @@ function PageHeading({eyebrow,title,description,action}:{eyebrow:string;title:st
  return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>;
 }
 
+type ActivityEvent = {
+  id: string;
+  event_type: string;
+  resource_type?: string | null;
+  resource_id?: string | null;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+  repository_name?: string | null;
+  actor_email?: string | null;
+};
+
+function activityLabel(eventType: string) {
+  const labels: Record<string, string> = {
+    "task.created": "Created an engineering task",
+    "agent.file.updated": "Agent updated a repository file",
+    "agent.command.completed": "Agent ran a command",
+    "agent.validation.completed": "Agent completed validation",
+  };
+  return labels[eventType] || eventType.replace(/[._]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+}
+
 function Dashboard({user,go,notify}:{user:User;go:(p:string)=>void;notify:(m:string)=>void}) {
  const [recentEvents,setRecentEvents]=useState<ActivityEvent[]>([]);
  const [recentLoading,setRecentLoading]=useState(true);
