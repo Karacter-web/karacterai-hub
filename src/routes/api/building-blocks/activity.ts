@@ -10,7 +10,6 @@ export const Route=createFileRoute("/api/building-blocks/activity")({server:{han
  const [repos,tasks,profiles]=await Promise.all([
  repoIds.length?auth.devs.from("repositories").select("id,full_name").in("id",repoIds):Promise.resolve({data:[]}),
  taskIds.length?auth.devs.from("development_tasks").select("id,title").in("id",taskIds):Promise.resolve({data:[]}),
- sessionIds.length?auth.devs.from("sandbox_sessions").select("id,status").in("id",sessionIds):Promise.resolve({data:[]}),
  userIds.length?auth.supabase.from("profiles").select("user_id,display_name").in("user_id",userIds):Promise.resolve({data:[]})
  ]);
  const rm=new Map((repos.data??[]).map((row:{id:string;full_name:string})=>[row.id,row.full_name]));
