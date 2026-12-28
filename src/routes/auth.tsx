@@ -129,6 +129,7 @@ export function AuthPage() {
       const messages: Record<string, string> = {
         oauth_callback_invalid: "The sign-in provider returned an incomplete response. Try again.",
         oauth_exchange_failed: "The sign-in provider could not complete authentication. Try again.",
+        role_verification_failed: "Your account was authenticated, but its access permissions could not be verified. Try again.",
       };
       setError(messages[callbackError] ?? "Authentication could not be completed. Try again.");
     }
