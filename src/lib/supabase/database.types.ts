@@ -25,7 +25,6 @@ export type Database = {
           repository_id: string | null
           resource_id: string | null
           resource_type: string | null
-          sandbox_session_id: string | null
           task_id: string | null
         }
         ComputedFields: never
@@ -39,7 +38,6 @@ export type Database = {
           repository_id?: string | null
           resource_id?: string | null
           resource_type?: string | null
-          sandbox_session_id?: string | null
           task_id?: string | null
         }
         Update: {
@@ -52,7 +50,6 @@ export type Database = {
           repository_id?: string | null
           resource_id?: string | null
           resource_type?: string | null
-          sandbox_session_id?: string | null
           task_id?: string | null
         }
         Relationships: [
@@ -69,15 +66,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "repositories"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "activity_events_sandbox_session_id_fkey"
-            columns: ["sandbox_session_id"]
-            isOneToOne: false
-            referencedRelation: "sandbox_sessions"
-            referencedColumns: ["id"]
-          },
-          {
+          },          {
             foreignKeyName: "activity_events_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
@@ -97,7 +86,6 @@ export type Database = {
           provider: string
           repository_id: string
           requested_by_user_id: string | null
-          sandbox_session_id: string | null
           started_at: string | null
           status: string
           summary: string | null
@@ -115,7 +103,6 @@ export type Database = {
           provider?: string
           repository_id: string
           requested_by_user_id?: string | null
-          sandbox_session_id?: string | null
           started_at?: string | null
           status?: string
           summary?: string | null
@@ -132,7 +119,6 @@ export type Database = {
           provider?: string
           repository_id?: string
           requested_by_user_id?: string | null
-          sandbox_session_id?: string | null
           started_at?: string | null
           status?: string
           summary?: string | null
@@ -146,15 +132,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "repositories"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agent_runs_sandbox_session_id_fkey"
-            columns: ["sandbox_session_id"]
-            isOneToOne: false
-            referencedRelation: "sandbox_sessions"
-            referencedColumns: ["id"]
-          },
-          {
+          },          {
             foreignKeyName: "agent_runs_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
