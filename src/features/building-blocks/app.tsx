@@ -140,7 +140,7 @@ export default function BuildingBlocksApp() {
   return <>
     <AppShell path={path} go={go} user={user} signOut={signOut} mobileMenu={mobileMenu} setMobileMenu={setMobileMenu} notify={notify}>
       {path === "/dashboard" && <Dashboard user={user} go={go} notify={notify}/>}
-      {path === "/repositories" && <RepositoriesPage notify={notify}/ >}
+      {path === "/repositories" && <RepositoriesPage notify={notify}/>}
       {path === "/agents" && <ComingSoonPage module="AI Agents" eyebrow="ENGINEERING AUTOMATION" description="Plan future agent-assisted engineering workflows against approved Karacter Hub repositories." dependencies={["Configured model provider and model","Approved execution workflow"]}/>}
       {path === "/integrations" && <ComingSoonPage module="Integrations" eyebrow="PLATFORM CONNECTIONS" description="Manage centrally owned GitHub, database, model and MCP connections with scoped permissions and an auditable tool gateway." dependencies={["Platform integration registry","Credential vault and provider authorization"]}/>}
       {path === "/activity" && <ActivityPage/>}
