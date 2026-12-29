@@ -19,6 +19,8 @@ type TaskRow = {
   assigned_to_user_id: string | null;
 };
 
+const TASK_STATUSES = ["queued", "in_progress", "blocked", "completed", "cancelled"] as const;
+
 function uniqueIds(values: Array<string | null | undefined>): string[] {
   return [...new Set(values.filter((value): value is string => typeof value === "string"))];
 }
@@ -96,8 +98,13 @@ export const Route = createFileRoute("/api/building-blocks/tasks")({
         const priority = input["priority"] ?? "normal";
         const repositoryId = input["repositoryId"];
 
-        if (!title || title.length > 240 || !["low", "normal", "high", "urgent"].includes(String(priority))) {
-          return buildingBlocksJson({ error: "Provide a task title and valid priority." }, 400);
+        if (
+          !title ||
+          title.length > 240 ||
+          description.length > 5000 ||
+          !["low", "normal", "high", "urgent"].includes(String(priority))
+        ) {
+          return buildingBlocksJson({ error: "Provide a task title, details under 5,000 characters, and valid priority." }, 400);
         }
         if (
           repositoryId !== undefined &&
@@ -116,7 +123,7 @@ export const Route = createFileRoute("/api/building-blocks/tasks")({
             repository_id: typeof repositoryId === "string" ? repositoryId : null,
             requested_by_user_id: auth.user.id,
           })
-          .select("id,title,description,status,priority,created_at,updated_at,repository_id")
+          .select("id,title,description,status,priority,created_at,updated_at,completed_at,repository_id")
           .single();
 
         if (error || !task) {
@@ -124,7 +131,7 @@ export const Route = createFileRoute("/api/building-blocks/tasks")({
           return buildingBlocksJson({ error: "The engineering task could not be created." }, 503);
         }
 
-        await auth.devs.from("activity_events").insert({
+        const { error: activityError } = await auth.devs.from("activity_events").insert({
           actor_user_id: auth.user.id,
           repository_id: task.repository_id,
           task_id: task.id,
@@ -132,8 +139,80 @@ export const Route = createFileRoute("/api/building-blocks/tasks")({
           resource_type: "development_task",
           resource_id: task.id,
         });
+        if (activityError) console.error("[Building Blocks] Task creation activity could not be recorded.", activityError);
 
         return buildingBlocksJson({ task }, 201);
+      },
+
+      PATCH: async ({ request }) => {
+        const auth = await authenticateModeratorRequest(request);
+        if (!auth.ok) return auth.response;
+
+        const parsed = await readBuildingBlocksJson(request);
+        if (!parsed.ok) {
+          return buildingBlocksJson(
+            { error: parsed.status === 413 ? "The task update is too large." : "A valid task update is required." },
+            parsed.status,
+          );
+        }
+
+        const input = parsed.value && typeof parsed.value === "object" && !Array.isArray(parsed.value)
+          ? parsed.value as Record<string, unknown>
+          : {};
+        const taskId = input["taskId"];
+        const status = input["status"];
+        if (
+          typeof taskId !== "string" ||
+          !/^[0-9a-f-]{36}$/i.test(taskId) ||
+          typeof status !== "string" ||
+          !TASK_STATUSES.includes(status as typeof TASK_STATUSES[number])
+        ) {
+          return buildingBlocksJson({ error: "A valid task identifier and status are required." }, 400);
+        }
+
+        const { data: previous, error: lookupError } = await auth.devs
+          .from("development_tasks")
+          .select("id,status,repository_id")
+          .eq("id", taskId)
+          .maybeSingle();
+
+        if (lookupError) {
+          console.error("[Building Blocks] Task lookup failed.", lookupError);
+          return buildingBlocksJson({ error: "The task could not be loaded for updating." }, 503);
+        }
+        if (!previous) return buildingBlocksJson({ error: "The requested task was not found." }, 404);
+
+        const timestamp = new Date().toISOString();
+        const { data: task, error: updateError } = await auth.devs
+          .from("development_tasks")
+          .update({
+            status,
+            updated_at: timestamp,
+            completed_at: status === "completed" ? timestamp : null,
+          })
+          .eq("id", taskId)
+          .select("id,title,description,status,priority,created_at,updated_at,completed_at,repository_id")
+          .single();
+
+        if (updateError || !task) {
+          console.error("[Building Blocks] Task update failed.", updateError);
+          return buildingBlocksJson({ error: "The task status could not be updated." }, 503);
+        }
+
+        if (previous.status !== status) {
+          const { error: activityError } = await auth.devs.from("activity_events").insert({
+            actor_user_id: auth.user.id,
+            repository_id: previous.repository_id,
+            task_id: task.id,
+            event_type: "task.status_changed",
+            resource_type: "development_task",
+            resource_id: task.id,
+            metadata: { from: previous.status, to: status },
+          });
+          if (activityError) console.error("[Building Blocks] Task status activity could not be recorded.", activityError);
+        }
+
+        return buildingBlocksJson({ task });
       },
     },
   },
