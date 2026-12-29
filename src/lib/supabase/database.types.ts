@@ -232,28 +232,6 @@ export type Database = {
         }
         Relationships: []
       }
-      otp_rate_limits: {
-        Row: {
-          key_hash: string
-          request_count: number
-          updated_at: string
-          window_started_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          key_hash: string
-          request_count?: number
-          updated_at?: string
-          window_started_at?: string
-        }
-        Update: {
-          key_hash?: string
-          request_count?: number
-          updated_at?: string
-          window_started_at?: string
-        }
-        Relationships: []
-      }
       platform_settings: {
         Row: {
           setting_key: string
