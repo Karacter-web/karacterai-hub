@@ -78,9 +78,7 @@ export default function BuildingBlocksApp() {
       };
       if (response.status === 401 || response.status === 403) {
         setSession(null);
-        if (response.status === 403) {
-        }
-        return false;
+                return false;
       }
       if (!response.ok) {
         throw new Error(verification.error ?? `Session verification failed (${response.status}).`);
@@ -199,6 +197,7 @@ function activityLabel(eventType: string) {
     "agent.file.updated": "Agent updated a repository file",
     "agent.command.completed": "Agent ran a command",
     "agent.validation.completed": "Agent completed validation",
+    "task.status_changed": "Updated an engineering task",
   };
   return labels[eventType] || eventType.replace(/[._]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 }
@@ -229,8 +228,8 @@ function Dashboard({user,go,notify}:{user:User;go:(p:string)=>void;notify:(m:str
  },[]);
  const firstName=(user.name||user.email?.split("@")[0]||"developer").split(/[ ._-]/)[0];
  return <div className="dashboard-page">
-  <PageHeading eyebrow="KARACTER HUB INFRASTRUCTURE" title={`Good to see you, ${firstName}.`} description="Shared repositories, engineering tasks and operational history." action={<button className="outline-button" onClick={()=>notify("Your workspace is ready for its first session.")}>Quick guide <ArrowRight size={14}/></button>}/>
-  <section className="welcome-panel"><div className="welcome-content"><div className="welcome-tag"><Sparkles size={14}/> SHARED ENGINEERING CONTROL PLANE</div><h2>Make room for<br/><em>what's next.</em></h2><p>Choose any Karacter Hub repository, inspect its development state, and coordinate agent-assisted engineering work.</p><button className="primary-button" onClick={()=>go("/repositories")}>Browse repositories <ArrowRight size={16}/></button></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-cube cube-back"/><div className="art-cube cube-front"><Blocks size={48}/></div><span className="art-spark spark-a">✳</span><span className="art-spark spark-b">✦</span><span className="art-label">IDEAS IN MOTION</span></div></section>
+  <PageHeading eyebrow="KARACTER HUB INFRASTRUCTURE" title={`Good to see you, ${firstName}.`} description="Shared repositories, engineering tasks and operational history." action={<button className="outline-button" onClick={()=>notify("Your engineering workspace is ready.")}>Quick guide <ArrowRight size={14}/></button>}/>
+  <section className="welcome-panel"><div className="welcome-content"><div className="welcome-tag"><Sparkles size={14}/> SHARED ENGINEERING CONTROL PLANE</div><h2>Make room for<br/><em>what's next.</em></h2><p>Browse Karacter Hub repositories, review their development state, and coordinate engineering tasks.</p><button className="primary-button" onClick={()=>go("/repositories")}>Browse repositories <ArrowRight size={16}/></button></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-cube cube-back"/><div className="art-cube cube-front"><Blocks size={48}/></div><span className="art-spark spark-a">✳</span><span className="art-spark spark-b">✦</span><span className="art-label">IDEAS IN MOTION</span></div></section>
   <div className="section-heading"><div><div className="eyebrow">AT A GLANCE</div><h2>Infrastructure overview</h2></div><span className="muted-meta">SHARED TEAM VIEW</span></div>
   <div className="stats-grid"><StatCard icon={<Code2/>} label="Repositories" value={overview.repositories} detail="Registered platform repositories" tone="violet"/><StatCard icon={<Activity/>} label="Engineering tasks" value={overview.tasks} detail="Shared team task queue" tone="mint"/></div>
   <div className="dashboard-lower"><section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Latest actions across the Karacter Hub team.</p></div><button className="subtle-link" onClick={()=>go("/activity")}>View all <ArrowRight size={14}/></button></div>{recentLoading?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>Loading activity…</b><p>Your latest workspace events are being fetched.</p></div></div>:recentEvents.length===0?<div className="empty-activity"><span className="empty-icon"><Activity size={19}/></span><div><b>A clean slate.</b><p>When you start building, your activity will appear here.</p></div></div>:<div className="dashboard-activity-list">{recentEvents.map(event=><div className="dashboard-activity-row" key={event.id}><span className="dashboard-activity-dot"/><div><b>{activityLabel(event.event_type)}</b><small>{event.repository_name||event.actor_email||"Karacter Hub infrastructure"}</small></div><time>{new Date(event.created_at).toLocaleDateString()}</time></div>)}</div>}</section><section className="panel shortcuts-panel"><div className="panel-heading"><div><h3>Quick actions</h3><p>Pick up where curiosity takes you.</p></div></div><Shortcut icon={<Code2/>} title="Repositories" description="Browse the platform codebases" onClick={()=>go("/repositories")}/><Shortcut icon={<Sparkles/>} title="AI Agents" description="Agent runs and review workflows" onClick={()=>go("/agents")}/><Shortcut icon={<Plus/>} title="Engineering tasks" description="View and create shared work items" onClick={()=>go("/tasks")}/><Shortcut icon={<Settings/>} title="Preferences" description="Manage your account" onClick={()=>go("/settings")}/></section></div>
@@ -321,7 +320,7 @@ function ActivityPage() {
   <div className="panel activity-feed-panel">
    {loading?<div className="activity-state">Loading your activity…</div>:
     error?<div className="activity-state activity-error">{error}</div>:
-    events.length===0?<div className="empty-page-panel"><span className="empty-icon"><Activity size={20}/></span><h3>Nothing to show yet.</h3><p>Repository operations, agent runs, tasks and session changes will appear here.</p></div>:
+    events.length===0?<div className="empty-page-panel"><span className="empty-icon"><Activity size={20}/></span><h3>Nothing to show yet.</h3><p>Repository synchronization, engineering tasks and operational activity will appear here.</p></div>:
     <div className="activity-feed">{events.map(event=><div className="activity-feed-row" key={event.id}>
       <span className="activity-feed-icon"><Activity size={16}/></span>
       <div className="activity-feed-copy"><b>{activityLabel(event.event_type)}</b><small>{[event.repository_name,event.actor_email].filter(Boolean).join(" · ")||"Karacter Hub infrastructure"}</small></div>
