@@ -274,7 +274,7 @@ function RepositoriesPage({notify}:{notify:(message:string)=>void}) {
  const load=useCallback(async()=>{
   setLoading(true);
   try{
-   const data=await developerApi<{repositories:SharedRepository[];source:string;warning?:string}>("/api/building-blocks/repositories");
+   const data=await developerApi<{repositories:SharedRepository[];source:string;warning?:string}>("/api/building-blocks/repositories",{method:"POST"});
    setRepositories(data.repositories??[]);
    setSource(data.source??"supabase");
    setWarning(data.warning??"");
