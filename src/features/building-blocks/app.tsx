@@ -140,7 +140,7 @@ export default function BuildingBlocksApp() {
   return <>
     <AppShell path={path} go={go} user={user} signOut={signOut} mobileMenu={mobileMenu} setMobileMenu={setMobileMenu} notify={notify}>
       {path === "/dashboard" && <Dashboard user={user} go={go} notify={notify}/>}
-      {path === "/repositories" && <ComingSoonPage module="Repositories" eyebrow="SOURCE CONTROL" description="Browse the Karacter-web repositories, inspect branches and commits, and review connected source-control projects." dependencies={["Platform GitHub App installation","Repository inventory synchronization"]}/>}
+      {path === "/repositories" && <RepositoriesPage notify={notify}/ >}
       {path === "/agents" && <ComingSoonPage module="AI Agents" eyebrow="ENGINEERING AUTOMATION" description="Plan future agent-assisted engineering workflows against approved Karacter Hub repositories." dependencies={["Configured model provider and model","Approved execution workflow"]}/>}
       {path === "/integrations" && <ComingSoonPage module="Integrations" eyebrow="PLATFORM CONNECTIONS" description="Manage centrally owned GitHub, database, model and MCP connections with scoped permissions and an auditable tool gateway." dependencies={["Platform integration registry","Credential vault and provider authorization"]}/>}
       {path === "/activity" && <ActivityPage/>}
@@ -245,19 +245,61 @@ function Shortcut({icon,title,description,onClick}:{icon:ReactNode;title:string;
  return <button className="shortcut-row" onClick={onClick}><span className="shortcut-icon">{icon}</span><span><b>{title}</b><small>{description}</small></span><ArrowRight size={16}/></button>;
 }
 
-type SharedTask={id:string;title:string;description:string|null;status:string;priority:string;repository:string|null;requested_by_email:string|null;created_at:string};
+type SharedTask={id:string;title:string;description:string|null;status:string;priority:string;repository:string|null;repository_id:string|null;requested_by_email:string|null;created_at:string;updated_at:string;completed_at:string|null};
+type SharedRepository={id:string;owner:string;name:string;full_name:string;default_branch:string;visibility:string;description:string|null;updated_at:string};
 function TasksPage({notify}:{notify:(m:string)=>void}){
  const [tasks,setTasks]=useState<SharedTask[]>([]);
  const [title,setTitle]=useState("");
  const [description,setDescription]=useState("");
  const [priority,setPriority]=useState("normal");
+ const [repositoryId,setRepositoryId]=useState("");
+ const [repositories,setRepositories]=useState<SharedRepository[]>([]);
+ const [updatingTaskId,setUpdatingTaskId]=useState<string|null>(null);
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const load=useCallback(async()=>{setLoading(true);try{const data=await developerApi<{tasks:SharedTask[]}>("/api/building-blocks/tasks");setTasks(data.tasks??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load shared tasks.");}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
- async function createTask(event:FormEvent){event.preventDefault();if(!title.trim()||busy)return;setBusy(true);try{await developerApi("/api/building-blocks/tasks",{method:"POST",body:JSON.stringify({title,description,priority})});setTitle("");setDescription("");setPriority("normal");await load();notify("Shared engineering task created.");}catch(e){notify(e instanceof Error?e.message:"Task creation failed.");}finally{setBusy(false);}}
- return <div className="simple-page"><PageHeading eyebrow="SHARED ENGINEERING QUEUE" title="Tasks" description="One task queue for all Karacter Hub team members and agent runs."/><section className="panel settings-panel"><div className="panel-heading"><div><h3>Create a task</h3><p>Record an audit, fix, investigation or improvement.</p></div></div><form className="auth-form" onSubmit={createTask}><label htmlFor="task-title">Task title</label><input id="task-title" value={title} onChange={e=>setTitle(e.target.value)} maxLength={240} required placeholder="e.g. Audit authentication flow"/><label htmlFor="task-description">Details</label><textarea id="task-description" value={description} onChange={e=>setDescription(e.target.value)} rows={3} placeholder="Scope, expected outcome and constraints"/><label htmlFor="task-priority">Priority</label><select id="task-priority" value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select><button className="primary-button" type="submit" disabled={busy||!title.trim()}>{busy?"Creating…":"Add shared task"} <ArrowRight size={15}/></button></form></section><section className="panel activity-feed-panel"><div className="panel-heading"><div><h3>Team task queue</h3><p>Visible to every authorized team member.</p></div><button className="subtle-link" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button></div>{loading?<div className="activity-state">Loading shared tasks…</div>:error?<div className="activity-state activity-error">{error}</div>:tasks.length===0?<div className="empty-page-panel"><h3>No tasks recorded.</h3><p>Create the first engineering task above.</p></div>:<div className="activity-feed">{tasks.map(task=><div className="activity-feed-row" key={task.id}><span className="activity-feed-icon"><FileCode2 size={16}/></span><div className="activity-feed-copy"><b>{task.title}</b><small>{[task.repository,task.requested_by_email,task.description].filter(Boolean).join(" · ")}</small></div><span className="status-chip">{task.status.replace("_"," ").toUpperCase()}</span></div>)}</div>}</section></div>;
+ useEffect(()=>{let active=true;developerApi<{repositories:SharedRepository[]}>("/api/building-blocks/repositories").then(data=>{if(active)setRepositories(data.repositories??[]);}).catch(()=>{if(active)setRepositories([]);});return()=>{active=false;};},[]);
+ async function createTask(event:FormEvent){event.preventDefault();if(!title.trim()||busy)return;setBusy(true);try{await developerApi("/api/building-blocks/tasks",{method:"POST",body:JSON.stringify({title,description,priority,repositoryId:repositoryId||null})});setTitle("");setDescription("");setPriority("normal");setRepositoryId("");await load();notify("Shared engineering task created.");}catch(e){notify(e instanceof Error?e.message:"Task creation failed.");}finally{setBusy(false);}}
+ async function updateTaskStatus(taskId:string,status:string){if(updatingTaskId)return;setUpdatingTaskId(taskId);try{const result=await developerApi<{task:SharedTask}>("/api/building-blocks/tasks",{method:"PATCH",body:JSON.stringify({taskId,status})});setTasks(current=>current.map(task=>task.id===taskId?{...task,status:result.task.status,updated_at:result.task.updated_at,completed_at:result.task.completed_at}:task));notify("Task status updated.");}catch(e){notify(e instanceof Error?e.message:"Task status could not be updated.");}finally{setUpdatingTaskId(null);}}
+ return <div className="simple-page"><PageHeading eyebrow="SHARED ENGINEERING QUEUE" title="Tasks" description="One task queue for all Karacter Hub team members and agent runs."/><section className="panel settings-panel"><div className="panel-heading"><div><h3>Create a task</h3><p>Record an audit, fix, investigation or improvement.</p></div></div><form className="auth-form" onSubmit={createTask}><label htmlFor="task-title">Task title</label><input id="task-title" value={title} onChange={e=>setTitle(e.target.value)} maxLength={240} required placeholder="e.g. Audit authentication flow"/><label htmlFor="task-description">Details</label><textarea id="task-description" value={description} onChange={e=>setDescription(e.target.value)} rows={3} placeholder="Scope, expected outcome and constraints"/><label htmlFor="task-priority">Priority</label><select id="task-priority" value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select><label htmlFor="task-repository">Repository (optional)</label><select id="task-repository" value={repositoryId} onChange={e=>setRepositoryId(e.target.value)}><option value="">No repository selected</option>{repositories.map(repository=><option key={repository.id} value={repository.id}>{repository.full_name}</option>)}</select><button className="primary-button" type="submit" disabled={busy||!title.trim()}>{busy?"Creating…":"Add shared task"} <ArrowRight size={15}/></button></form></section><section className="panel activity-feed-panel"><div className="panel-heading"><div><h3>Team task queue</h3><p>Visible to every authorized team member.</p></div><button className="subtle-link" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button></div>{loading?<div className="activity-state">Loading shared tasks…</div>:error?<div className="activity-state activity-error">{error}</div>:tasks.length===0?<div className="empty-page-panel"><h3>No tasks recorded.</h3><p>Create the first engineering task above.</p></div>:<div className="activity-feed">{tasks.map(task=><div className="activity-feed-row" key={task.id}><span className="activity-feed-icon"><FileCode2 size={16}/></span><div className="activity-feed-copy"><b>{task.title}</b><small>{[task.repository,task.requested_by_email,task.description].filter(Boolean).join(" · ")}</small></div><select className="task-status-select" aria-label={`Update status for ${task.title}`} value={task.status} disabled={updatingTaskId===task.id||updatingTaskId!==null} onChange={event=>void updateTaskStatus(task.id,event.target.value)}><option value="queued">Queued</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div>)}</div>}</section></div>;
+}
+
+function RepositoriesPage({notify}:{notify:(message:string)=>void}) {
+ const [repositories,setRepositories]=useState<SharedRepository[]>([]);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState("");
+ const [warning,setWarning]=useState("");
+ const [source,setSource]=useState("supabase");
+ const load=useCallback(async()=>{
+  setLoading(true);
+  try{
+   const data=await developerApi<{repositories:SharedRepository[];source:string;warning?:string}>("/api/building-blocks/repositories");
+   setRepositories(data.repositories??[]);
+   setSource(data.source??"supabase");
+   setWarning(data.warning??"");
+   setError("");
+  }catch(reason){
+   setError(reason instanceof Error?reason.message:"Unable to load GitHub repositories.");
+  }finally{setLoading(false);}
+ },[]);
+ useEffect(()=>{void load();},[load]);
+ return <div className="simple-page">
+  <PageHeading eyebrow="SOURCE CONTROL" title="Repositories" description="Repositories installed for the Karacter-web GitHub App are synchronized into the shared engineering registry." action={<button className="outline-button" onClick={()=>void load()}>Refresh <ArrowRight size={14}/></button>}/>
+  <div className="repository-sync-meta"><span className={source==="github-app-installation"?"sync-indicator sync-indicator--live":"sync-indicator"}/><span>{source==="github-app-installation"?"Synced from GitHub App installation":"Showing Supabase repository cache"}</span></div>
+  {warning&&<div className="activity-state activity-error" role="status">{warning}</div>}
+  {loading?<div className="panel activity-state">Loading connected repositories…</div>:
+   error?<div className="panel activity-state activity-error">{error}</div>:
+   repositories.length===0?<div className="panel empty-page-panel"><span className="empty-icon"><Code2 size={20}/></span><h3>No repositories available.</h3><p>Install the platform GitHub App on a Karacter-web repository, then refresh this page.</p></div>:
+   <div className="repository-grid">{repositories.map(repository=><article className="panel repository-card" key={repository.id}>
+    <div className="repository-card__top"><span className="repository-card__icon"><Code2 size={18}/></span><span className="repository-visibility">{repository.visibility}</span></div>
+    <h3>{repository.full_name}</h3>
+    <p>{repository.description||"No repository description provided."}</p>
+    <div className="repository-card__meta"><span>Default branch</span><b>{repository.default_branch}</b></div>
+    <a href={`https://github.com/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}`} target="_blank" rel="noreferrer">Open on GitHub <ArrowRight size={14}/></a>
+   </article>)}</div>}
+ </div>;
 }
 
 function ActivityPage() {
