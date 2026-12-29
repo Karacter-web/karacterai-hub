@@ -12,6 +12,314 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
+  devs: {
+    Tables: {
+      activity_events: {
+        Row: {
+          actor_user_id: string | null
+          agent_run_id: string | null
+          created_at: string
+          event_type: string
+          id: string
+          metadata: NonNullable<Json>
+          repository_id: string | null
+          resource_id: string | null
+          resource_type: string | null
+          task_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          agent_run_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          metadata?: NonNullable<Json>
+          repository_id?: string | null
+          resource_id?: string | null
+          resource_type?: string | null
+          task_id?: string | null
+        }
+        Update: {
+          actor_user_id?: string | null
+          agent_run_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          repository_id?: string | null
+          resource_id?: string | null
+          resource_type?: string | null
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_events_agent_run_id_fkey"
+            columns: ["agent_run_id"]
+            isOneToOne: false
+            referencedRelation: "agent_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_events_repository_id_fkey"
+            columns: ["repository_id"]
+            isOneToOne: false
+            referencedRelation: "repositories"
+            referencedColumns: ["id"]
+          },          {
+            foreignKeyName: "activity_events_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "development_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_runs: {
+        Row: {
+          created_at: string
+          finished_at: string | null
+          id: string
+          metadata: NonNullable<Json>
+          model: string
+          prompt: string | null
+          provider: string
+          repository_id: string
+          requested_by_user_id: string | null
+          started_at: string | null
+          status: string
+          summary: string | null
+          task_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          model: string
+          prompt?: string | null
+          provider?: string
+          repository_id: string
+          requested_by_user_id?: string | null
+          started_at?: string | null
+          status?: string
+          summary?: string | null
+          task_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          model?: string
+          prompt?: string | null
+          provider?: string
+          repository_id?: string
+          requested_by_user_id?: string | null
+          started_at?: string | null
+          status?: string
+          summary?: string | null
+          task_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_runs_repository_id_fkey"
+            columns: ["repository_id"]
+            isOneToOne: false
+            referencedRelation: "repositories"
+            referencedColumns: ["id"]
+          },          {
+            foreignKeyName: "agent_runs_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "development_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      development_tasks: {
+        Row: {
+          assigned_to_user_id: string | null
+          completed_at: string | null
+          created_at: string
+          description: string | null
+          external_issue_url: string | null
+          id: string
+          metadata: NonNullable<Json>
+          priority: string
+          repository_id: string | null
+          requested_by_user_id: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to_user_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          external_issue_url?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          priority?: string
+          repository_id?: string | null
+          requested_by_user_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to_user_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          external_issue_url?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          priority?: string
+          repository_id?: string | null
+          requested_by_user_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "development_tasks_repository_id_fkey"
+            columns: ["repository_id"]
+            isOneToOne: false
+            referencedRelation: "repositories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integration_connections: {
+        Row: {
+          created_at: string
+          external_account_id: string | null
+          id: string
+          metadata: NonNullable<Json>
+          provider: string
+          secret_reference: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          external_account_id?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          provider: string
+          secret_reference: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          external_account_id?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          provider?: string
+          secret_reference?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_settings: {
+        Row: {
+          setting_key: string
+          setting_value: NonNullable<Json>
+          updated_at: string
+          updated_by_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          setting_key: string
+          setting_value?: NonNullable<Json>
+          updated_at?: string
+          updated_by_user_id?: string | null
+        }
+        Update: {
+          setting_key?: string
+          setting_value?: NonNullable<Json>
+          updated_at?: string
+          updated_by_user_id?: string | null
+        }
+        Relationships: []
+      }
+      repositories: {
+        Row: {
+          created_at: string
+          created_by_user_id: string | null
+          default_branch: string
+          description: string | null
+          enabled: boolean
+          full_name: string | null
+          id: string
+          metadata: NonNullable<Json>
+          name: string
+          owner: string
+          provider: string
+          provider_repository_id: number | null
+          updated_at: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by_user_id?: string | null
+          default_branch?: string
+          description?: string | null
+          enabled?: boolean
+          full_name?: never
+          id?: string
+          metadata?: NonNullable<Json>
+          name: string
+          owner: string
+          provider?: string
+          provider_repository_id?: number | null
+          updated_at?: string
+          visibility?: string
+        }
+        Update: {
+          created_at?: string
+          created_by_user_id?: string | null
+          default_branch?: string
+          description?: string | null
+          enabled?: boolean
+          full_name?: never
+          id?: string
+          metadata?: NonNullable<Json>
+          name?: string
+          owner?: string
+          provider?: string
+          provider_repository_id?: number | null
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       admin_audit_logs: {
@@ -66,6 +374,58 @@ export type Database = {
           id?: string
           title?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      karacterhub_auth_sessions: {
+        Row: {
+          access_token_expires_at: string
+          created_at: string
+          csrf_hash: string
+          expires_at: string
+          last_seen_at: string
+          refresh_lock_id: string | null
+          refresh_lock_until: string | null
+          revoked_at: string | null
+          session_ciphertext: string
+          session_hash: string
+          session_iv: string
+          session_tag: string
+          user_agent_hash: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_token_expires_at: string
+          created_at?: string
+          csrf_hash: string
+          expires_at: string
+          last_seen_at?: string
+          refresh_lock_id?: string | null
+          refresh_lock_until?: string | null
+          revoked_at?: string | null
+          session_ciphertext: string
+          session_hash: string
+          session_iv: string
+          session_tag: string
+          user_agent_hash?: string | null
+          user_id: string
+        }
+        Update: {
+          access_token_expires_at?: string
+          created_at?: string
+          csrf_hash?: string
+          expires_at?: string
+          last_seen_at?: string
+          refresh_lock_id?: string | null
+          refresh_lock_until?: string | null
+          revoked_at?: string | null
+          session_ciphertext?: string
+          session_hash?: string
+          session_iv?: string
+          session_tag?: string
+          user_agent_hash?: string | null
           user_id?: string
         }
         Relationships: []
@@ -253,6 +613,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acquire_ai_voice_session: {
+        Args: {
+          p_lease_seconds?: number
+          p_session_hash: string
+          p_user_hash: string
+        }
+        Returns: {
+          acquired: boolean
+          lease_expires_at: string
+        }[]
+      }
       admin_create_vault_secret: {
         Args: { p_description?: string; p_name: string; p_secret: string }
         Returns: string
@@ -277,6 +648,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      cleanup_ai_rate_limit_data: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      consume_ai_rate_limit: {
+        Args: { p_cost?: number; p_policy_key: string; p_subject_hash: string }
+        Returns: {
+          allowed: boolean
+          max_units: number
+          remaining_units: number
+          retry_after_seconds: number
+          used_units: number
+        }[]
+      }
       get_admin_system_metrics: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -289,6 +674,26 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      karacterhub_claim_auth_session_refresh: {
+        Args: { p_lock_seconds?: number; p_session_hash: string }
+        Returns: string
+      }
+      karacterhub_release_auth_session_refresh: {
+        Args: { p_lock_id: string; p_session_hash: string }
+        Returns: undefined
+      }
+      release_ai_voice_session: {
+        Args: { p_session_hash: string; p_user_hash: string }
+        Returns: boolean
+      }
+      renew_ai_voice_session: {
+        Args: {
+          p_lease_seconds?: number
+          p_session_hash: string
+          p_user_hash: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
@@ -417,6 +822,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  devs: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],

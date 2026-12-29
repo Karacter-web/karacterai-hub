@@ -3,7 +3,7 @@
 ## Project authority
 
 - This repository is the source of truth for application code and reviewed database migrations.
-- The independently managed Supabase project identified by `supabase/config.toml` remains authoritative for the primary Karacter Hub application (Auth, PostgreSQL and Storage). The separately deployed `developer/` application is an explicitly approved exception: it has its own Neon PostgreSQL database and Neon Managed Auth, its own environment file, build root, deployment and credentials. Never share database connections, auth sessions or privileged credentials between these applications.
+- The independently managed Supabase project identified by `supabase/config.toml` is authoritative for the entire Karacter Hub application, including Building Blocks (Auth, PostgreSQL and Storage). Building Blocks lives in the repository-root TanStack Start app and uses the `devs` schema. Do not reintroduce the retired standalone developer application, legacy database or authentication services, sandbox execution, preview proxies, separate build roots, deployments or credentials.
 - Lovable.dev is an optional editor/development collaborator only. It is not the project owner, production runtime, database authority, secrets manager, AI provider, or deployment authority.
 - Never provision, connect to, or migrate to Lovable Cloud. Never treat editor preview state, editor telemetry, injected environment values, or preview credentials as production truth.
 - Never send production secrets to Lovable.dev, a preview iframe, Codespaces, or any development agent. Do not copy production environment variables into Preview or Development environments unless the user explicitly authorizes a specific public/non-sensitive variable.
