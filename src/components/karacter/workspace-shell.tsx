@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Languages, LogOut, Menu, MessageSquare, Plus, Settings } from "lucide-react";
+import { Github, Languages, LogOut, Menu, MessageSquare, Plus, Settings } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -243,6 +243,21 @@ function WorkspaceNavigation({
           </SelectContent>
         </Select>
         {languageError && <p className="workspace-action-error" role="alert">{languageError}</p>}
+
+        <Link
+          to="/integrations"
+          className={`workspace-profile-link ${pathname.startsWith("/integrations") ? "is-active" : ""}`}
+          onClick={onNavigate}
+          aria-label="Open integrations"
+        >
+          <div className="workspace-profile">
+            <span className="workspace-avatar" aria-hidden="true"><Github className="h-4 w-4" /></span>
+            <span className="workspace-profile-copy">
+              <strong>Integrations</strong>
+              <span>Connected services and access</span>
+            </span>
+          </div>
+        </Link>
 
         <ThemeToggle />
 
