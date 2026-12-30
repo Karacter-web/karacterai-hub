@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { authenticateRequest } from "@/lib/supabase-auth.server";
@@ -37,9 +37,31 @@ function cookieValue(request: Request, name: string): string | null {
   return null;
 }
 
-function stateMatches(expected: string | null, actual: string | null): boolean {
-  if (!expected || !actual || expected.length !== actual.length) return false;
-  return timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
+function signedStateCookie(state: string, userId: string, secret: string): string {
+  const payload = Buffer.from(JSON.stringify({ state, userId, issuedAt: Date.now() })).toString("base64url");
+  const signature = createHmac("sha256", secret).update(payload).digest("base64url");
+  return `${payload}.${signature}`;
+}
+
+function stateMatches(cookie: string | null, actual: string | null, userId: string, secret: string): boolean {
+  if (!cookie || !actual) return false;
+  const [payload, signature] = cookie.split(".");
+  if (!payload || !signature) return false;
+  const expected = createHmac("sha256", secret).update(payload).digest("base64url");
+  const left = Buffer.from(signature);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length || !timingSafeEqual(left, right)) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+      state?: string; userId?: string; issuedAt?: number;
+    };
+    return parsed.state === actual && parsed.userId === userId &&
+      typeof parsed.issuedAt === "number" &&
+      Date.now() - parsed.issuedAt <= 10 * 60_000 &&
+      parsed.issuedAt <= Date.now() + 30_000;
+  } catch {
+    return false;
+  }
 }
 
 function callbackRedirect(request: Request, error?: string): Response {
@@ -77,7 +99,7 @@ async function connectGithub(request: Request): Promise<Response> {
     status: 302,
     headers: {
       Location: authorize.toString(),
-      "Set-Cookie": `${STATE_COOKIE}=${state}; Path=/api/github; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+      "Set-Cookie": `${STATE_COOKIE}=${signedStateCookie(state, auth.user.id, config.clientSecret)}; Path=/api/github; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
       "Cache-Control": "no-store",
     },
   });
@@ -87,7 +109,13 @@ async function completeGithubCallback(request: Request): Promise<Response> {
   const auth = await authenticateRequest(request);
   if (!auth.ok) return callbackRedirect(request, "session_expired");
   const url = new URL(request.url);
-  if (!stateMatches(cookieValue(request, STATE_COOKIE), url.searchParams.get("state"))) {
+  let config: ReturnType<typeof githubAppConfig>;
+  try {
+    config = githubAppConfig();
+  } catch {
+    return callbackRedirect(request, "configuration_error");
+  }
+  if (!stateMatches(cookieValue(request, STATE_COOKIE), url.searchParams.get("state"), auth.user.id, config.clientSecret)) {
     return callbackRedirect(request, "state_mismatch");
   }
   if (url.searchParams.get("error")) return callbackRedirect(request, "authorization_denied");
@@ -95,7 +123,7 @@ async function completeGithubCallback(request: Request): Promise<Response> {
   if (!code) return callbackRedirect(request, "missing_code");
 
   try {
-    const { clientId, clientSecret } = githubAppConfig();
+    const { clientId, clientSecret } = config;
     const exchange = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json" },
