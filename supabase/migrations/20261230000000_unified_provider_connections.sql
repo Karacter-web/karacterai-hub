@@ -52,6 +52,7 @@ begin
     raise exception 'Service role access is required.' using errcode = '42501';
   end if;
   if p_user_id is null
+    or p_provider is null
     or p_provider not in ('github', 'openai', 'vercel', 'supabase')
     or p_credential_type not in ('oauth2', 'api_key')
     or p_secret_payload is null then
