@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Github, Link2, LockKeyhole, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
+import { ProviderConnections } from "@/components/integrations/provider-connections";
 
 type Connection = {
   connected: boolean;
@@ -228,6 +229,8 @@ function IntegrationsPage() {
           )}
         </section>
       )}
+
+      <ProviderConnections />
 
       <p className="text-xs leading-5 text-muted-foreground">
         Saved capability grants are permission records, not an active agent connection. Karacter will only be able to use a capability after a corresponding server-side tool is implemented and independently checks the user's grant.
