@@ -107,7 +107,6 @@ async function startOAuth(request: Request, provider: OAuthProvider): Promise<Re
     authorize.searchParams.set("code_challenge_method", "S256");
     if (provider === "vercel") {
       authorize.searchParams.set("scope", "openid email profile offline_access");
-      authorize.searchParams.set("nonce", randomBytes(24).toString("base64url"));
     }
     return new Response(null, {
       status: 302,
@@ -224,7 +223,7 @@ export const Route = createFileRoute("/api/integrations/$provider/$action")({
         const action = actionFromRequest(request);
         if (!["openai", "vercel", "supabase"].includes(providerName)) return json({ error: "Unknown provider." }, 404);
         const provider = providerName as Provider;
-        if (provider === "openai" && action === "status" || provider !== "openai" && action === "status") {
+        if (action === "status") {
           const auth = await authenticateRequest(request);
           if (!auth.ok) return auth.response;
           try {
