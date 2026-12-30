@@ -5,7 +5,7 @@ alter table integrations.user_connections
 
 alter table integrations.user_connections
   add constraint user_connections_provider_check
-  check (provider in ('github', 'openai', 'vercel', 'supabase'));
+  check (provider in ('github', 'openai', 'vercel', 'supabase', 'apify', 'firecrawl', 'clerk', 'resend'));
 
 alter table integrations.user_connections
   alter column external_account_id drop not null,
@@ -17,7 +17,7 @@ alter table integrations.user_connections
 create table if not exists integrations.provider_resource_grants (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  provider text not null check (provider in ('vercel', 'supabase')),
+  provider text not null check (provider in ('vercel', 'supabase', 'apify', 'firecrawl', 'clerk', 'resend')),
   resource_id text not null,
   resource_name text not null,
   capabilities text[] not null default '{}',
@@ -53,7 +53,7 @@ begin
   end if;
   if p_user_id is null
     or p_provider is null
-    or p_provider not in ('github', 'openai', 'vercel', 'supabase')
+    or p_provider not in ('github', 'openai', 'vercel', 'supabase', 'apify', 'firecrawl', 'clerk', 'resend')
     or p_credential_type not in ('oauth2', 'api_key')
     or p_secret_payload is null then
     raise exception 'Required provider connection details are invalid.' using errcode = '22023';
