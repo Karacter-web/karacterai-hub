@@ -187,7 +187,7 @@ function Dashboard() {
             return (
               <article className={`hub-service-card hub-service-card--${service.tone}`} key={service.id}>
                 <div className="hub-service-card__top">
-                  <span className="hub-service-card__icon"><img src={service.logoUrl ?? (service.websiteUrl ? `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(service.websiteUrl)}&sz=128` : `/services/${service.id}.svg`)} alt="" onError={(event) => { event.currentTarget.hidden = true; const fallback = event.currentTarget.nextElementSibling; if (fallback instanceof SVGElement) fallback.style.display = "block"; }} /><Icon className="hub-service-card__fallback-icon" aria-hidden="true" /></span>
+                  <span className="hub-service-card__icon"><img src={(service.websiteUrl ? `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(service.websiteUrl)}&sz=128` : service.logoUrl ?? `/services/${service.id}.svg`)} alt="" onError={(event) => { event.currentTarget.hidden = true; const fallback = event.currentTarget.nextElementSibling; if (fallback instanceof SVGElement) fallback.style.display = "block"; }} /><Icon className="hub-service-card__fallback-icon" aria-hidden="true" /></span>
                   <span className="hub-service-status">Coming soon</span>
                 </div>
                 <p className="hub-service-card__eyebrow">{service.eyebrow.toUpperCase()}</p>
