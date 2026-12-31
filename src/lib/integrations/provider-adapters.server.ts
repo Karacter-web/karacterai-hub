@@ -107,10 +107,14 @@ const apify: ProviderAdapter = {
     });
   },
   async execute(apiKey, request) {
+    const actorUrl = `https://api.apify.com/v2/acts/${encodeURIComponent(request.resourceId)}`;
+    if (request.capability === "actors:read") {
+      return requestJson(actorUrl, apiKey, {}, "apify");
+    }
     if (request.capability !== "actors:run") throw new Error("This Apify capability is not executable.");
     const input = objectInput(request.input);
     return requestJson(
-      `https://api.apify.com/v2/acts/${encodeURIComponent(request.resourceId)}/runs`,
+      `${actorUrl}/runs`,
       apiKey,
       { method: "POST", body: JSON.stringify(input) },
       "apify",
