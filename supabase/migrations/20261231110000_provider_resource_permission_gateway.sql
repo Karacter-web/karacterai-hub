@@ -78,8 +78,9 @@ begin
     raise exception 'Service role access is required.' using errcode = '42501';
   end if;
   if p_user_id is null
+    or p_provider is null
     or p_provider not in ('apify', 'firecrawl', 'clerk', 'resend')
-    or jsonb_typeof(p_grants) <> 'array'
+    or jsonb_typeof(p_grants) is distinct from 'array'
     or jsonb_array_length(p_grants) > 100 then
     raise exception 'Provider grant update arguments are invalid.' using errcode = '22023';
   end if;
@@ -98,9 +99,9 @@ begin
       raise exception 'Provider resource identity is required.' using errcode = '22023';
     end if;
 
-    select coalesce(array_agg(distinct item), '{}')
+    select coalesce(array_agg(distinct capability), '{}')
     into v_capabilities
-    from jsonb_array_elements_text(coalesce(v_grant->'capabilities', '[]'::jsonb)) as item;
+    from jsonb_array_elements_text(coalesce(v_grant->'capabilities', '[]'::jsonb)) as caps(capability);
 
     if cardinality(v_capabilities) > 20 then
       raise exception 'Too many provider capabilities were supplied.' using errcode = '22023';
@@ -142,7 +143,8 @@ begin
   if coalesce(current_setting('request.jwt.claims', true)::jsonb->>'role', '') <> 'service_role' then
     raise exception 'Service role access is required.' using errcode = '42501';
   end if;
-  if p_user_id is null or p_provider not in ('apify', 'firecrawl', 'clerk', 'resend')
+  if p_user_id is null or p_provider is null
+    or p_provider not in ('apify', 'firecrawl', 'clerk', 'resend')
     or nullif(btrim(p_resource_id), '') is null
     or nullif(btrim(p_capability), '') is null then
     raise exception 'Provider capability authorization arguments are invalid.' using errcode = '22023';
@@ -180,7 +182,10 @@ begin
     raise exception 'Service role access is required.' using errcode = '42501';
   end if;
   if p_request_id is null or p_user_id is null
+    or p_provider is null
     or p_provider not in ('apify', 'firecrawl', 'clerk', 'resend')
+    or nullif(btrim(p_resource_id), '') is null
+    or nullif(btrim(p_capability), '') is null
     or p_status not in ('started', 'succeeded', 'failed') then
     raise exception 'Provider action audit arguments are invalid.' using errcode = '22023';
   end if;
