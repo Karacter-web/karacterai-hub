@@ -1923,3 +1923,9 @@
 @media (prefers-reduced-motion: reduce) {
   .hub-dashboard *, .hub-dashboard *::before, .hub-dashboard *::after { animation:none !important; transition:none !important; }
 }
+
+.hub-service-card__icon { overflow:hidden; }
+.hub-service-card__icon img { width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+.hub-service-card__fallback-icon { display:none; width:22px; height:22px; }
+.hub-service-card--more { border-style:dashed; background:color-mix(in oklch,var(--muted) 55%,var(--card)); }
+.hub-service-card--more .hub-service-card__icon { background:var(--muted); color:var(--muted-foreground); }
