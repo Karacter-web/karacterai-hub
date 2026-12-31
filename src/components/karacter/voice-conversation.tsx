@@ -266,10 +266,10 @@ function VoiceConversationControls({
             <h2 id="voice-consent-title">Enable live voice</h2>
             <p>Karacter Hub needs microphone access to support a two-way voice conversation.</p>
             <ul>
-              <li>ElevenLabs processes live audio for speech recognition and spoken playback.</li>
-              <li>The configured ElevenLabs Conversational AI agent processes the conversation and generates responses. Its underlying language model is configured in ElevenLabs and is not verified by this application.</li>
-              <li>Conversation transcripts and session details are saved to your Karacter Hub account and linked to this conversation.</li>
-              <li>Karacter Hub does not store microphone audio recordings. ElevenLabs handles live audio processing under the provider's privacy and retention settings.</li>
+              <li>ElevenLabs processes live audio through the configured Conversational AI agent. The agent's underlying language model and prompt are managed in ElevenLabs and are not verified by this application.</li>
+              <li>Karacter Hub records voice-consent events and voice-session metadata against this conversation. This application does not currently save the voice transcript as chat messages.</li>
+              <li>Audio processing and any provider-side retention are governed by ElevenLabs.</li>
+              <li>Karacter Hub does not store microphone audio recordings.</li>
             </ul>
             <p>You can end a session or revoke voice consent at any time.</p>
             <div className="voice-consent-dialog__actions">
