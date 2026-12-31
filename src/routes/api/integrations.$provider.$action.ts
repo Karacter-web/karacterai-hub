@@ -240,6 +240,8 @@ export const Route = createFileRoute("/api/integrations/$provider/$action")({
           }
         }
         if (isManagedProvider(provider) && action === "resources") {
+          const auth = await authenticateRequest(request);
+          if (!auth.ok) return auth.response;
           try {
             return json({ resources: await listManagedProviderResources(auth.user.id, provider) });
           } catch (error) {
