@@ -156,6 +156,28 @@ function ConversationRoute() {
           return;
         }
 
+        if (
+          event.type === "download" &&
+          "filename" in event && typeof event.filename === "string" &&
+          "mimeType" in event && typeof event.mimeType === "string" &&
+          "content" in event && typeof event.content === "string"
+        ) {
+          const blob = new Blob([event.content], { type: event.mimeType });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = event.filename.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 120);
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setActivityEvents((current) => [...current, {
+            stage: "download",
+            label: `Started download: ${anchor.download}`,
+          }]);
+          return;
+        }
+
         if (event.type === "reset") {
           assistantText = "";
           setMessages((current) =>

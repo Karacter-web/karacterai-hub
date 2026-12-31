@@ -275,12 +275,35 @@ export const Route = createFileRoute("/api/chat/$threadId")({
                       emit({ type: "activity", stage: "completed", label: "The provider accepted the action and the result was returned." });
                     }
                   }
+                } else if (intent.kind === "task" && intent.category === "file") {
+                  if (/\\b(markdown|\\.md)\\b/i.test(text)) {
+                    emit({ type: "activity", stage: "preparing", label: "Preparing a Markdown export of this conversation." });
+                    const markdown = [
+                      "# Karacter Hub conversation",
+                      "",
+                      ...history.flatMap((message) => [
+                        `## ${message.role === "assistant" ? "Karacter" : "You"}`,
+                        "",
+                        message.content,
+                        "",
+                      ]),
+                    ].join("\\n");
+                    emit({
+                      type: "download",
+                      filename: "karacter-hub-conversation.md",
+                      mimeType: "text/markdown;charset=utf-8",
+                      content: markdown,
+                    });
+                    assistantText = "Your Markdown export is ready. The file download has been started.";
+                    emit({ type: "activity", stage: "completed", label: "Markdown export prepared and sent to your browser." });
+                  } else {
+                    assistantText = "I can export this conversation as Markdown now. PDF export is not enabled yet.";
+                    emit({ type: "activity", stage: "unavailable", label: "PDF file generation is not enabled in this build." });
+                  }
                 } else if (intent.kind === "task") {
-                  assistantText = intent.category === "file"
-                    ? "I can prepare a Markdown export from this conversation, but PDF export is not yet enabled in this chat. Ask me to export the conversation as Markdown."
-                    : intent.category === "schedule"
-                      ? "Reminders and calendar scheduling are not connected to this chat yet, so I have not created anything."
-                      : "A persistent task-list service is not connected to this chat yet, so I have not saved a task.";
+                  assistantText = intent.category === "schedule"
+                    ? "Reminders and calendar scheduling are not connected to this chat yet, so I have not created anything."
+                    : "A persistent task-list service is not connected to this chat yet, so I have not saved a task.";
                   emit({ type: "activity", stage: "unavailable", label: "No connected task executor is available for this task category." });
                 } else {
                   for await (const delta of streamKaracterGemini(
