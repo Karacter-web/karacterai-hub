@@ -150,7 +150,9 @@ function ConversationRoute() {
           "stage" in event && typeof event.stage === "string" &&
           "label" in event && typeof event.label === "string"
         ) {
-          setActivityEvents((current) => [...current, { stage: event.stage, label: event.label }]);
+          const stage = event.stage;
+          const label = event.label;
+          setActivityEvents((current) => [...current, { stage, label }]);
           return;
         }
 
