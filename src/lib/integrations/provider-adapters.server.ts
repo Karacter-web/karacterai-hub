@@ -221,23 +221,21 @@ const resend: ProviderAdapter = {
       "https://api.resend.com/domains?limit=100", apiKey, {}, "resend",
     );
     const domains = payload.data ?? [];
-    if (domains.length === 0) return accountResource("resend-account", "Resend account", this.capabilities);
     return domains.flatMap((domain) => {
       const id = typeof domain.id === "string" ? domain.id : "";
-      if (!id) return [];
+      const name = typeof domain.name === "string" ? domain.name : id;
+      if (!id || !name) return [];
+      const verified = domain.status === "verified";
       return [{
         id,
-        name: typeof domain.name === "string" ? domain.name : id,
-        capabilities: [...this.capabilities],
+        name,
+        capabilities: verified ? [...this.capabilities] : ["domains:read"],
         metadata: { status: domain.status ?? null },
       }];
     });
   },
   async execute(apiKey, request) {
     if (request.capability === "domains:read") {
-      if (request.resourceId === "resend-account") {
-        return requestJson("https://api.resend.com/domains?limit=100", apiKey, {}, "resend");
-      }
       return requestJson(`https://api.resend.com/domains/${encodeURIComponent(request.resourceId)}`, apiKey, {}, "resend");
     }
     if (request.capability === "emails:send") {
@@ -253,12 +251,10 @@ const resend: ProviderAdapter = {
       if (typeof input.html === "string") body.html = input.html;
       if (typeof input.text === "string") body.text = input.text;
       if (!body.html && !body.text) throw new Error("Provide an html or text email body.");
-      if (request.resourceId !== "resend-account") {
-        const domain = await requestJson<JsonObject>(`https://api.resend.com/domains/${encodeURIComponent(request.resourceId)}`, apiKey, {}, "resend");
-        const domainName = typeof domain.name === "string" ? domain.name : "";
-        if (!domainName || !from.toLowerCase().includes(domainName.toLowerCase())) {
-          throw new Error("The sender address must belong to the selected Resend domain.");
-        }
+      const domain = await requestJson<JsonObject>(`https://api.resend.com/domains/${encodeURIComponent(request.resourceId)}`, apiKey, {}, "resend");
+      const domainName = typeof domain.name === "string" ? domain.name : "";
+      if (domain.status !== "verified" || !domainName || !from.toLowerCase().endsWith("@" + domainName.toLowerCase())) {
+        throw new Error("The sender address must belong to the selected verified Resend domain.");
       }
       return requestJson("https://api.resend.com/emails", apiKey, {
         method: "POST", body: JSON.stringify(body),
