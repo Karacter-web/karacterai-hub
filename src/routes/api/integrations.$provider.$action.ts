@@ -161,7 +161,7 @@ async function completeOAuth(request: Request, provider: OAuthProvider): Promise
     if (provider === "vercel") {
       body.set("client_secret", config.clientSecret);
     } else {
-      headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`;
+      headers["Authorization"] = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`;
     }
     const tokenResponse = await fetch(config.tokenUrl, { method: "POST", headers, body });
     const tokens = await tokenResponse.json() as {
