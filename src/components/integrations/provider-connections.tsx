@@ -215,7 +215,8 @@ export function ProviderConnections() {
         {providers.map((provider) => {
           const Icon = provider.icon;
           const connection = connections[provider.id];
-          const providerResources = isManagedProvider(provider.id) ? resources[provider.id] ?? [] : [];
+          const managedProvider = isManagedProvider(provider.id) ? provider.id : null;
+          const providerResources = managedProvider ? resources[managedProvider] ?? [] : [];
           return (
             <article key={provider.id} className="rounded-2xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -265,7 +266,7 @@ export function ProviderConnections() {
 
               {provider.note && <p className="mt-3 text-xs leading-5 text-muted-foreground">{provider.note}</p>}
 
-              {connection?.connected && isManagedProvider(provider.id) && (
+              {connection?.connected && managedProvider && (
                 <div className="mt-5 border-t border-border pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -283,14 +284,14 @@ export function ProviderConnections() {
                       {providerResources.map((resource) => (
                         <div key={resource.id} className="rounded-xl border border-border p-3">
                           <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
-                            <input type="checkbox" checked={resource.enabled} onChange={(event) => toggleResource(provider.id, resource.id, event.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-700" />
+                            <input type="checkbox" checked={resource.enabled} onChange={(event) => toggleResource(managedProvider, resource.id, event.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-700" />
                             <span className="min-w-0">{resource.name}<span className="mt-0.5 block break-all font-mono text-[10px] font-normal text-muted-foreground">{resource.id}</span></span>
                           </label>
                           {resource.enabled && (
                             <div className="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-2">
                               {resource.capabilities.map((capability) => (
                                 <label key={capability} className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                                  <input type="checkbox" checked={resource.grantedCapabilities.includes(capability)} onChange={(event) => toggleCapability(provider.id, resource.id, capability, event.target.checked)} className="h-3.5 w-3.5 accent-emerald-700" />
+                                  <input type="checkbox" checked={resource.grantedCapabilities.includes(capability)} onChange={(event) => toggleCapability(managedProvider, resource.id, capability, event.target.checked)} className="h-3.5 w-3.5 accent-emerald-700" />
                                   {capabilityLabels[capability] ?? capability}
                                 </label>
                               ))}
@@ -300,7 +301,7 @@ export function ProviderConnections() {
                       ))}
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4" /> {providerResources.filter((resource) => resource.enabled).length} resources selected</p>
-                        <button onClick={() => void savePermissions(provider.id)} disabled={savingGrants === provider.id}
+                        <button onClick={() => void savePermissions(managedProvider)} disabled={savingGrants === managedProvider}
                           className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
                           {savingGrants === provider.id ? "Saving…" : "Save permissions"}
                         </button>
