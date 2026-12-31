@@ -28,6 +28,8 @@ const upcomingServices: Array<{
   topics: string[];
   icon: typeof Cloud;
   tone: string;
+  logoUrl?: string;
+  websiteUrl?: string;
 }> = [
   {
     id: "cloudsim",
@@ -37,6 +39,7 @@ const upcomingServices: Array<{
     topics: ["eSIM management", "Virtual numbers", "SMS and voice", "Usage and billing"],
     icon: RadioTower,
     tone: "violet",
+    logoUrl: "/services/cloudsim.svg",
   },
   {
     id: "evilsmm",
@@ -46,6 +49,7 @@ const upcomingServices: Array<{
     topics: ["Service marketplace", "Orders and fulfilment", "Seller tools", "Earnings and awareness"],
     icon: Layers3,
     tone: "rose",
+    logoUrl: "/services/evilsmm.svg",
   },
   {
     id: "digitalcourier",
@@ -55,6 +59,7 @@ const upcomingServices: Array<{
     topics: ["Delivery requests", "Shipment tracking", "Order updates", "Delivery history"],
     icon: PackageCheck,
     tone: "amber",
+    logoUrl: "/services/digitalcourier.svg",
   },
   {
     id: "dependa-go",
@@ -64,6 +69,7 @@ const upcomingServices: Array<{
     topics: ["Repository checks", "Dependency updates", "Package management", "Configuration health"],
     icon: Code2,
     tone: "blue",
+    logoUrl: "/services/dependa-go.svg",
   },
 ];
 
@@ -162,7 +168,7 @@ function Dashboard() {
         <div className="hub-service-grid">
           <article className="hub-service-card hub-service-card--karacter">
             <div className="hub-service-card__top">
-              <span className="hub-service-card__icon"><Bot aria-hidden="true" /></span>
+              <span className="hub-service-card__icon"><img src="/services/karacter.svg" alt="" /></span>
               <span className="hub-service-status hub-service-status--available">Available</span>
             </div>
             <p className="hub-service-card__eyebrow">AI ASSISTANT</p>
@@ -177,7 +183,7 @@ function Dashboard() {
             return (
               <article className={`hub-service-card hub-service-card--${service.tone}`} key={service.id}>
                 <div className="hub-service-card__top">
-                  <span className="hub-service-card__icon"><Icon aria-hidden="true" /></span>
+                  <span className="hub-service-card__icon"><img src={service.logoUrl ?? (service.websiteUrl ? `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(service.websiteUrl)}&sz=128` : `/services/${service.id}.svg`)} alt="" onError={(event) => { event.currentTarget.hidden = true; }} /><Icon className="hub-service-card__fallback-icon" aria-hidden="true" /></span>
                   <span className="hub-service-status">Coming soon</span>
                 </div>
                 <p className="hub-service-card__eyebrow">{service.eyebrow.toUpperCase()}</p>
@@ -190,6 +196,14 @@ function Dashboard() {
               </article>
             );
           })}
+          <article className="hub-service-card hub-service-card--more">
+            <div className="hub-service-card__top"><span className="hub-service-card__icon"><Sparkles aria-hidden="true" /></span><span className="hub-service-status">Expanding</span></div>
+            <p className="hub-service-card__eyebrow">MORE TO COME</p>
+            <h3>More services</h3>
+            <p className="hub-service-card__description">This space is reserved for future Karacter Hub services and integrations.</p>
+            <div className="hub-service-card__topics"><span>New tools</span><span>New workflows</span></div>
+            <Button type="button" variant="outline" className="hub-service-card__button" onClick={() => setSelectedService(null)}>Explore as they launch <ChevronRight aria-hidden="true" /></Button>
+          </article>
         </div>
       </section>
 
