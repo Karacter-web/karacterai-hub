@@ -131,7 +131,7 @@ async function refreshOAuthToken(
   if (provider === "vercel") {
     body.set("client_secret", config.clientSecret);
   } else {
-    headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`;
+    headers["Authorization"] = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`;
   }
   const response = await fetch(config.tokenUrl, { method: "POST", headers, body });
   const next = await response.json() as TokenPayload & { error?: string };
@@ -145,13 +145,13 @@ async function refreshOAuthToken(
     userId,
     provider,
     credentialType: "oauth2",
-    externalAccountId: connection.account_id,
-    externalLogin: connection.login,
-    avatarUrl: connection.avatar_url,
+    externalAccountId: connection.account_id ?? null,
+    externalLogin: connection.login ?? null,
+    avatarUrl: connection.avatar_url ?? null,
     scopes: (next.scope ?? current.scope ?? "").split(/[ ,]+/).filter(Boolean),
     secretPayload: next,
     expiresAt,
-    metadata: connection.metadata,
+    metadata: connection.metadata ?? {},
   });
   return next;
 }
