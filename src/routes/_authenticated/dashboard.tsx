@@ -16,7 +16,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { conversationsQueryOptions } from "@/lib/karacter-queries";
+import { conversationsQueryOptions, profileQueryOptions } from "@/lib/karacter-queries";
 
 type ServiceId = "cloudsim" | "evilsmm" | "digitalcourier" | "dependa-go";
 
@@ -103,6 +103,8 @@ function Dashboard() {
     ...conversationsQueryOptions(userId),
     retry: 1,
   });
+  const { data: profile } = useQuery({ ...profileQueryOptions(userId), retry: 1 });
+  const username = profile?.display_name.trim() || firstName;
   const [activeSlide, setActiveSlide] = useState(0);
   const [selectedService, setSelectedService] = useState<ServiceId | null>(null);
 
@@ -134,7 +136,7 @@ function Dashboard() {
       <section className="hub-dashboard__welcome">
         <div>
           <p className="hub-dashboard__eyebrow"><Sparkles aria-hidden="true" /> YOUR WORKSPACE</p>
-          <h1>Welcome back, {firstName}.</h1>
+          <h1>Welcome back, {username}.</h1>
           <p>Choose a service to continue, or explore what is coming to Karacter Hub.</p>
         </div>
         <div className="hub-dashboard__welcome-mark" aria-hidden="true"><Bot /></div>
