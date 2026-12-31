@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authenticateRequest } from "@/lib/supabase-auth.server";
 import { enforceTextRequestLimits, maybeCleanupRateLimitData, RateLimitExceededError } from "@/lib/ai-rate-limit.server";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
+import { detectAssistantTaskIntent } from "@/lib/assistant-intent.server";
 import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
 import { getMessageText, parseStoredMessage, titleFromMessage } from "@/lib/stored-message";
@@ -82,33 +83,6 @@ export const Route = createFileRoute("/api/chat/$threadId")({
         }
 
         const { supabase, user } = authentication;
-        const { data: conversation, error: conversationError } = await supabase
-          .from("conversations")
-          .select("id, title")
-          .eq("id", params.threadId)
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (conversationError) {
-          return jsonError(500, "This conversation could not be opened.");
-        }
-        if (!conversation) {
-          return jsonError(404, "This conversation is not available.");
-        }
-
-        const { data: profile, error: profileError } = await supabase
-          .from("profiles")
-          .select("preferred_language")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (profileError) {
-          return jsonError(500, "Your assistant preferences could not be loaded.");
-        }
-
-        const preferredLanguage = profile?.preferred_language;
-        const language: LanguageCode =
-          preferredLanguage && isLanguageCode(preferredLanguage) ? preferredLanguage : "en";
         const text = parsedBody.data.text;
         const userMessageId = parsedBody.data.messageId;
         const userMessage = {
@@ -116,6 +90,33 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           role: "user" as const,
           parts: [{ type: "text" as const, text }],
         };
+
+        // These reads are independent. Run them concurrently so casual chat
+        // does not pay three sequential database round trips before streaming.
+        const [conversationResult, profileResult] = await Promise.all([
+          supabase
+            .from("conversations")
+            .select("id, title")
+            .eq("id", params.threadId)
+            .eq("user_id", user.id)
+            .maybeSingle(),
+          supabase
+            .from("profiles")
+            .select("preferred_language")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
+
+        const { data: conversation, error: conversationError } = conversationResult;
+        if (conversationError) return jsonError(500, "This conversation could not be opened.");
+        if (!conversation) return jsonError(404, "This conversation is not available.");
+
+        const { data: profile, error: profileError } = profileResult;
+        if (profileError) return jsonError(500, "Your assistant preferences could not be loaded.");
+
+        const preferredLanguage = profile?.preferred_language;
+        const language: LanguageCode =
+          preferredLanguage && isLanguageCode(preferredLanguage) ? preferredLanguage : "en";
 
         const { data: existingMessage, error: existingMessageError } = await supabase
           .from("messages")
@@ -214,6 +215,11 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           })
           .slice(-30);
 
+        const intent = detectAssistantTaskIntent(text);
+        // Provider adapters are currently available to server routes, but are
+        // not registered as callable assistant tools. Never plan or claim an
+        // external action until an executor and the user's grants are checked.
+        const taskCapabilityAvailable = false;
         const systemInstruction = buildAssistantPrompt(language, "chat");
 
         const responseBody = new ReadableStream<Uint8Array>({
@@ -223,6 +229,16 @@ export const Route = createFileRoute("/api/chat/$threadId")({
             };
 
             void (async () => {
+              if (intent.kind === "task") {
+                emit({ type: "activity", stage: "checking", label: "Checking available actions and account permissions." });
+                emit({
+                  type: "activity",
+                  stage: "unavailable",
+                  label: taskCapabilityAvailable
+                    ? "A task executor is available."
+                    : `No assistant task executor is registered for ${intent.label}. Continuing in chat without claiming the action was completed.`,
+                });
+              }
               let assistantText = "";
               try {
                 for await (const delta of streamKaracterGemini(
