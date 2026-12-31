@@ -111,6 +111,9 @@ function Dashboard() {
   });
   const { data: profile } = useQuery({ ...profileQueryOptions(userId), retry: 1 });
   const username = profile?.display_name.trim() || firstName;
+  const lastActivity = conversations.length
+    ? new Date(Math.max(...conversations.map((conversation) => Date.parse(conversation.updated_at)))).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+    : "No activity yet";
   const [activeSlide, setActiveSlide] = useState(0);
   const [selectedService, setSelectedService] = useState<ServiceId | null>(null);
 
@@ -155,8 +158,8 @@ function Dashboard() {
         </div>
         <div className="hub-dashboard__metrics">
           <article><span className="hub-dashboard__metric-icon"><Bot /></span><div><strong>{isLoading ? "—" : conversations.length}</strong><span>Conversations</span></div></article>
-          <article><span className="hub-dashboard__metric-icon"><Clock3 /></span><div><strong>{isLoading ? "—" : conversations.length ? "Active" : "Ready"}</strong><span>Chat activity</span></div></article>
-          <article><span className="hub-dashboard__metric-icon"><Layers3 /></span><div><strong>5</strong><span>Hub services</span></div></article>
+          <article><span className="hub-dashboard__metric-icon"><Clock3 /></span><div><strong>{isLoading ? "—" : lastActivity}</strong><span>Last conversation</span></div></article>
+          <article><span className="hub-dashboard__metric-icon"><Layers3 /></span><div><strong>5</strong><span>Available and upcoming</span></div></article>
         </div>
       </section>
 
