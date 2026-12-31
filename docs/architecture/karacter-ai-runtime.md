@@ -12,7 +12,7 @@ Karacter Chat is the authenticated end-user assistant. Its text runtime is imple
 
 The current chat generation path does not use Vercel AI SDK as its model orchestration runtime. The `ai` and `@ai-sdk/react` packages are present for UI/types and other AI-related components, but the primary text-generation server path is a direct Gemini REST/SSE call.
 
-Live voice is a separate, opt-in flow. `src/routes/api/voice/session.ts` verifies consent, conversation ownership, rate limits and an active-session lease, then obtains a short-lived ElevenLabs conversation token using server-side credentials. `src/components/karacter/voice-conversation.tsx` connects the browser to ElevenLabs after explicit consent and microphone permission. The resulting transcript is processed by the Gemini-backed assistant flow and persisted to the user's conversation.
+Live voice is a separate, opt-in flow. `src/routes/api/voice/session.ts` verifies consent, conversation ownership, rate limits and an active-session lease, then obtains a short-lived ElevenLabs conversation token using server-side credentials. `src/components/karacter/voice-conversation.tsx` connects the browser to ElevenLabs after explicit consent and microphone permission. The browser connects directly to the configured ElevenLabs Conversational AI agent. The agent's underlying language model and prompt are configured in the ElevenLabs account; this repository does not verify which model backs that agent or demonstrate a call from the voice path into the direct Gemini chat endpoint. Voice-session metadata and any resulting conversation messages are associated with the user's account.
 
 ## Is the assistant running?
 
