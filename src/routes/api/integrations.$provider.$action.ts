@@ -9,10 +9,17 @@ import {
   revokeProviderConnection,
   storeProviderConnection,
   validateAndStoreOpenAIKey,
+  validateAndStoreManagedProviderKey,
 } from "@/lib/integrations/providers.server";
+import {
+  executeProviderCapability,
+  listManagedProviderResources,
+  saveProviderGrants,
+} from "@/lib/integrations/provider-gateway.server";
+import { isManagedProvider, type ManagedProvider } from "@/lib/integrations/provider-adapters.server";
 
 type OAuthProvider = "vercel" | "supabase";
-type Provider = OAuthProvider | "openai";
+type Provider = OAuthProvider | "openai" | ManagedProvider;
 type OAuthState = { nonce: string; verifier: string; userId: string; issuedAt: number };
 
 const CANONICAL_ORIGIN = "https://karacterhub.xyz";
@@ -221,7 +228,7 @@ export const Route = createFileRoute("/api/integrations/$provider/$action")({
       GET: async ({ request }) => {
         const providerName = providerFromRequest(request);
         const action = actionFromRequest(request);
-        if (!["openai", "vercel", "supabase"].includes(providerName)) return json({ error: "Unknown provider." }, 404);
+        if (!["openai", "vercel", "supabase", "apify", "firecrawl", "clerk", "resend"].includes(providerName)) return json({ error: "Unknown provider." }, 404);
         const provider = providerName as Provider;
         if (action === "status") {
           const auth = await authenticateRequest(request);
@@ -230,6 +237,13 @@ export const Route = createFileRoute("/api/integrations/$provider/$action")({
             return json({ connection: await getProviderConnection(auth.user.id, provider) });
           } catch {
             return json({ error: "Provider connection status could not be loaded." }, 503);
+          }
+        }
+        if (isManagedProvider(provider) && action === "resources") {
+          try {
+            return json({ resources: await listManagedProviderResources(auth.user.id, provider) });
+          } catch (error) {
+            return json({ error: error instanceof Error ? error.message : "Provider resources could not be loaded." }, 400);
           }
         }
         if (isOAuthProvider(provider) && action === "connect") return startOAuth(request, provider);
@@ -241,19 +255,68 @@ export const Route = createFileRoute("/api/integrations/$provider/$action")({
         const action = actionFromRequest(request);
         const auth = await authenticateRequest(request);
         if (!auth.ok) return auth.response;
-        if (providerName !== "openai" || action !== "key") return json({ error: "Not found." }, 404);
-        try {
-          const body = await request.json() as { apiKey?: unknown };
-          if (typeof body.apiKey !== "string") return json({ error: "An OpenAI API key is required." }, 400);
-          await validateAndStoreOpenAIKey(auth.user.id, body.apiKey);
-          return json({ saved: true, connection: await getProviderConnection(auth.user.id, "openai") });
-        } catch (error) {
-          return json({ error: error instanceof Error ? error.message : "OpenAI key could not be saved." }, 400);
+        if (action === "key" && providerName === "openai") {
+          try {
+            const body = await request.json() as { apiKey?: unknown };
+            if (typeof body.apiKey !== "string") return json({ error: "An OpenAI API key is required." }, 400);
+            await validateAndStoreOpenAIKey(auth.user.id, body.apiKey);
+            return json({ saved: true, connection: await getProviderConnection(auth.user.id, "openai") });
+          } catch (error) {
+            return json({ error: error instanceof Error ? error.message : "OpenAI key could not be saved." }, 400);
+          }
         }
+        if (action === "key" && isManagedProvider(providerName)) {
+          try {
+            const body = await request.json() as { apiKey?: unknown };
+            if (typeof body.apiKey !== "string") return json({ error: `A ${providerName} API key is required.` }, 400);
+            const validated = await validateAndStoreManagedProviderKey(auth.user.id, providerName, body.apiKey);
+            return json({
+              saved: true,
+              account: validated.account,
+              resources: validated.resources,
+              connection: await getProviderConnection(auth.user.id, providerName),
+            });
+          } catch (error) {
+            return json({ error: error instanceof Error ? error.message : `${providerName} key could not be saved.` }, 400);
+          }
+        }
+        if (action === "grants" && isManagedProvider(providerName)) {
+          try {
+            const body = await request.json() as { grants?: unknown };
+            if (!Array.isArray(body.grants)) return json({ error: "A list of provider grants is required." }, 400);
+            const grants = body.grants as Array<{ resource_id: string; enabled: boolean; capabilities: string[] }>;
+            const count = await saveProviderGrants(auth.user.id, providerName, grants);
+            return json({ saved: true, enabledResources: count });
+          } catch (error) {
+            return json({ error: error instanceof Error ? error.message : "Provider permissions could not be saved." }, 400);
+          }
+        }
+        if (action === "execute" && isManagedProvider(providerName)) {
+          try {
+            const body = await request.json() as {
+              resourceId?: unknown; capability?: unknown; input?: unknown; confirmed?: unknown;
+            };
+            if (typeof body.resourceId !== "string" || typeof body.capability !== "string" ||
+              typeof body.input !== "object" || body.input === null || Array.isArray(body.input)) {
+              return json({ error: "A resource, capability and JSON object input are required." }, 400);
+            }
+            const result = await executeProviderCapability(auth.user.id, {
+              provider: providerName,
+              resourceId: body.resourceId,
+              capability: body.capability,
+              input: body.input as Record<string, unknown>,
+              confirmed: body.confirmed === true,
+            });
+            return json({ executed: true, result });
+          } catch (error) {
+            return json({ error: error instanceof Error ? error.message : "Provider action failed." }, 400);
+          }
+        }
+        return json({ error: "Not found." }, 404);
       },
       DELETE: async ({ request }) => {
         const providerName = providerFromRequest(request);
-        if (!["openai", "vercel", "supabase"].includes(providerName) || actionFromRequest(request) !== "disconnect") {
+        if (!["openai", "vercel", "supabase", "apify", "firecrawl", "clerk", "resend"].includes(providerName) || actionFromRequest(request) !== "disconnect") {
           return json({ error: "Not found." }, 404);
         }
         const auth = await authenticateRequest(request);
