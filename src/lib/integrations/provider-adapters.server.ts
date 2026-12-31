@@ -248,9 +248,9 @@ const resend: ProviderAdapter = {
         throw new Error("Provide between 1 and 50 valid recipient email addresses.");
       }
       const body: JsonObject = { from, to: recipients, subject };
-      if (typeof input["html"] === "string") body.html = input["html"];
-      if (typeof input["text"] === "string") body.text = input["text"];
-      if (!body.html && !body.text) throw new Error("Provide an html or text email body.");
+      if (typeof input["html"] === "string") body["html"] = input["html"];
+      if (typeof input["text"] === "string") body["text"] = input["text"];
+      if (!body["html"] && !body["text"]) throw new Error("Provide an html or text email body.");
       const domain = await requestJson<JsonObject>(`https://api.resend.com/domains/${encodeURIComponent(request.resourceId)}`, apiKey, {}, "resend");
       const domainName = typeof domain["name"] === "string" ? domain["name"] : "";
       if (domain["status"] !== "verified" || !domainName || !from.toLowerCase().endsWith("@" + domainName.toLowerCase())) {
