@@ -40,9 +40,11 @@ type WorkspaceNavigationProps = WorkspaceShellProps & {
 
 export function WorkspaceShell(props: WorkspaceShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = useRouterState({ select: (router) => router.location.pathname });
+  const isDashboard = pathname === "/dashboard";
 
   return (
-    <div className="workspace-frame">
+    <div className={`workspace-frame ${isDashboard ? "workspace-frame--dashboard" : ""}`}>
       <aside className="workspace-sidebar" aria-label="Karacter Hub workspace">
         <WorkspaceNavigation {...props} />
       </aside>
