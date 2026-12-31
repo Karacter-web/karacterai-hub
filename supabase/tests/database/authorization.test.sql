@@ -14,8 +14,8 @@ SELECT ok(
 );
 SELECT ok(
   to_regclass('private.ai_rate_limit_policies') IS NOT NULL
-  AND to_regclass('private.ai_rate_limit_buckets') IS NOT NULL
-  AND to_regclass('private.ai_active_voice_sessions') IS NOT NULL,
+  AND to_regclass('public.ai_rate_limit_buckets') IS NOT NULL
+  AND to_regclass('public.ai_active_voice_sessions') IS NOT NULL,
   'private AI rate-limit tables exist'
 );
 
@@ -104,7 +104,8 @@ SELECT ok(
     WHERE n.nspname = 'public'
       AND c.relname IN (
         'profiles', 'conversations', 'messages', 'user_roles',
-        'admin_audit_logs', 'voice_consent_events', 'voice_sessions'
+        'admin_audit_logs', 'voice_consent_events', 'voice_sessions',
+        'ai_rate_limit_buckets', 'ai_active_voice_sessions'
       )
       AND NOT c.relrowsecurity
   ),
@@ -181,10 +182,10 @@ SELECT ok(
 SELECT ok(
   NOT has_table_privilege('anon', 'private.ai_rate_limit_policies', 'SELECT')
   AND NOT has_table_privilege('authenticated', 'private.ai_rate_limit_policies', 'SELECT')
-  AND NOT has_table_privilege('anon', 'private.ai_rate_limit_buckets', 'SELECT')
-  AND NOT has_table_privilege('authenticated', 'private.ai_rate_limit_buckets', 'SELECT')
-  AND NOT has_table_privilege('anon', 'private.ai_active_voice_sessions', 'SELECT')
-  AND NOT has_table_privilege('authenticated', 'private.ai_active_voice_sessions', 'SELECT'),
+  AND NOT has_table_privilege('anon', 'public.ai_rate_limit_buckets', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'public.ai_rate_limit_buckets', 'SELECT')
+  AND NOT has_table_privilege('anon', 'public.ai_active_voice_sessions', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'public.ai_active_voice_sessions', 'SELECT'),
   'browser roles cannot query private rate-limit tables directly'
 );
 SELECT ok(

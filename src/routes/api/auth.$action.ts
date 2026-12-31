@@ -91,19 +91,8 @@ export const Route = createFileRoute("/api/auth/$action")({
           }
           if (!user) return json({ authenticated: false });
 
-          const { data: moderatorRole, error: roleError } = await supabase
-            .from("user_roles")
-            .select("role")
-            .eq("user_id", user.id)
-            .eq("role", "moderator")
-            .maybeSingle();
-          if (roleError) {
-            return json({ error: "Your account permissions could not be verified." }, 503);
-          }
-
           return json({
             authenticated: true,
-            isModerator: !!moderatorRole,
             user: {
               id: user.id,
               email: user.email ?? "",
@@ -123,14 +112,7 @@ export const Route = createFileRoute("/api/auth/$action")({
           if (flow === "recovery") return redirect("/auth?type=recovery", request);
           if (flow === "signup") return redirect("/auth?verified=true", request);
 
-          const { data: moderatorRole, error: roleError } = await supabase
-            .from("user_roles")
-            .select("role")
-            .eq("user_id", data.user.id)
-            .eq("role", "moderator")
-            .maybeSingle();
-          if (roleError) return redirect("/auth?error=role_verification_failed", request);
-          return redirect(moderatorRole ? "/building-blocks/dashboard" : "/chat", request);
+          return redirect("/dashboard", request);
         }
 
         return json({ error: "Not found." }, 404);
