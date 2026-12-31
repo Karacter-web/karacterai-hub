@@ -5,6 +5,12 @@ import { authenticateRequest } from "@/lib/supabase-auth.server";
 import { enforceTextRequestLimits, maybeCleanupRateLimitData, RateLimitExceededError } from "@/lib/ai-rate-limit.server";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
 import { detectAssistantTaskIntent } from "@/lib/assistant-intent.server";
+import { planProviderTask } from "@/lib/assistant-task-planner.server";
+import {
+  executeProviderCapability,
+  listManagedProviderResources,
+} from "@/lib/integrations/provider-gateway.server";
+import type { ManagedProvider } from "@/lib/integrations/provider-adapters.server";
 import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
 import { getMessageText, parseStoredMessage, titleFromMessage } from "@/lib/stored-message";
@@ -216,10 +222,6 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           .slice(-30);
 
         const intent = detectAssistantTaskIntent(text);
-        // Provider adapters are currently available to server routes, but are
-        // not registered as callable assistant tools. Never plan or claim an
-        // external action until an executor and the user's grants are checked.
-        const taskCapabilityAvailable = false;
         const systemInstruction = buildAssistantPrompt(language, "chat");
 
         const responseBody = new ReadableStream<Uint8Array>({
@@ -229,25 +231,66 @@ export const Route = createFileRoute("/api/chat/$threadId")({
             };
 
             void (async () => {
-              if (intent.kind === "task") {
-                emit({ type: "activity", stage: "checking", label: "Checking whether an assistant task executor is registered." });
-                emit({
-                  type: "activity",
-                  stage: "unavailable",
-                  label: taskCapabilityAvailable
-                    ? "A task executor is available."
-                    : `No assistant task executor is registered for ${intent.label}. Continuing in chat without claiming the action was completed.`,
-                });
-              }
               let assistantText = "";
               try {
-                for await (const delta of streamKaracterGemini(
-                  systemInstruction,
-                  history,
-                  request.signal,
-                )) {
-                  assistantText += delta;
-                  emit({ type: "delta", text: delta });
+                if (intent.kind === "task" && (intent.category === "automation" || intent.category === "email")) {
+                  emit({ type: "activity", stage: "checking", label: "Checking connected providers and your approved capabilities." });
+                  const providerNames: ManagedProvider[] = intent.category === "email"
+                    ? ["resend"]
+                    : ["apify", "firecrawl", "clerk"];
+                  const resources = (await Promise.all(providerNames.map(async (provider) => {
+                    try {
+                      const items = await listManagedProviderResources(user.id, provider);
+                      return items.filter((item) => item.enabled && item.grantedCapabilities.length > 0)
+                        .map((item) => ({
+                          provider,
+                          resourceId: item.id,
+                          resourceName: item.name,
+                          capabilities: item.grantedCapabilities,
+                        }));
+                    } catch {
+                      return [];
+                    }
+                  }))).flat();
+                  if (resources.length === 0) {
+                    assistantText = "I can handle that task through a connected provider, but no matching provider resource and approved capability are currently available. Connect the relevant provider and enable the required resource permissions in Integrations, then try again.";
+                    emit({ type: "activity", stage: "blocked", label: "No connected provider resource has an approved capability for this task." });
+                  } else {
+                    emit({ type: "activity", stage: "planning", label: "Preparing a task plan using only your approved provider capabilities." });
+                    const plan = await planProviderTask(text, resources, request.signal);
+                    if (!plan.action) {
+                      assistantText = plan.message;
+                      emit({ type: "activity", stage: "needs-input", label: "The request needs clarification or does not match an approved provider capability. No external action was run." });
+                    } else {
+                      emit({ type: "activity", stage: "executing", label: `Running approved ${plan.action.provider} capability: ${plan.action.capability}.` });
+                      const result = await executeProviderCapability(user.id, {
+                        provider: plan.action.provider,
+                        resourceId: plan.action.resourceId,
+                        capability: plan.action.capability,
+                        input: plan.action.input,
+                        confirmed: intent.category === "email",
+                      });
+                      const serialized = JSON.stringify(result);
+                      assistantText = `Task completed using ${plan.action.provider} (${plan.action.capability}).\n\n${plan.message}\n\nResult:\n\n\`\`\`json\n${serialized.slice(0, 12000)}\n\`\`\``;
+                      emit({ type: "activity", stage: "completed", label: "The provider accepted the action and the result was returned." });
+                    }
+                  }
+                } else if (intent.kind === "task") {
+                  assistantText = intent.category === "file"
+                    ? "I can prepare a Markdown export from this conversation, but PDF export is not yet enabled in this chat. Ask me to export the conversation as Markdown."
+                    : intent.category === "schedule"
+                      ? "Reminders and calendar scheduling are not connected to this chat yet, so I have not created anything."
+                      : "A persistent task-list service is not connected to this chat yet, so I have not saved a task.";
+                  emit({ type: "activity", stage: "unavailable", label: "No connected task executor is available for this task category." });
+                } else {
+                  for await (const delta of streamKaracterGemini(
+                    systemInstruction,
+                    history,
+                    request.signal,
+                  )) {
+                    assistantText += delta;
+                    emit({ type: "delta", text: delta });
+                  }
                 }
 
                 if (!assistantText.trim()) {
