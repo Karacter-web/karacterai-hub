@@ -73,6 +73,7 @@ function ConversationRoute() {
   const [draft, setDraft] = useState(() => takePendingChatDraft());
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [activityEvents, setActivityEvents] = useState<Array<{ stage: string; label: string }>>([]);
   const [deleteError, setDeleteError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pendingMessage, setPendingMessage] = useState<{ text: string; id: string } | null>(null);
@@ -101,6 +102,7 @@ function ConversationRoute() {
 
     setSending(true);
     setSendError("");
+    setActivityEvents([]);
     const messageId = pendingMessage?.text === text ? pendingMessage.id : crypto.randomUUID();
     setPendingMessage({ text, id: messageId });
     const userMessage: UIMessage = {
@@ -141,6 +143,39 @@ function ConversationRoute() {
         const event: unknown = JSON.parse(line);
         if (!event || typeof event !== "object" || !("type" in event)) {
           throw new Error("Karacter AI returned an invalid response.");
+        }
+
+        if (
+          event.type === "activity" &&
+          "stage" in event && typeof event.stage === "string" &&
+          "label" in event && typeof event.label === "string"
+        ) {
+          const stage = event.stage;
+          const label = event.label;
+          setActivityEvents((current) => [...current, { stage, label }]);
+          return;
+        }
+
+        if (
+          event.type === "download" &&
+          "filename" in event && typeof event.filename === "string" &&
+          "mimeType" in event && typeof event.mimeType === "string" &&
+          "content" in event && typeof event.content === "string"
+        ) {
+          const blob = new Blob([event.content], { type: event.mimeType });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = event.filename.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 120);
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setActivityEvents((current) => [...current, {
+            stage: "download",
+            label: `Started download: ${anchor.download}`,
+          }]);
+          return;
         }
 
         if (event.type === "reset") {
@@ -293,6 +328,21 @@ function ConversationRoute() {
           ))
         )}
       </section>
+      {activityEvents.length > 0 && (
+        <details className="mx-4 mb-3 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm">
+          <summary className="cursor-pointer select-none font-medium">
+            Activity monitor · {activityEvents.length} updates
+          </summary>
+          <ol className="mt-3 space-y-2 text-muted-foreground">
+            {activityEvents.map((activity, index) => (
+              <li key={`${activity.stage}-${index}`} className="flex items-start gap-2">
+                <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
+                <span>{activity.label}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       {sendError && (
         <p className="conversation-error" role="alert">
           <AlertTriangle aria-hidden="true" />

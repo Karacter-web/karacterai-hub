@@ -1,17 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Bot,
-  Cloud,
-  Database,
-  Globe,
-  KeyRound,
-  Loader2,
-  Mail,
-  Radar,
-  RefreshCw,
-  ShieldCheck,
-  Unplug,
-} from "lucide-react";
+import { Loader2, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
 
 type Provider = "openai" | "vercel" | "supabase" | "apify" | "firecrawl" | "clerk" | "resend";
 type ManagedProvider = "apify" | "firecrawl" | "clerk" | "resend";
@@ -37,15 +25,15 @@ const providers: Array<{
   credentialLabel?: string;
   placeholder?: string;
   note?: string;
-  icon: typeof Bot;
+  logo: string;
 }> = [
-  { id: "openai", name: "OpenAI", description: "Use your own OpenAI API project and billing.", auth: "api_key", credentialLabel: "API key", placeholder: "Paste your OpenAI API key", note: "OpenAI API keys are project credentials, not general-purpose OAuth scopes. Karacter Hub applies its own server-side capability controls.", icon: Bot },
-  { id: "vercel", name: "Vercel", description: "Connect your Vercel identity through OAuth.", auth: "oauth2", icon: Cloud },
-  { id: "supabase", name: "Supabase", description: "Connect your Supabase account and organization access through OAuth.", auth: "oauth2", icon: Database },
-  { id: "apify", name: "Apify", description: "Discover your Actors and approve which ones may be run through Karacter Hub.", auth: "api_key", credentialLabel: "API token", placeholder: "Paste your Apify API token", icon: Radar },
-  { id: "firecrawl", name: "Firecrawl", description: "Connect your Firecrawl team for web search, scraping, crawling and URL mapping.", auth: "api_key", credentialLabel: "API key", placeholder: "Paste your Firecrawl API key", icon: Globe },
-  { id: "clerk", name: "Clerk", description: "Connect a Clerk instance for approved instance, user and organization reads.", auth: "api_key", credentialLabel: "Secret key", placeholder: "Paste your Clerk Secret key", note: "Clerk secret keys are instance-scoped. Use a restricted key where possible and grant only the read capabilities required.", icon: KeyRound },
-  { id: "resend", name: "Resend", description: "Connect email domains and control domain reads and email sending.", auth: "api_key", credentialLabel: "API key", placeholder: "Paste your Resend API key", note: "Current account/domain discovery requires a Full Access key. Resend Sending Access keys cannot read domains; OAuth or a safe send-only validation flow is a separate follow-up.", icon: Mail },
+  { id: "openai", name: "OpenAI", description: "Use your own OpenAI API project and billing.", auth: "api_key", credentialLabel: "API key", placeholder: "Paste your OpenAI API key", note: "OpenAI API keys are project credentials, not general-purpose OAuth scopes. Karacter Hub applies its own server-side capability controls.", logo: "https://openai.com/favicon.ico" },
+  { id: "vercel", name: "Vercel", description: "Connect your Vercel identity through OAuth.", auth: "oauth2", logo: "/brand-logos/vercel.svg" },
+  { id: "supabase", name: "Supabase", description: "Connect your Supabase account and organization access through OAuth.", auth: "oauth2", logo: "/brand-logos/supabase.svg" },
+  { id: "apify", name: "Apify", description: "Discover your Actors and approve which ones may be run through Karacter Hub.", auth: "api_key", credentialLabel: "API token", placeholder: "Paste your Apify API token", logo: "https://apify.com/img/brand/apify-logo.svg?download=1" },
+  { id: "firecrawl", name: "Firecrawl", description: "Connect your Firecrawl team for web search, scraping, crawling and URL mapping.", auth: "api_key", credentialLabel: "API key", placeholder: "Paste your Firecrawl API key", logo: "https://firecrawl.dev/logo.svg" },
+  { id: "clerk", name: "Clerk", description: "Connect a Clerk instance for approved instance, user and organization reads.", auth: "api_key", credentialLabel: "Secret key", placeholder: "Paste your Clerk Secret key", note: "Clerk secret keys are instance-scoped. Use a restricted key where possible and grant only the read capabilities required.", logo: "/brand-logos/clerk.svg" },
+  { id: "resend", name: "Resend", description: "Connect email domains and control domain reads and email sending.", auth: "api_key", credentialLabel: "API key", placeholder: "Paste your Resend API key", note: "Current account/domain discovery requires a Full Access key. Resend Sending Access keys cannot read domains; OAuth or a safe send-only validation flow is a separate follow-up.", logo: "/brand-logos/resend.svg" },
 ];
 
 const managedProviders: ManagedProvider[] = ["apify", "firecrawl", "clerk", "resend"];
@@ -213,7 +201,6 @@ export function ProviderConnections() {
       {notice && <p role="status" className="rounded-xl border border-border bg-muted p-3 text-sm">{notice}</p>}
       <div className="grid gap-4">
         {providers.map((provider) => {
-          const Icon = provider.icon;
           const connection = connections[provider.id];
           const managedProvider = isManagedProvider(provider.id) ? provider.id : null;
           const providerResources = managedProvider ? resources[managedProvider] ?? [] : [];
@@ -221,7 +208,7 @@ export function ProviderConnections() {
             <article key={provider.id} className="rounded-2xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="rounded-xl border border-border bg-muted p-3"><Icon className="h-5 w-5" /></div>
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-white p-2"><img src={provider.logo} alt={`${provider.name} logo`} loading="lazy" decoding="async" className="h-full w-full object-contain" /></div>
                   <div className="min-w-0">
                     <h3 className="font-semibold">{provider.name}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">{provider.description}</p>

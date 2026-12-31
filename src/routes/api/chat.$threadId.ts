@@ -4,6 +4,13 @@ import { z } from "zod";
 import { authenticateRequest } from "@/lib/supabase-auth.server";
 import { enforceTextRequestLimits, maybeCleanupRateLimitData, RateLimitExceededError } from "@/lib/ai-rate-limit.server";
 import { buildAssistantPrompt } from "@/lib/assistant-prompt.server";
+import { detectAssistantTaskIntent } from "@/lib/assistant-intent.server";
+import { planProviderTask } from "@/lib/assistant-task-planner.server";
+import {
+  executeProviderCapability,
+  listManagedProviderResources,
+} from "@/lib/integrations/provider-gateway.server";
+import type { ManagedProvider } from "@/lib/integrations/provider-adapters.server";
 import { streamKaracterGemini } from "@/lib/karacter-gemini.server";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
 import { getMessageText, parseStoredMessage, titleFromMessage } from "@/lib/stored-message";
@@ -82,33 +89,6 @@ export const Route = createFileRoute("/api/chat/$threadId")({
         }
 
         const { supabase, user } = authentication;
-        const { data: conversation, error: conversationError } = await supabase
-          .from("conversations")
-          .select("id, title")
-          .eq("id", params.threadId)
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (conversationError) {
-          return jsonError(500, "This conversation could not be opened.");
-        }
-        if (!conversation) {
-          return jsonError(404, "This conversation is not available.");
-        }
-
-        const { data: profile, error: profileError } = await supabase
-          .from("profiles")
-          .select("preferred_language")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (profileError) {
-          return jsonError(500, "Your assistant preferences could not be loaded.");
-        }
-
-        const preferredLanguage = profile?.preferred_language;
-        const language: LanguageCode =
-          preferredLanguage && isLanguageCode(preferredLanguage) ? preferredLanguage : "en";
         const text = parsedBody.data.text;
         const userMessageId = parsedBody.data.messageId;
         const userMessage = {
@@ -116,6 +96,33 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           role: "user" as const,
           parts: [{ type: "text" as const, text }],
         };
+
+        // These reads are independent. Run them concurrently so casual chat
+        // does not pay three sequential database round trips before streaming.
+        const [conversationResult, profileResult] = await Promise.all([
+          supabase
+            .from("conversations")
+            .select("id, title")
+            .eq("id", params.threadId)
+            .eq("user_id", user.id)
+            .maybeSingle(),
+          supabase
+            .from("profiles")
+            .select("preferred_language")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
+
+        const { data: conversation, error: conversationError } = conversationResult;
+        if (conversationError) return jsonError(500, "This conversation could not be opened.");
+        if (!conversation) return jsonError(404, "This conversation is not available.");
+
+        const { data: profile, error: profileError } = profileResult;
+        if (profileError) return jsonError(500, "Your assistant preferences could not be loaded.");
+
+        const preferredLanguage = profile?.preferred_language;
+        const language: LanguageCode =
+          preferredLanguage && isLanguageCode(preferredLanguage) ? preferredLanguage : "en";
 
         const { data: existingMessage, error: existingMessageError } = await supabase
           .from("messages")
@@ -214,6 +221,7 @@ export const Route = createFileRoute("/api/chat/$threadId")({
           })
           .slice(-30);
 
+        const intent = detectAssistantTaskIntent(text);
         const systemInstruction = buildAssistantPrompt(language, "chat");
 
         const responseBody = new ReadableStream<Uint8Array>({
@@ -225,13 +233,87 @@ export const Route = createFileRoute("/api/chat/$threadId")({
             void (async () => {
               let assistantText = "";
               try {
-                for await (const delta of streamKaracterGemini(
-                  systemInstruction,
-                  history,
-                  request.signal,
-                )) {
-                  assistantText += delta;
-                  emit({ type: "delta", text: delta });
+                if (intent.kind === "task" && (intent.category === "automation" || intent.category === "email")) {
+                  emit({ type: "activity", stage: "checking", label: "Checking connected providers and your approved capabilities." });
+                  const providerNames: ManagedProvider[] = intent.category === "email"
+                    ? ["resend"]
+                    : ["apify", "firecrawl", "clerk"];
+                  const resources = (await Promise.all(providerNames.map(async (provider) => {
+                    try {
+                      const items = await listManagedProviderResources(user.id, provider);
+                      return items.filter((item) => item.enabled && item.grantedCapabilities.length > 0)
+                        .map((item) => ({
+                          provider,
+                          resourceId: item.id,
+                          resourceName: item.name,
+                          capabilities: item.grantedCapabilities,
+                        }));
+                    } catch {
+                      return [];
+                    }
+                  }))).flat();
+                  if (resources.length === 0) {
+                    assistantText = "I can handle that task through a connected provider, but no matching provider resource and approved capability are currently available. Connect the relevant provider and enable the required resource permissions in Integrations, then try again.";
+                    emit({ type: "activity", stage: "blocked", label: "No connected provider resource has an approved capability for this task." });
+                  } else {
+                    emit({ type: "activity", stage: "planning", label: "Preparing a task plan using only your approved provider capabilities." });
+                    const plan = await planProviderTask(text, resources, request.signal);
+                    if (!plan.action) {
+                      assistantText = plan.message;
+                      emit({ type: "activity", stage: "needs-input", label: "The request needs clarification or does not match an approved provider capability. No external action was run." });
+                    } else {
+                      emit({ type: "activity", stage: "executing", label: `Running approved ${plan.action.provider} capability: ${plan.action.capability}.` });
+                      const result = await executeProviderCapability(user.id, {
+                        provider: plan.action.provider,
+                        resourceId: plan.action.resourceId,
+                        capability: plan.action.capability,
+                        input: plan.action.input,
+                        confirmed: intent.category === "email",
+                      });
+                      const serialized = JSON.stringify(result);
+                      assistantText = `Task completed using ${plan.action.provider} (${plan.action.capability}).\n\n${plan.message}\n\nResult:\n\n\`\`\`json\n${serialized.slice(0, 12000)}\n\`\`\``;
+                      emit({ type: "activity", stage: "completed", label: "The provider accepted the action and the result was returned." });
+                    }
+                  }
+                } else if (intent.kind === "task" && intent.category === "file") {
+                  if (/\b(markdown|\.md)\b/i.test(text)) {
+                    emit({ type: "activity", stage: "preparing", label: "Preparing a Markdown export of this conversation." });
+                    const markdown = [
+                      "# Karacter Hub conversation",
+                      "",
+                      ...history.flatMap((message) => [
+                        `## ${message.role === "assistant" ? "Karacter" : "You"}`,
+                        "",
+                        message.content,
+                        "",
+                      ]),
+                    ].join("\n");
+                    emit({
+                      type: "download",
+                      filename: "karacter-hub-conversation.md",
+                      mimeType: "text/markdown;charset=utf-8",
+                      content: markdown,
+                    });
+                    assistantText = "Your Markdown export is ready. The file download has been started.";
+                    emit({ type: "activity", stage: "completed", label: "Markdown export prepared and sent to your browser." });
+                  } else {
+                    assistantText = "I can export this conversation as Markdown now. PDF export is not enabled yet.";
+                    emit({ type: "activity", stage: "unavailable", label: "PDF file generation is not enabled in this build." });
+                  }
+                } else if (intent.kind === "task") {
+                  assistantText = intent.category === "schedule"
+                    ? "Reminders and calendar scheduling are not connected to this chat yet, so I have not created anything."
+                    : "A persistent task-list service is not connected to this chat yet, so I have not saved a task.";
+                  emit({ type: "activity", stage: "unavailable", label: "No connected task executor is available for this task category." });
+                } else {
+                  for await (const delta of streamKaracterGemini(
+                    systemInstruction,
+                    history,
+                    request.signal,
+                  )) {
+                    assistantText += delta;
+                    emit({ type: "delta", text: delta });
+                  }
                 }
 
                 if (!assistantText.trim()) {
