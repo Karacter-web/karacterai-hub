@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
+import { getProviderAdapter, type ManagedProvider, type ProviderAccount, type ProviderResource } from "@/lib/integrations/provider-adapters.server";
 
-export type ExternalProvider = "openai" | "vercel" | "supabase";
+export type ExternalProvider = "openai" | "vercel" | "supabase" | ManagedProvider;
 export type ProviderConnection = {
   connected: boolean;
   provider: ExternalProvider;
@@ -222,4 +223,38 @@ export async function revokeProviderConnection(userId: string, provider: Externa
   }
   await deleteProviderConnection(userId, provider);
   return providerRevoked;
+}
+
+export async function validateAndStoreManagedProviderKey(
+  userId: string,
+  provider: ManagedProvider,
+  apiKey: string,
+): Promise<{ account: ProviderAccount; resources: ProviderResource[] }> {
+  const key = apiKey.trim();
+  if (!key || key.length > 1024 || /[\\r\\n]/.test(key)) {
+    throw new Error(`Enter a valid ${provider} API key.`);
+  }
+  const adapter = getProviderAdapter(provider);
+  const account = await adapter.validateCredentials(key);
+  const resources = await adapter.listResources(key);
+  await storeProviderConnection({
+    userId,
+    provider,
+    credentialType: "api_key",
+    externalAccountId: account.id,
+    externalLogin: account.displayName,
+    scopes: [],
+    secretPayload: { api_key: key },
+    metadata: { account: account.metadata, resource_count: resources.length },
+  });
+  return { account, resources };
+}
+
+export async function getManagedProviderApiKey(
+  userId: string,
+  provider: ManagedProvider,
+): Promise<string> {
+  const payload = await getSecretPayload(userId, provider);
+  if (!payload.api_key) throw new Error(`The ${provider} API key is missing. Reconnect the provider.`);
+  return payload.api_key;
 }
