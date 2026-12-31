@@ -177,7 +177,7 @@ function Dashboard() {
             <p className="hub-service-card__eyebrow">AI ASSISTANT</p>
             <h3>Karacter</h3>
             <p className="hub-service-card__description">Think, research, learn and create with your personal Karacter AI assistant.</p>
-            <div className="hub-service-card__topics"><span>Conversations</span><span>Voice</span><span>Multilingual</span></div>
+            <div className="hub-service-card__topics"><Link to="/chat">Conversations</Link><Link to="/chat">Voice</Link><Link to="/chat">Multilingual</Link></div>
             <Button asChild className="hub-service-card__button"><Link to="/chat">Open Karacter Chat <ArrowUpRight aria-hidden="true" /></Link></Button>
           </article>
 
@@ -192,7 +192,7 @@ function Dashboard() {
                 <p className="hub-service-card__eyebrow">{service.eyebrow.toUpperCase()}</p>
                 <h3>{service.name}</h3>
                 <p className="hub-service-card__description">{service.description}</p>
-                <div className="hub-service-card__topics">{service.topics.slice(0, 3).map((topic) => <span key={topic}>{topic}</span>)}</div>
+                <div className="hub-service-card__topics">{service.topics.slice(0, 3).map((topic) => <button key={topic} type="button" onClick={() => setSelectedService(service.id)}>{topic}</button>)}</div>
                 <Button type="button" variant="outline" className="hub-service-card__button" onClick={() => setSelectedService(service.id)}>
                   Explore service <ChevronRight aria-hidden="true" />
                 </Button>
@@ -204,7 +204,7 @@ function Dashboard() {
             <p className="hub-service-card__eyebrow">MORE TO COME</p>
             <h3>More services</h3>
             <p className="hub-service-card__description">This space is reserved for future Karacter Hub services and integrations.</p>
-            <div className="hub-service-card__topics"><span>New tools</span><span>New workflows</span></div>
+            <div className="hub-service-card__topics"><button type="button" onClick={() => setSelectedService(null)}>New tools</button><button type="button" onClick={() => setSelectedService(null)}>New workflows</button></div>
             <Button type="button" variant="outline" className="hub-service-card__button" onClick={() => setSelectedService(null)}>Explore as they launch <ChevronRight aria-hidden="true" /></Button>
           </article>
         </div>
