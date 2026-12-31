@@ -125,6 +125,7 @@ function Dashboard() {
   }, []);
 
   const selected = upcomingServices.find((service) => service.id === selectedService);
+  const activeSlideContent = slides[activeSlide] ?? slides[0]!;
 
   return (
     <main className="hub-dashboard">
@@ -220,9 +221,9 @@ function Dashboard() {
 
       <section className="hub-dashboard__slideshow" aria-label="Karacter Hub highlights">
         <div className="hub-dashboard__slide-copy" key={activeSlide}>
-          <p className="hub-dashboard__eyebrow">{slides[activeSlide].label}</p>
-          <h2>{slides[activeSlide].title}</h2>
-          <p>{slides[activeSlide].copy}</p>
+          <p className="hub-dashboard__eyebrow">{activeSlideContent.label}</p>
+          <h2>{activeSlideContent.title}</h2>
+          <p>{activeSlideContent.copy}</p>
         </div>
         <div className="hub-dashboard__slide-controls" aria-label="Choose highlight">
           {slides.map((slide, index) => (
