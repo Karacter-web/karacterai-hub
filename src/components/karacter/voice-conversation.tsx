@@ -267,7 +267,7 @@ function VoiceConversationControls({
             <p>Karacter Hub needs microphone access to support a two-way voice conversation.</p>
             <ul>
               <li>ElevenLabs processes live audio for speech recognition and spoken playback.</li>
-              <li>Gemini processes the transcript to generate Karacter AI's replies.</li>
+              <li>The configured ElevenLabs Conversational AI agent processes the conversation and generates responses. Its underlying language model is configured in ElevenLabs and is not verified by this application.</li>
               <li>Conversation transcripts and session details are saved to your Karacter Hub account and linked to this conversation.</li>
               <li>Karacter Hub does not store microphone audio recordings. ElevenLabs handles live audio processing under the provider's privacy and retention settings.</li>
             </ul>
