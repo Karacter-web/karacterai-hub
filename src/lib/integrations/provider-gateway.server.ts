@@ -122,32 +122,54 @@ export async function executeProviderCapability(
   const connection = await getProviderConnection(userId, request.provider);
   if (!connection.connected) throw new Error(`Connect your ${request.provider} account first.`);
 
-  const { data: grant, error } = await serviceClient()
-    .from("provider_resource_grants")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("provider", request.provider)
-    .eq("resource_id", request.resourceId)
-    .eq("enabled", true)
-    .contains("capabilities", [request.capability])
-    .maybeSingle();
-  if (error) throw new Error("Provider permission could not be verified.");
-  if (!grant) throw new Error("This account has not approved the requested provider capability.");
+  const { data: authorized, error: authorizationError } = await createClient(
+    requiredEnv("SUPABASE_URL"),
+    requiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
+    { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } },
+  ).rpc("integration_authorize_provider_capability", {
+    p_user_id: userId,
+    p_provider: request.provider,
+    p_resource_id: request.resourceId,
+    p_capability: request.capability,
+  });
+  if (authorizationError) throw new Error("Provider permission could not be verified.");
+  if (authorized !== true) throw new Error("This account has not approved the requested provider capability.");
 
   const adapter = getProviderAdapter(request.provider);
   if (!adapter.capabilities.includes(request.capability)) {
     throw new Error("The requested capability is not supported by this provider.");
   }
   const key = await getManagedProviderApiKey(userId, request.provider);
+  const requestId = crypto.randomUUID();
+  const rpc = createClient(
+    requiredEnv("SUPABASE_URL"),
+    requiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
+    { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } },
+  );
 
-  // Never include credentials or request bodies in audit output.
-  console.info("provider.capability.execute", {
-    userId,
-    provider: request.provider,
-    resourceId: request.resourceId,
-    capability: request.capability,
-    at: new Date().toISOString(),
-  });
+  const log = async (status: "started" | "succeeded" | "failed", errorCode: string | null = null) => {
+    const { error } = await rpc.rpc("integration_log_provider_action", {
+      p_request_id: requestId,
+      p_user_id: userId,
+      p_provider: request.provider,
+      p_resource_id: request.resourceId,
+      p_capability: request.capability,
+      p_status: status,
+      p_error_code: errorCode,
+    });
+    if (error) console.error("Provider action audit write failed.", { requestId, provider: request.provider, status });
+  };
 
-  return adapter.execute(key, request);
+  await log("started");
+  try {
+    const result = await adapter.execute(key, request);
+    await log("succeeded");
+    return result;
+  } catch (error) {
+    const errorCode = error instanceof Error
+      ? error.name.slice(0, 64).replace(/[^a-zA-Z0-9_-]/g, "_")
+      : "UnknownError";
+    await log("failed", errorCode);
+    throw error;
+  }
 }
