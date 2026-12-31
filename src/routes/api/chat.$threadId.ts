@@ -230,7 +230,7 @@ export const Route = createFileRoute("/api/chat/$threadId")({
 
             void (async () => {
               if (intent.kind === "task") {
-                emit({ type: "activity", stage: "checking", label: "Checking available actions and account permissions." });
+                emit({ type: "activity", stage: "checking", label: "Checking whether an assistant task executor is registered." });
                 emit({
                   type: "activity",
                   stage: "unavailable",
