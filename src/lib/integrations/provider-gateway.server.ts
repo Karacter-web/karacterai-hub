@@ -34,13 +34,22 @@ export async function listProviderGrants(
   userId: string,
   provider: ManagedProvider,
 ): Promise<ProviderGrant[]> {
-  const { data, error } = await serviceClient()
-    .from("provider_resource_grants")
-    .select("resource_id,resource_name,capabilities,enabled")
-    .eq("user_id", userId)
-    .eq("provider", provider);
+  const { data, error } = await createClient(
+    requiredEnv("SUPABASE_URL"),
+    requiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
+    { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } },
+  ).rpc("integration_list_provider_resource_grants", {
+    p_user_id: userId,
+    p_provider: provider,
+  });
   if (error) throw new Error("Provider permissions could not be loaded.");
-  return (data ?? []) as ProviderGrant[];
+  const rows = Array.isArray(data) ? data : [];
+  return rows.map((item) => ({
+    resource_id: String(item.resource_id),
+    resource_name: String(item.resource_name),
+    capabilities: Array.isArray(item.capabilities) ? item.capabilities.map(String) : [],
+    enabled: item.enabled === true,
+  }));
 }
 
 export async function listManagedProviderResources(
@@ -79,7 +88,7 @@ export async function saveProviderGrants(
   const adapter = getProviderAdapter(provider);
   const available = await adapter.listResources(key);
   const availableById = new Map(available.map((resource) => [resource.id, resource]));
-  const rows = requested.map((grant) => {
+  const grants = requested.map((grant) => {
     const resource = availableById.get(grant.resource_id);
     if (!resource) throw new Error("A selected provider resource is not available to this account.");
     const capabilities = [...new Set(grant.capabilities)];
@@ -87,31 +96,23 @@ export async function saveProviderGrants(
       throw new Error("A selected capability is not supported for this provider resource.");
     }
     return {
-      user_id: userId,
-      provider,
       resource_id: resource.id,
       resource_name: resource.name,
       enabled: grant.enabled === true,
       capabilities: grant.enabled === true ? capabilities : [],
-      updated_at: new Date().toISOString(),
     };
   });
-
-  const client = serviceClient();
-  const { error: disableError } = await client
-    .from("provider_resource_grants")
-    .update({ enabled: false, capabilities: [], updated_at: new Date().toISOString() })
-    .eq("user_id", userId)
-    .eq("provider", provider);
-  if (disableError) throw new Error("Existing provider permissions could not be safely reset.");
-
-  if (rows.length > 0) {
-    const { error } = await client
-      .from("provider_resource_grants")
-      .upsert(rows, { onConflict: "user_id,provider,resource_id" });
-    if (error) throw new Error("Provider permissions could not be saved.");
-  }
-  return rows.filter((row) => row.enabled).length;
+  const { data, error } = await createClient(
+    requiredEnv("SUPABASE_URL"),
+    requiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
+    { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } },
+  ).rpc("integration_save_provider_resource_grants", {
+    p_user_id: userId,
+    p_provider: provider,
+    p_grants: grants,
+  });
+  if (error) throw new Error("Provider permissions could not be saved.");
+  return typeof data === "number" ? data : 0;
 }
 
 export async function executeProviderCapability(
