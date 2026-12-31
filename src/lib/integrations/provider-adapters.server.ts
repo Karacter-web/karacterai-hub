@@ -84,10 +84,10 @@ const apify: ProviderAdapter = {
       "https://api.apify.com/v2/users/me", apiKey, {}, "apify",
     );
     const data = payload.data ?? {};
-    const id = typeof data.id === "string" ? data.id : "";
-    const username = typeof data.username === "string" ? data.username : "Apify account";
+    const id = typeof data["id"] === "string" ? data["id"] : "";
+    const username = typeof data["username"] === "string" ? data["username"] : "Apify account";
     if (!id) throw new Error("Apify returned an incomplete account profile.");
-    return { id, displayName: username, metadata: { email: data.email ?? null } };
+    return { id, displayName: username, metadata: { email: data["email"] ?? null } };
   },
   async getAccount(apiKey) { return this.validateCredentials(apiKey); },
   async listResources(apiKey) {
@@ -95,10 +95,10 @@ const apify: ProviderAdapter = {
       "https://api.apify.com/v2/acts?my=1&limit=100", apiKey, {}, "apify",
     );
     return (payload.data?.items ?? []).flatMap((actor) => {
-      const id = typeof actor.id === "string" ? actor.id : "";
+      const id = typeof actor["id"] === "string" ? actor["id"] : "";
       if (!id) return [];
-      const name = typeof actor.name === "string" ? actor.name : id;
-      const username = typeof actor.username === "string" ? actor.username : "";
+      const name = typeof actor["name"] === "string" ? actor["name"] : id;
+      const username = typeof actor["username"] === "string" ? actor["username"] : "";
       return [{
         id,
         name: username ? `${username}/${name}` : name,
@@ -131,9 +131,9 @@ const firecrawl: ProviderAdapter = {
       id: "team",
       displayName: "Firecrawl team",
       metadata: {
-        remainingCredits: data.remainingCredits ?? null,
-        planCredits: data.planCredits ?? null,
-        billingPeriodEnd: data.billingPeriodEnd ?? null,
+        remainingCredits: data["remainingCredits"] ?? null,
+        planCredits: data["planCredits"] ?? null,
+        billingPeriodEnd: data["billingPeriodEnd"] ?? null,
       },
     };
   },
@@ -170,9 +170,9 @@ const clerk: ProviderAdapter = {
   capabilities: ["instance:read", "users:read", "organizations:read"],
   async validateCredentials(apiKey) {
     const payload = await requestJson<JsonObject>("https://api.clerk.com/v1/instance", apiKey, {}, "clerk");
-    const id = typeof payload.id === "string" ? payload.id : "clerk-instance";
-    const name = typeof payload.name === "string" ? payload.name : "Clerk instance";
-    return { id, displayName: name, metadata: { environmentType: payload.environment_type ?? null } };
+    const id = typeof payload["id"] === "string" ? payload["id"] : "clerk-instance";
+    const name = typeof payload["name"] === "string" ? payload["name"] : "Clerk instance";
+    return { id, displayName: name, metadata: { environmentType: payload["environment_type"] ?? null } };
   },
   async getAccount(apiKey) { return this.validateCredentials(apiKey); },
   async listResources(apiKey) {
@@ -189,12 +189,12 @@ const clerk: ProviderAdapter = {
     }
     if (request.capability === "users:read") {
       const input = objectInput(request.input);
-      const limit = typeof input.limit === "number" ? Math.min(50, Math.max(1, Math.floor(input.limit))) : 10;
+      const limit = typeof input["limit"] === "number" ? Math.min(50, Math.max(1, Math.floor(input["limit"]))) : 10;
       return requestJson(`https://api.clerk.com/v1/users?limit=${limit}`, apiKey, {}, "clerk");
     }
     if (request.capability === "organizations:read") {
       const input = objectInput(request.input);
-      const limit = typeof input.limit === "number" ? Math.min(50, Math.max(1, Math.floor(input.limit))) : 10;
+      const limit = typeof input["limit"] === "number" ? Math.min(50, Math.max(1, Math.floor(input["limit"]))) : 10;
       return requestJson(`https://api.clerk.com/v1/organizations?limit=${limit}`, apiKey, {}, "clerk");
     }
     throw new Error("This Clerk capability is not executable.");
@@ -222,15 +222,15 @@ const resend: ProviderAdapter = {
     );
     const domains = payload.data ?? [];
     return domains.flatMap((domain) => {
-      const id = typeof domain.id === "string" ? domain.id : "";
-      const name = typeof domain.name === "string" ? domain.name : id;
+      const id = typeof domain["id"] === "string" ? domain["id"] : "";
+      const name = typeof domain["name"] === "string" ? domain["name"] : id;
       if (!id || !name) return [];
-      const verified = domain.status === "verified";
+      const verified = domain["status"] === "verified";
       return [{
         id,
         name,
         capabilities: verified ? [...this.capabilities] : ["domains:read"],
-        metadata: { status: domain.status ?? null },
+        metadata: { status: domain["status"] ?? null },
       }];
     });
   },
@@ -243,17 +243,17 @@ const resend: ProviderAdapter = {
       const input = objectInput(request.input);
       const from = stringInput(input, "from", 320);
       const subject = stringInput(input, "subject", 998);
-      const recipients = Array.isArray(input.to) ? input.to : [input.to];
+      const recipients = Array.isArray(input["to"]) ? input["to"] : [input["to"]];
       if (recipients.length < 1 || recipients.length > 50 || recipients.some((item) => typeof item !== "string" || item.length > 320)) {
         throw new Error("Provide between 1 and 50 valid recipient email addresses.");
       }
       const body: JsonObject = { from, to: recipients, subject };
-      if (typeof input.html === "string") body.html = input.html;
-      if (typeof input.text === "string") body.text = input.text;
+      if (typeof input["html"] === "string") body.html = input["html"];
+      if (typeof input["text"] === "string") body.text = input["text"];
       if (!body.html && !body.text) throw new Error("Provide an html or text email body.");
       const domain = await requestJson<JsonObject>(`https://api.resend.com/domains/${encodeURIComponent(request.resourceId)}`, apiKey, {}, "resend");
-      const domainName = typeof domain.name === "string" ? domain.name : "";
-      if (domain.status !== "verified" || !domainName || !from.toLowerCase().endsWith("@" + domainName.toLowerCase())) {
+      const domainName = typeof domain["name"] === "string" ? domain["name"] : "";
+      if (domain["status"] !== "verified" || !domainName || !from.toLowerCase().endsWith("@" + domainName.toLowerCase())) {
         throw new Error("The sender address must belong to the selected verified Resend domain.");
       }
       return requestJson("https://api.resend.com/emails", apiKey, {
