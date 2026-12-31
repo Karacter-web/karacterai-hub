@@ -138,7 +138,7 @@ describe("authentication CAPTCHA flows", () => {
         captchaToken: "verified-captcha-token",
       });
     });
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/chat", replace: true });
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/dashboard", replace: true });
     expect(submit).toBeDisabled();
   });
 
