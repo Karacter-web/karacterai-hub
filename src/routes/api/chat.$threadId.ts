@@ -276,7 +276,7 @@ export const Route = createFileRoute("/api/chat/$threadId")({
                     }
                   }
                 } else if (intent.kind === "task" && intent.category === "file") {
-                  if (/\\b(markdown|\\.md)\\b/i.test(text)) {
+                  if (/\b(markdown|\.md)\b/i.test(text)) {
                     emit({ type: "activity", stage: "preparing", label: "Preparing a Markdown export of this conversation." });
                     const markdown = [
                       "# Karacter Hub conversation",
@@ -287,7 +287,7 @@ export const Route = createFileRoute("/api/chat/$threadId")({
                         message.content,
                         "",
                       ]),
-                    ].join("\\n");
+                    ].join("\n");
                     emit({
                       type: "download",
                       filename: "karacter-hub-conversation.md",
