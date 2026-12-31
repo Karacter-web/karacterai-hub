@@ -6,7 +6,7 @@ Karacter Chat is the authenticated end-user assistant. Its text runtime is imple
 
 - `src/routes/api/chat.$threadId.ts`: authenticates the user, validates the request, checks conversation ownership, loads that user's profile language and conversation history, enforces rate limits, persists the user message, and streams the generated reply.
 - `src/lib/assistant-prompt.server.ts`: builds a compact system instruction from the selected language and task. The current prompt library has task-specific instructions for chat, summarization, translation, writing and OCR.
-- `src/lib/karacter-gemini.server.ts`: calls the Google Gemini Developer API directly using the server-only `GEMINI_API_KEY`, then parses the provider's server-sent event stream and yields text deltas.
+- `src/lib/karacter-gemini.server.ts`: calls the Google Gemini Developer API directly using the server-only `GEMINI_API_KEY`, then parses the provider's server-sent event stream and yields text deltas. `src/lib/karacter-ai-models.ts` selects `gemini-3.8-flash` for this chat path; Google currently documents this model ID for Gemini API use. The same file declares transcription and speech model constants, but the current live voice component uses the ElevenLabs agent path rather than those Gemini audio constants.
 - Supabase Auth and the user's RLS-protected `conversations`, `messages` and `profiles` records provide identity, ownership and persistence.
 - `src/lib/ai-rate-limit.server.ts` enforces text-generation limits. A successful streamed reply is saved against the same user's conversation.
 
